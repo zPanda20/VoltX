@@ -161,3 +161,55 @@ test('a car that is easy on the battery today gains places, wherever it starts',
   assert.ok(gained(false) > 20, `as drawn: ${gained(false)} places`);
   assert.ok(gained(true) > 20, `turned round: ${gained(true)} places`);
 });
+
+/** Car 8 on the grid, told what to do at the start of these laps. */
+const TOLD = 7;
+function withCalls(seed: number, laps: number, calls: [number, string][]): StreetRun {
+  const race: StreetRun = createRace(ctx, standInSetup(seed, laps), { frames: 'none' });
+  const todo = [...calls];
+  while (!race.finished && race.tick < 60 * 1800) {
+    const due = todo.length > 0 && race.t >= race.startTime && race.cars[TOLD]!.progress >= (todo[0]![0] - 1) * race.lapLength;
+    const { rejected } = step(race, due ? [{ car: TOLD, type: 'energy', value: todo.shift()![1] }] : []);
+    assert.deepEqual(rejected, []);
+  }
+  return race;
+}
+
+test('a team chooses the plan, and no call is the same as hold', () => {
+  const setup = standInSetup(5, LAPS);
+  const drawn = createRace(ctx, setup, { frames: 'none' }) as StreetRun;
+  const other = drawn.cars[TOLD]!.ext.plan === 'late' ? 'early' : 'late';
+  setup.entries[TOLD]!.calls = { plan: other };
+  const chosen = createRace(ctx, setup, { frames: 'none' }) as StreetRun;
+  chosen.cars.forEach((car, i) => assert.equal(car.ext.plan, i === TOLD ? other : drawn.cars[i]!.ext.plan));
+  assert.equal(chosen.cars[TOLD]!.ext.uses, drawn.cars[TOLD]!.ext.uses, 'the other draws stay as they were');
+
+  assert.equal(raceChecksum(withCalls(5, LAPS, [[1, 'hold']])), raceChecksum(drive(start(5), () => false)));
+  const race = start(5);
+  step(race);
+  assert.equal(street.command!(race, race.cars[TOLD]!, { type: 'energy', value: 'faster', car: TOLD, tick: race.tick } as never), 'save, hold or attack');
+  assert.equal(race.cars[TOLD]!.ext.call, 'hold');
+});
+
+test('save keeps energy and attack spends it; saving first and attacking later beats both', () => {
+  const LONG = 5;
+  let [held, saved, attacked, timed] = [0, 0, 0, 0];
+  let [savedLeft, attackedLeft, heldLeft] = [0, 0, 0];
+  for (const seed of [21, 22, 23, 24]) {
+    const place = (race: StreetRun) => race.positionOf(TOLD);
+    const hold = withCalls(seed, LONG, []);
+    const save = withCalls(seed, LONG, [[1, 'save']]);
+    const attack = withCalls(seed, LONG, [[1, 'attack']]);
+    held += place(hold);
+    saved += place(save);
+    attacked += place(attack);
+    timed += place(withCalls(seed, LONG, [[1, 'save'], [3, 'attack']]));
+    heldLeft += hold.cars[TOLD]!.ext.energy;
+    savedLeft += save.cars[TOLD]!.ext.energy;
+    attackedLeft += attack.cars[TOLD]!.ext.energy;
+    assert.ok(!attack.cars[TOLD]!.ext.empty, 'attacking all race does not empty the battery');
+  }
+  assert.ok(savedLeft > heldLeft + 0.04 && attackedLeft < savedLeft, `left: save ${savedLeft}, hold ${heldLeft}, attack ${attackedLeft}`);
+  assert.ok(timed < held && timed < attacked && timed < saved, `places: timed ${timed}, hold ${held}, attack ${attacked}, save ${saved}`);
+  assert.ok(saved > held, 'saving all race costs places');
+});

@@ -14,6 +14,19 @@ How `rules/street/` races, for whoever tunes it. The numbers are in `config/stre
 - **Form on the day:** each car takes up to `form` more or less from the battery than an average one, drawn for the race and not known from the grid. Its driver plans with it. A car that is easy on the battery has energy to spare all race long, passes more than it is passed, and can come through from the back. Without it places changed hands all the time but nobody climbed far: 4 winners in 320 came from the back half of the grid. With `form` 0.1 it is 1 in 15 over 1,700 races. Luke first chose about 1 in 10, then said 1 in 15 is fine for now. It is no help for whoever is behind: a thirsty car at the back stays there.
 - **Empty:** the car crawls at 8 m/s and anyone may pass it.
 
+## Calls from the team
+
+A team can choose a car's plan before the race (`calls.plan`: even, early or late). Without a choice the driver draws one.
+
+In the race a team gives each car one of three calls, with the command `energy`. No call is the same as hold.
+
+- **Hold:** the driver follows the plan, as every car without a team does.
+- **Save:** the driver lifts for `callKeeps` of the battery more than the plan wants and stays in the tow: it goes past nobody but a car in trouble. Others find it harder to pass, because it has more to spare than they have.
+- **Attack:** the driver lifts for `callKeeps` less, goes for a pass with that much less in hand, and uses full power as long as the battery is not more than `callKeeps` under the plan. After that it is an ordinary car that is short of energy.
+- In the last lap the amount fades to nothing: nothing is worth saving past the flag.
+
+What it is worth, at Monaco over five laps: attacking all race costs a place or two, saving all race costs many and leaves energy unused, and saving for two laps and then attacking gains about three places. Measured from 8th and 17th on the grid, 10 races each, so a rough number. The other teams' drivers only hold for now.
+
 ## Racing in a pack
 
 The rules only ever take a car off the power. They never slow it harder than rolling does; only a corner or a car right ahead makes it brake. A test holds them to that.

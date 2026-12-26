@@ -14,7 +14,7 @@
 
 ## Next
 - A car that breaks something in the last laps only loses speed. A stop is seldom worth it in five laps.
-- The choice of plan and the energy calls (save, hold, attack): drivers draw their plan at random for now. `lean` and `box` work.
+- The calls are in the rules: `energy` (save, hold, attack), `lean` and `box`, and a team can choose the plan (`calls.plan`). The page has no buttons for them yet: that is the Play lane. Drivers without a team draw a plan and hold.
 
 ## Good to know
 - Races are five laps (Luke): 10.3 minutes at Monaco, 8.0 at Bern, 7.4 at Tempelhof.

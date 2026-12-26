@@ -11,7 +11,7 @@ import config from '../../config/street.json' with { type: 'json' };
 import { contact, packParts, partsSlow, slowed, whole, type Parts } from './damage.ts';
 import { canLeanOn, leanings, leanInto, startLeaning, type Leaning } from './lean.ts';
 import { driveInPit, pitLoss, stops, wantsRepair } from './pits.ts';
-import { driving, inFinale, lifts, mapEnergy, opening, powerOf, toPassing, PLANS, rolling, useEnergy, type EnergyMap, type EnergyPlan } from './energy.ts';
+import { callKeeps, driving, inFinale, lifts, mapEnergy, opening, powerOf, toPassing, CALLS, PLANS, rolling, useEnergy, type EnergyCall, type EnergyMap, type EnergyPlan } from './energy.ts';
 
 const { vehicle, asphalt, knobs, paceSpread } = config;
 
@@ -20,6 +20,8 @@ export interface StreetCar {
   /** Share of the battery left. */
   energy: number;
   plan: EnergyPlan;
+  /** The team's live call: save for later, hold to the plan, or attack now. */
+  call: EnergyCall;
   /** How far before a braking zone it has to come off the power to make the battery last (m). */
   lift: number;
   /** 0 in clean air to 1 right behind another car. */
@@ -60,7 +62,9 @@ export interface StreetRace {
 const attacks = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>, other: Car<StreetCar>): boolean =>
   !opening(race) &&
   toPassing(race, car) <= config.energy.passFrom &&
-  car.ext.spare > other.ext.spare + (inFinale(race, car) ? config.energy.finaleSpare : config.energy.passSpare);
+  // Told to save, a driver stays in the tow. Told to attack, it goes with less in hand than it would by itself.
+  car.ext.call !== 'save' &&
+  car.ext.spare - callKeeps(car.ext.call) > other.ext.spare + (inFinale(race, car) ? config.energy.finaleSpare : config.energy.passSpare);
 
 export const street: RulesPlugin<StreetCar, StreetRace> = {
   id: 'voltx-street',
@@ -78,14 +82,21 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
   maxLapSeconds: 240,
 
   createState: () => ({ energy: null, pitLoss: Infinity }),
-  setupCar: ({ entry, rng }) => ({
-    pace: { asphalt: 1 + (paceSpread * (entry.driver.ratings.pace - 75)) / 25 },
-    grip: { asphalt: 1 },
-    aggression: entry.driver.ratings.aggression,
-    style: 'balanced',
-    start: drawStart(knobs, rng, entry.driver.ratings.starts),
-    ext: { energy: 1, plan: PLANS[Math.floor(rng() * PLANS.length)]!, uses: 1 + config.energy.form * (2 * rng() - 1), lift: 0, spare: 0, tow: 0, speed: 0, empty: false, rolls: false, behind: -1, leading: false, parts: whole(), leaning: null, calm: 0, told: null, stop: null, stops: 0 },
-  }),
+  setupCar: ({ entry, rng }) => {
+    const start = drawStart(knobs, rng, entry.driver.ratings.starts);
+    // Drawn even when the team chose, so that the rest of the field's draws stay as they were.
+    const drawn = PLANS[Math.floor(rng() * PLANS.length)]!;
+    const chosen = (entry.calls as { plan?: unknown }).plan;
+    const plan = PLANS.find((p) => p === chosen) ?? drawn;
+    return {
+      pace: { asphalt: 1 + (paceSpread * (entry.driver.ratings.pace - 75)) / 25 },
+      grip: { asphalt: 1 },
+      aggression: entry.driver.ratings.aggression,
+      style: 'balanced',
+      start,
+      ext: { energy: 1, plan, call: 'hold', uses: 1 + config.energy.form * (2 * rng() - 1), lift: 0, spare: 0, tow: 0, speed: 0, empty: false, rolls: false, behind: -1, leading: false, parts: whole(), leaning: null, calm: 0, told: null, stop: null, stops: 0 },
+    };
+  },
 
   beforeTick(race) {
     if (!race.state.energy) {
@@ -106,10 +117,16 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
     car.ext.told = null;
     race.event('pit-out', [car.idx], race.positionOf(car.idx) + 1);
   },
-  /** Live calls: `lean` on the car alongside, or `box`: true to come in, false to stay out in spite of the damage. */
+  /** Live calls: `energy` with save, hold or attack; `lean` on the car alongside; or `box`: true to come in, false to stay out in spite of the damage. */
   command(race, car, { type, value }) {
     if (!car) return 'say which car';
     if (!race.racing(car)) return 'it is out of the race';
+    if (type === 'energy') {
+      const call = CALLS.find((c) => c === value);
+      if (!call) return 'save, hold or attack';
+      car.ext.call = call;
+      return true;
+    }
     if (type === 'lean') {
       const other = canLeanOn(race, car);
       if (!other) return 'nobody is alongside';
@@ -163,7 +180,7 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
    */
   mayPass: (race, car, other) => other.state !== 'drive' || other.ext.empty || slowed(other) > slowed(car) + config.damage.lame || attacks(race, car, other),
   channelValues: (_race, car) => [car.ext.energy, packParts(car.ext.parts)],
-  result: (_race, car) => ({ energy: car.ext.energy, plan: car.ext.plan, parts: car.ext.parts, stops: car.ext.stops }),
+  result: (_race, car) => ({ energy: car.ext.energy, plan: car.ext.plan, call: car.ext.call, parts: car.ext.parts, stops: car.ext.stops }),
 
   /** Once the winner is home, everyone finishes at the line. */
   isFinished: (race, car) => car.lap >= race.setup.laps || race.cars.some((other) => other.finished),

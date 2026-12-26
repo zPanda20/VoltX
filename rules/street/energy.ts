@@ -18,6 +18,13 @@ export const PLANS = ['even', 'early', 'late'] as const;
 export type EnergyPlan = (typeof PLANS)[number];
 const LEAN: Record<EnergyPlan, number> = { even: 0, early: 1, late: -1 };
 
+/** A team's live call. Hold is the plan; save keeps more in the battery than the plan wants, attack spends it. */
+export const CALLS = ['save', 'hold', 'attack'] as const;
+export type EnergyCall = (typeof CALLS)[number];
+const KEEPS: Record<EnergyCall, number> = { save: 1, hold: 0, attack: -1 };
+/** Battery a call wants above the plan: below it for attack. */
+export const callKeeps = (call: EnergyCall): number => KEEPS[call] * numbers.callKeeps;
+
 /** A place where cars brake hard: from where flat out, to the slowest point, and the speed there. */
 interface Zone {
   brake: number;
@@ -212,7 +219,9 @@ export function useEnergy(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>
   const work = Math.floor(lap) + from + (map.spent[Math.floor(at) + 1]! - from) * (at % 1);
   const ahead = Math.max(0.03, Math.min(1, laps - work));
   e.spare = e.energy - planned(e.plan, Math.min(1, work / laps), laps);
-  const share = ((e.energy - planned(e.plan, Math.min(1, (work + ahead) / laps), laps)) * map.battery) / (ahead * map.lap);
+  // A call moves what the driver lifts for, less and less in the last lap: nothing is worth saving past the flag.
+  const kept = callKeeps(e.call) * Math.max(0, Math.min(1, laps - work - ahead));
+  const share = ((e.energy - kept - planned(e.plan, Math.min(1, (work + ahead) / laps), laps)) * map.battery) / (ahead * map.lap);
   // A driver knows how thirsty the car is today.
   e.lift = liftFor(map, (share * mood(race, car, laps - work, e.spare)) / e.uses);
 }
@@ -271,6 +280,8 @@ export const opening = (race: Race<StreetCar, StreetRace>): boolean => race.t < 
 export function powerOf(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>, attacking: boolean): number {
   // Off the line everyone goes flat out.
   if (attacking || car.lap < 1 || opening(race)) return 1;
+  // Told to attack, a driver uses all it has for as long as the battery is not far under the plan.
+  if (car.ext.call === 'attack' && car.ext.spare > callKeeps('attack')) return 1;
   // Ahead of the plan a driver uses more, behind it less.
   if (inFinale(race, car)) {
     // Thinner air: the same battery drives a car in a tow harder.
