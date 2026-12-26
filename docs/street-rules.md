@@ -14,6 +14,27 @@ How `rules/street/` races, for whoever tunes it. The numbers are in `config/stre
 - **Form on the day:** each car takes up to `form` more or less from the battery than an average one, drawn for the race and not known from the grid. Its driver plans with it. A car that is easy on the battery has energy to spare all race long, passes more than it is passed, and can come through from the back. Without it places changed hands all the time but nobody climbed far: 4 winners in 320 came from the back half of the grid. With `form` 0.1 it is 1 in 15 over 1,700 races. Luke first chose about 1 in 10, then said 1 in 15 is fine for now. It is no help for whoever is behind: a thirsty car at the back stays there.
 - **Empty:** the car crawls at 8 m/s and anyone may pass it.
 
+## Calls from the team
+
+A team can choose a car's plan before the race (`calls.plan`: even, early or late). Without a choice the driver draws one.
+
+In the race a team gives each car one of three calls, with the command `energy`. No call is the same as hold.
+
+- **Hold:** the driver follows the plan, as every car without a team does.
+- **Save:** the driver lifts for `callKeeps` of the battery more than the plan wants and stays in the tow: it goes past nobody but a car in trouble. Others find it harder to pass, because it has more to spare than they have.
+- **Attack:** the driver lifts for `callKeeps` less, goes for a pass with that much less in hand, and uses full power as long as the battery is not more than `callKeeps` under the plan. After that it is an ordinary car that is short of energy.
+- In the last lap the amount fades to nothing: nothing is worth saving past the flag.
+
+What it is worth over five laps, in places against hold, from 8th and 17th on the grid (the review of PR 25, 160 races at Monaco and 40 on each other layout):
+
+| Calls | Monaco | Bern | Tempelhof | Clockwise |
+|---|---|---|---|---|
+| Save two laps, then attack | +1.5 | +2.5 | 0.0 | +2.4 |
+| Attack all race | +0.6 | +2.5 | +2.3 | +0.6 |
+| Save all race | -2.8 to -4.0 on every layout | | | |
+
+Open for the tuning in M3: the timing only matters at Monaco and clockwise. At Bern and Tempelhof attacking all race does as well or better, so there is no reason to save there. The other teams' drivers only hold for now.
+
 ## Racing in a pack
 
 The rules only ever take a car off the power. They never slow it harder than rolling does; only a corner or a car right ahead makes it brake. A test holds them to that.
