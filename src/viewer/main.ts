@@ -4,55 +4,26 @@
  */
 import { createRace, createRaceContext, initPhysics, raceResults, sampleCar, sampleChannel, standingsAt, step, TICK, TimelineBuffer, Track, writeFrame } from 'race-manager-3d-engine';
 import { LiveDirector } from 'race-manager-3d-engine/director';
-import { AdaptiveResolution, CameraRig, CarField, createStage, Effects, loadCar, RaceCar } from 'race-manager-3d-engine/render';
+import { AdaptiveResolution, CameraRig, CarField, createStage, Effects, RaceCar } from 'race-manager-3d-engine/render';
 import { street } from '../../rules/street/index.ts';
-import { allSpots, cameraSpots } from './cameras.ts';
 import { standInSetup } from './standIn.ts';
-import { carSpec, type Chassis } from '../../assets/cars/cars.ts';
-import { damageFrom, DamageView, loadCarParts } from '../../assets/cars/damage.ts';
+import { loadChassis, loadPieces } from '../../shared/cars.ts';
+import { TRACKS, trackId } from '../../shared/tracks.ts';
+import { damageFrom, DamageView } from '../../assets/cars/damage.ts';
 import { makeOf } from '../../data/makes.ts';
-import { bern, BERN_CREDITS, CREDITS, monaco, tempelhof, TEMPELHOF_CREDITS, tempelhofClockwise } from '../../tracks/index.ts';
-import { buildBern } from '../../tracks/scenery/bern.ts';
-import { buildMonaco } from '../../tracks/scenery/monaco.ts';
-import { buildTempelhof } from '../../tracks/scenery/tempelhof.ts';
 
 /** How far the picture runs behind the race, so the director can look ahead (s). */
 const DELAY = 1.5;
 /** Ticks between two frames of the picture. */
 const FRAME_EVERY = 4;
-/** ?track= picks one of these, and so does the menu. */
-const TRACKS = {
-  monaco: { label: 'Monaco', def: monaco, build: buildMonaco, credits: CREDITS },
-  bern: { label: 'Bern', def: bern, build: buildBern, credits: BERN_CREDITS },
-  tempelhof: { label: 'Tempelhof, counterclockwise', def: tempelhof, build: () => buildTempelhof(tempelhof), credits: TEMPELHOF_CREDITS },
-  'tempelhof-clockwise': { label: 'Tempelhof, clockwise', def: tempelhofClockwise, build: () => buildTempelhof(tempelhofClockwise), credits: TEMPELHOF_CREDITS },
-};
-
-/** Every near model in assets/cars, by file. A new chassis needs no change here. */
-const MODELS = import.meta.glob<string>(['../../assets/cars/*.glb', '!**/*-far.glb', '!**/*-parts.glb'], { query: '?url', import: 'default', eager: true });
-/** The chassis that can break, in pieces. The others show no damage. */
-const PIECES = import.meta.glob<string>('../../assets/cars/*-parts.glb', { query: '?url', import: 'default', eager: true });
-
 function wholeNumber(name: string, fallback: number, min: number, max: number) {
   const value = Number(new URLSearchParams(location.search).get(name) ?? fallback);
   return Number.isInteger(value) && value >= min && value <= max ? value : fallback;
 }
 
-async function loadChassis(chassis: Chassis) {
-  const url = MODELS[`../../assets/cars/${chassis}.glb`];
-  if (!url) throw new Error(`assets/cars has no model for the ${chassis}`);
-  return [chassis, await loadCar(url, carSpec(chassis))] as const;
-}
-
-async function loadPieces(chassis: Chassis) {
-  const url = PIECES[`../../assets/cars/${chassis}-parts.glb`];
-  return [chassis, url ? await loadCarParts(url) : null] as const;
-}
-
 async function start() {
   await initPhysics();
-  const asked = new URLSearchParams(location.search).get('track') ?? 'monaco';
-  const chosen = Object.hasOwn(TRACKS, asked) ? (asked as keyof typeof TRACKS) : 'monaco';
+  const chosen = trackId(new URLSearchParams(location.search).get('track'));
   const { def, build, credits: text } = TRACKS[chosen];
   const menu = document.querySelector<HTMLSelectElement>('#track')!;
   menu.append(...Object.entries(TRACKS).map(([id, { label }]) => new Option(label, id, id === chosen, id === chosen)));
@@ -98,7 +69,7 @@ async function start() {
     return parts ? new DamageView(car, parts) : null;
   });
   // The cameras Core leaves out are Monaco's.
-  const spots = def === monaco ? cameraSpots(world) : allSpots(world);
+  const spots = TRACKS[chosen].spots(world);
   const rig = new CameraRig(stage, track, spots, effects);
   const director = new LiveDirector(buffer, track, spots);
   const resolution = new AdaptiveResolution(stage.renderer);

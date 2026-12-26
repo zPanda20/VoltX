@@ -15,8 +15,12 @@ export { PARTS, type Level, type Part, type Parts } from '../rules/street/damage
  * - `energy`: share of the battery left, 1 to 0.
  * - `damage`: every part's level, packed. Read it with `unpackParts`.
  * - `call`: the team's live call, as its place in `CALLS` (0 save, 1 hold, 2 attack).
+ * - `doing`: what the car is doing, packed. Read it with `unpackDoing`.
+ *
+ * The engine blends a channel between two frames. `damage`, `call` and `doing` are whole numbers: read them from one
+ * frame (`Math.round` of a blend is wrong for packed bits), or take the earlier frame's value.
  */
-export const CHANNELS = ['energy', 'damage', 'call'] as const;
+export const CHANNELS = ['energy', 'damage', 'call', 'doing'] as const;
 export type Channel = (typeof CHANNELS)[number];
 
 /** A frame's `damage` number as parts: 0 whole, 1 bent, 2 broken off. */
@@ -25,6 +29,19 @@ export function unpackParts(packed: number): Parts {
   PARTS.forEach((part, i) => (parts[part] = (Math.floor(packed / 4 ** i) % 4) as Level));
   return parts;
 }
+
+/** What a car is doing in a frame. */
+export interface Doing {
+  /** Off the power, rolling into a corner: lift and coast. */
+  rolling: boolean;
+  /** Going for the car ahead. */
+  attacking: boolean;
+  /** In a hip check. */
+  leaning: boolean;
+  /** Standing in its pit box. */
+  inBox: boolean;
+}
+export const unpackDoing = (packed: number): Doing => ({ rolling: (packed & 1) > 0, attacking: (packed & 2) > 0, leaning: (packed & 4) > 0, inBox: (packed & 8) > 0 });
 
 /**
  * Events of the street rules, beside the engine's own (`overtake`, `lead`, `lap`, `spin`, `puncture`, `finish`...).

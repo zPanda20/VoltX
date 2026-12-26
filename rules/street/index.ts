@@ -35,6 +35,8 @@ export interface StreetCar {
   uses: number;
   /** Off the power for a corner. */
   rolls: boolean;
+  /** Going for the car ahead. */
+  attacks: boolean;
   /** The next car up the road, or -1. */
   behind: number;
   /** In front, and in no hurry: see mood(). */
@@ -77,7 +79,7 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
   slopes: true,
 
   branches: { pit: { decideAt: config.pit.decideAt, lineUpAt: config.pit.lineUpAt, catches: false } },
-  channels: ['energy', 'damage', 'call'],
+  channels: ['energy', 'damage', 'call', 'doing'],
   lapSeconds: 105,
   maxLapSeconds: 240,
 
@@ -94,7 +96,7 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
       aggression: entry.driver.ratings.aggression,
       style: 'balanced',
       start,
-      ext: { energy: 1, plan, call: 'hold', uses: 1 + config.energy.form * (2 * rng() - 1), lift: 0, spare: 0, tow: 0, speed: 0, empty: false, rolls: false, behind: -1, leading: false, parts: whole(), leaning: null, calm: 0, told: null, stop: null, stops: 0 },
+      ext: { energy: 1, plan, call: 'hold', uses: 1 + config.energy.form * (2 * rng() - 1), lift: 0, spare: 0, tow: 0, speed: 0, empty: false, rolls: false, attacks: false, behind: -1, leading: false, parts: whole(), leaning: null, calm: 0, told: null, stop: null, stops: 0 },
     };
   },
 
@@ -157,6 +159,7 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
     const allowed = target.v;
     const ahead = race.cars[car.ext.behind];
     const attacking = !!ahead && (car.passSide !== 0 || (ahead.progress - car.progress < config.energy.attackGap && attacks(race, car, ahead)));
+    car.ext.attacks = attacking;
     target.v = Math.min(target.v, driving(car, powerOf(race, car, attacking)));
     // In a train a driver keeps the tow but not the bumper: it closes in gently, and rolls when it gets too close. Off the grid that
     // starts after `launch` seconds: the two columns then fold into one line.
@@ -179,9 +182,13 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
    * driver with energy to spare over the other one does it.
    */
   mayPass: (race, car, other) => other.state !== 'drive' || other.ext.empty || slowed(other) > slowed(car) + config.damage.lame || attacks(race, car, other),
-  channelValues: (_race, car) => [car.ext.energy, packParts(car.ext.parts), CALLS.indexOf(car.ext.call)],
+  channelValues: (_race, car) => [car.ext.energy, packParts(car.ext.parts), CALLS.indexOf(car.ext.call), doing(car)],
   result: (_race, car) => ({ energy: car.ext.energy, plan: car.ext.plan, call: car.ext.call, parts: car.ext.parts, stops: car.ext.stops }),
 
   /** Once the winner is home, everyone finishes at the line. */
   isFinished: (race, car) => car.lap >= race.setup.laps || race.cars.some((other) => other.finished),
 };
+
+/** The `doing` channel: one bit each for rolling into a corner, going for a pass, leaning on a car, and standing in the box. */
+const doing = (car: Car<StreetCar>): number =>
+  (car.ext.rolls && car.path !== 'pit' ? 1 : 0) + (car.ext.attacks && car.path !== 'pit' ? 2 : 0) + (car.ext.leaning ? 4 : 0) + (car.path === 'pit' && (car.ext.stop ?? 0) > 0 ? 8 : 0);
