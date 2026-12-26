@@ -71,3 +71,33 @@ test('the rules import only the engine, themselves and their config, and stay de
     assert.doesNotMatch(code, /Math\.(random|sin|cos|tan|a?sinh?|acos|atan2?|exp|log\w*|pow|hypot)\b|\*\*|Date\.now|new Date|performance\./, file);
   }
 });
+
+test('the shared types match what the rules send', async () => {
+  const { CHANNELS, unpackParts } = await import('../shared/street.ts');
+  const { packParts, PARTS } = await import('../rules/street/damage.ts');
+  assert.deepEqual(street.channels, [...CHANNELS]);
+  const parts = Object.fromEntries(PARTS.map((part, i) => [part, i % 3])) as ReturnType<typeof unpackParts>;
+  assert.deepEqual(unpackParts(packParts(parts)), parts);
+});
+
+test('what a car is doing is only said of a car that is racing, and rolling does not flicker', async () => {
+  const { unpackDoing } = await import('../shared/street.ts');
+  const race = createRace(ctx, standInSetup(4, 2), { frames: 'none' }) as Race<any, any>;
+  const seen = { rolling: 0, attacking: 0, leaning: 0, changes: 0 };
+  const was = race.cars.map(() => false);
+  while (!race.finished && race.tick < 60 * 900) {
+    step(race);
+    for (const car of race.cars) {
+      const doing = unpackDoing(street.channelValues!(race, car)[3]!);
+      if (car.finished || car.path !== 'main' || car.state !== 'drive') assert.ok(!doing.rolling && !doing.attacking, `car ${car.idx} is ${car.state} on ${car.path}`);
+      if (doing.rolling) seen.rolling++;
+      if (doing.attacking) seen.attacking++;
+      if (doing.leaning) seen.leaning++;
+      if (doing.rolling !== was[car.idx]) seen.changes++;
+      was[car.idx] = doing.rolling;
+    }
+  }
+  assert.ok(seen.rolling > 0 && seen.attacking > 0 && seen.leaning > 0, JSON.stringify(seen));
+  // Fewer than 30 lifts a lap for each car: Monaco has 19 corners.
+  assert.ok(seen.changes / 2 < 30 * 2 * race.cars.length, `${seen.changes} changes`);
+});
