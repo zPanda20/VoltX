@@ -1,0 +1,253 @@
+/**
+ * Races many seeds and holds the averages against the targets of milestone 1 (docs/DIVISION_OF_WORK.md).
+ *
+ *   npm run drama                  200 races on Monaco
+ *   npm run drama -- --races 24    a quick look
+ *   npm run drama -- --laps 4      a shorter race
+ *   npm run drama -- --track tempelhof-clockwise
+ *   npm run drama -- --from 1001   other seeds than 1 to 200
+ *
+ * Only Luke changes a target. How each number is counted is said beside it.
+ */
+import { fork } from 'node:child_process';
+import { availableParallelism } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { createRace, createRaceContext, initPhysics, raceResults, step, Track, type CarResult, type Race, type RaceContext } from 'race-manager-3d-engine';
+import config from '../config/street.json' with { type: 'json' };
+import { PLANS } from '../rules/street/energy.ts';
+import { street, type StreetCar, type StreetRace } from '../rules/street/index.ts';
+import { standInSetup } from '../src/viewer/standIn.ts';
+import { monaco, tempelhof, tempelhofClockwise } from '../tracks/index.ts';
+
+const TRACKS = { monaco, tempelhof, 'tempelhof-clockwise': tempelhofClockwise };
+
+/** About ten minutes at Monaco. The plan is 8 to 10. */
+const LAPS = option<number>('--laps', 5);
+const TICKS = 60;
+const LOOK = 6;
+/** Braking that starts this close to where a car on its own would brake is for the corner (m). Further back it is for a queue. */
+const NEAR = 50;
+
+function option<T extends number | string>(name: string, usual: T): T {
+  const at = process.argv.indexOf(name);
+  if (at < 0) return usual;
+  return (typeof usual === 'number' ? Number(process.argv[at + 1]) : process.argv[at + 1]) as T;
+}
+
+const asked = option<string>('--track', 'monaco');
+if (!Object.hasOwn(TRACKS, asked)) throw new Error(`no track ${asked}: pick one of ${Object.keys(TRACKS).join(', ')}`);
+const track = TRACKS[asked as keyof typeof TRACKS];
+
+interface RaceNumbers {
+  seed: number;
+  /** Seconds from lights out to the winner's flag. */
+  minutes: number;
+  overtakes: number;
+  leads: number;
+  /** Of these, in the finale: when everyone races with what is left. */
+  lateOvertakes: number;
+  lateLeads: number;
+  /** Overtakes on a car with a puncture, engine trouble, no energy, or just after a spin or a mistake. */
+  easy: number;
+  /** Cars within 5 s of the leader at three-quarter distance, the leader not counted. */
+  close: number;
+  /** Contacts the engine or the rules report as side to side. */
+  side: number;
+  /** All other contacts: nose to tail. */
+  other: number;
+  spins: number;
+  /** Retired within 5 s of a contact or a barrier. */
+  out: number;
+  retired: number;
+  poleWins: boolean;
+  /** What the field had left, on average. */
+  field: number;
+  /** The same as `lift` before every braking zone, not only the heavy ones. */
+  liftAll: number;
+  /** Times a car with a clear road slowed by more than rolling does while the corner ahead allowed 5 m/s more. A handful is normal: cars
+   *  that clear a queue or go round somebody. */
+  early: number;
+  /** Median distance off power before a heavy braking zone (m), seen in the cars' speed. */
+  lift: number;
+  /** Median speed lost while off power there (m/s). */
+  lifted: number;
+  /** Share of its battery the winner had left. */
+  left: number;
+  /** Cars that ran out. */
+  empty: number;
+  plan: string;
+}
+
+const median = (list: number[]) => list.sort((a, b) => a - b)[list.length >> 1] ?? 0;
+
+function measure(ctx: RaceContext, seed: number): RaceNumbers {
+  const race: Race<StreetCar, StreetRace> = createRace(ctx, standInSetup(seed, LAPS), { frames: 'none' });
+  const mark = race.lapLength * LAPS * 0.75;
+  const at: number[] = [];
+  const speed = race.cars.map(() => 0);
+  /** What each car has rolled since it was last on power. One look on power is a wobble, two are not. */
+  const fresh = () => ({ metres: 0, lost: 0, braking: false, power: 0 });
+  const coast = race.cars.map(fresh);
+  const lifts: number[] = [];
+  const liftsAll: number[] = [];
+  const troubleAt = race.cars.map(() => -99);
+  const losses: number[] = [];
+  const hitAt = race.cars.map(() => -99);
+  let secondLap = Infinity;
+  const count = { overtakes: 0, leads: 0, lateOvertakes: 0, lateLeads: 0, easy: 0, early: 0, side: 0, other: 0, spins: 0, out: 0, retired: 0, empty: 0 };
+  // Twenty minutes is far longer than it takes.
+  while (!race.finished && race.tick < TICKS * 60 * 20) {
+    for (const e of step(race).events) {
+      if (e.type === 'lap' && e.value === 2) secondLap = e.t;
+      // An overtake is only reported once it has held for a while.
+      if (e.type === 'overtake' && e.t >= secondLap) {
+        count.overtakes++;
+        const passed = race.cars[e.cars[1]!]!;
+        if (passed.puncture || passed.engine || passed.ext.empty || e.t - troubleAt[passed.idx]! < 8) count.easy++;
+        if (finale(race)) count.lateOvertakes++;
+      }
+      if (e.type === 'empty') count.empty++;
+      if (e.type === 'lead') {
+        count.leads++;
+        if (finale(race)) count.lateLeads++;
+      }
+      if (e.type === 'spin') count.spins++;
+      if (e.type === 'contact') count[e.note === 'side' || (e.note === 'punt' && race.cars[e.cars[1]!]!.state === 'drive' && sideBySide(race, e.cars)) ? 'side' : 'other']++;
+      if (e.type === 'contact' || e.type === 'barrier') for (const c of e.cars) hitAt[c] = e.t;
+      if (e.type === 'failure' && e.note === 'retired') {
+        count.retired++;
+        if (e.t - hitAt[e.cars[0]!]! < 5) count.out++;
+      }
+    }
+    race.cars.forEach((c, i) => {
+      if (at[i] === undefined && c.progress >= mark && race.racing(c)) at[i] = race.t;
+      // Looked at ten times a second: from one step to the next the speed wobbles a little.
+      if (race.tick % LOOK) return;
+      if (c.state === 'spin' || c.mistakeTimer > 0) troubleAt[i] = race.t;
+      const slowing = ((speed[i]! - c.v) * TICKS) / LOOK;
+      speed[i] = c.v;
+      const run = coast[i]!;
+      if (c.path !== 'main' || c.state !== 'drive' || c.finished || c.lap < 1) coast[i] = fresh();
+      else if (slowing > 8) {
+        if (!run.braking) {
+          if (zoneAt(race, c.s, 0) >= 0) liftsAll.push(run.metres);
+          if (zoneAt(race, c.s) >= 0) {
+            lifts.push(run.metres);
+            losses.push(run.lost);
+          }
+          if (clearRoad(race, i) && c.mistakeTimer <= 0 && race.t - hitAt[i]! > 3 && race.baseSpeed(c) > c.v + 5) count.early++;
+        }
+        run.braking = true;
+      } else if (slowing > 0.2) {
+        run.power = 0;
+        // Above 5 the brakes are only just coming on.
+        if (!run.braking && slowing < 5) {
+          run.metres += (c.v * LOOK) / TICKS;
+          run.lost += (slowing * LOOK) / TICKS;
+        }
+      } else if (++run.power > 1) coast[i] = fresh();
+    });
+  }
+  const first = Math.min(...at.filter((t) => t !== undefined));
+  const winner = raceResults(race)[0]!;
+  return {
+    seed,
+    minutes: race.cars[winner.car]!.finishTime / 60,
+    ...count,
+    close: at.filter((t) => t !== undefined && t <= first + 5).length - 1,
+    poleWins: winner.car === 0,
+    field: mean(race.cars.filter((c) => race.racing(c) || c.finished).map((c) => c.ext.energy)),
+    lift: median(lifts),
+    liftAll: median(liftsAll),
+    lifted: median(losses),
+    left: extra(winner).energy,
+    plan: extra(winner).plan,
+  };
+}
+
+/** Which heavy braking zone starts here, or -1. A zone worth a pass is a heavy one. */
+function zoneAt(race: Race<StreetCar, StreetRace>, s: number, least = config.energy.passDrop) {
+  return race.state.energy!.zones.findIndex(({ brake, drop }) => {
+    const to = (((brake - s) % race.lapLength) + race.lapLength) % race.lapLength;
+    return drop >= least && (to < NEAR || race.lapLength - to < 30);
+  });
+}
+
+/** Nobody within 25 m ahead to brake for. */
+const clearRoad = (race: Race, car: number) => race.cars.every((o) => o.progress <= race.cars[car]!.progress || o.progress - race.cars[car]!.progress > 25);
+
+const finale = (race: Race) => Math.max(...race.cars.map((c) => c.progress)) > (LAPS - config.energy.finale) * race.lapLength;
+
+/** Level with each other: their middles less than half a car apart. */
+function sideBySide(race: Race, [a, b]: number[]) {
+  return Math.abs(race.cars[a!]!.progress - race.cars[b!]!.progress) < street.vehicle.length * 0.45;
+}
+
+const extra = (result: CarResult) => result.extra as { energy: number; plan: string };
+
+const mean = (list: number[]) => list.reduce((sum, n) => sum + n, 0) / list.length;
+const share = (list: boolean[]) => (100 * list.filter(Boolean).length) / list.length;
+
+function report(races: RaceNumbers[]) {
+  const avg = (key: 'overtakes' | 'leads' | 'close' | 'side' | 'other' | 'spins' | 'out' | 'retired' | 'lift' | 'lifted' | 'minutes' | 'left' | 'empty' | 'lateOvertakes' | 'lateLeads' | 'easy' | 'early' | 'field' | 'liftAll') => mean(races.map((r) => r[key]));
+  const plans = PLANS.map((plan) => [plan, share(races.map((r) => r.plan === plan))] as const);
+  const most = Math.max(...plans.map(([, won]) => won));
+  const rows: [string, string, string, boolean | null][] = [
+    ['Overtakes after lap 1', '60 or more', avg('overtakes').toFixed(1), avg('overtakes') >= 60],
+    ['Lead changes', '5 or more', avg('leads').toFixed(1), avg('leads') >= 5],
+    ['Cars within 5 s of the leader at three quarters', '8 or more', avg('close').toFixed(1), avg('close') >= 8],
+    ['Side-to-side contacts', '10 to 40', avg('side').toFixed(1), avg('side') >= 10 && avg('side') <= 40],
+    ['Cars put out by contact', '2 or fewer', 'not yet: contact breaks nothing', null],
+    ["Winner's energy left", 'under 3%', `${(100 * avg('left')).toFixed(1)}%`, avg('left') < 0.03],
+    ['Cars running out of energy', '5% or less', `${((100 * avg('empty')) / 24).toFixed(1)}%`, avg('empty') / 24 <= 0.05],
+    ['Any one energy plan wins', '50% or less', plans.map(([plan, won]) => `${plan} ${won.toFixed(0)}%`).join(', '), most <= 50],
+    ['Pole sitter wins', '35% or less', `${share(races.map((r) => r.poleWins)).toFixed(0)}%`, share(races.map((r) => r.poleWins)) <= 35],
+    ['Off power before a braking zone', '30 m or more', `${avg('lift').toFixed(0)} m`, avg('lift') >= 30],
+    ['The same, before every braking zone', '', `${avg('liftAll').toFixed(0)} m`, null],
+    ['Braking on a clear road without a corner', '', avg('early').toFixed(1), null],
+    ['Overtakes on cars in trouble', '', avg('easy').toFixed(1), null],
+    ['Overtakes in the finale', '', avg('lateOvertakes').toFixed(1), null],
+    ['Lead changes in the finale', '', avg('lateLeads').toFixed(1), null],
+    ["The field's energy left", '', `${(100 * avg('field')).toFixed(1)}%`, null],
+    ['Speed lost in that', '', `${avg('lifted').toFixed(1)} m/s`, null],
+    ['Nose-to-tail contacts', '', avg('other').toFixed(1), null],
+    ['Spins', '', avg('spins').toFixed(1), null],
+    ['Retired, all causes', '', avg('retired').toFixed(2), null],
+    ['Race time', '8 to 10 min', `${avg('minutes').toFixed(1)} min`, null],
+  ];
+  console.log(`\n${races.length} races of ${LAPS} laps at ${track.name}, ${street.id} ${street.version}\n`);
+  console.log('| Measure | Target | Result | |\n|---|---|---|---|');
+  for (const [name, target, result, ok] of rows) console.log(`| ${name} | ${target} | ${result} | ${ok === null ? '' : ok ? 'yes' : '**no**'} |`);
+}
+
+if (process.send) {
+  await initPhysics();
+  const ctx = createRaceContext(new Track(track), street);
+  process.on('message', (seed: number) => process.send!(measure(ctx, seed)));
+  process.send('ready');
+} else {
+  const total = option<number>('--races', 200);
+  const races: RaceNumbers[] = [];
+  const from = option<number>('--from', 1);
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(total, availableParallelism()) }, () =>
+      new Promise<void>((done) => {
+        const worker = fork(fileURLToPath(import.meta.url), process.argv.slice(2));
+        worker.on('message', (message: 'ready' | RaceNumbers) => {
+          if (message !== 'ready') races.push(message);
+          if (next < total) worker.send(from + next++);
+          else {
+            worker.kill();
+            done();
+          }
+        });
+        worker.on('exit', (code) => {
+          // One that crashed has said why; the others are of no use then.
+          if (code) process.exit(1);
+        });
+      }),
+    ),
+  );
+  report(races.sort((a, b) => a.seed - b.seed));
+}
