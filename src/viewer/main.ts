@@ -7,8 +7,9 @@ import { LiveDirector } from 'race-manager-3d-engine/director';
 import { AdaptiveResolution, CameraRig, CarField, createStage, Effects, loadCar, RaceCar } from 'race-manager-3d-engine/render';
 import { street } from '../../rules/street/index.ts';
 import { cameraSpots } from './cameras.ts';
-import { chassisOf, COLORS, standInSetup } from './standIn.ts';
+import { standInSetup } from './standIn.ts';
 import { carSpec, type Chassis } from '../../assets/cars/cars.ts';
+import { makeOf } from '../../data/makes.ts';
 import { CREDITS, monaco } from '../../tracks/index.ts';
 import { buildMonaco } from '../../tracks/scenery/monaco.ts';
 
@@ -18,7 +19,6 @@ const DELAY = 1.5;
 const FRAME_EVERY = 4;
 /** Every near model in assets/cars, by file. A new chassis needs no change here. */
 const MODELS = import.meta.glob<string>(['../../assets/cars/*.glb', '!**/*-far.glb'], { query: '?url', import: 'default', eager: true });
-const colorsOf = (car: number) => COLORS[(car >> 1) % COLORS.length]!;
 
 function wholeNumber(name: string, fallback: number, min: number, max: number) {
   const value = Number(new URLSearchParams(location.search).get(name) ?? fallback);
@@ -49,14 +49,15 @@ async function start() {
   const effects = new Effects();
   stage.scene.add(effects.object);
   // Each chassis in the race is loaded once and shared by its teams.
-  const chassis = new Set(setup.entries.map(({ driver }) => chassisOf(driver.team)));
+  const chassis = new Set(setup.entries.map(({ driver }) => makeOf(driver.team).chassis));
   const templates = new Map(await Promise.all([...chassis].map(loadChassis)));
   const field = new CarField(stage.scene, effects, track);
   field.setCars(
     await Promise.all(
-      setup.entries.map(async ({ driver }, i) => {
-        const car = new RaceCar(templates.get(chassisOf(driver.team))!);
-        const [paint, paint2] = colorsOf(i);
+      setup.entries.map(async ({ driver }) => {
+        const { chassis, colors } = makeOf(driver.team);
+        const car = new RaceCar(templates.get(chassis)!);
+        const [paint, paint2] = colors;
         await car.applyLivery({ paint, paint2 });
         car.setNumber(driver.number);
         return car;
@@ -104,8 +105,10 @@ async function start() {
     order.forEach((s, i) => {
       const [place, bar, name, gap] = rows[i]!.children as unknown as [HTMLElement, HTMLElement, HTMLElement, HTMLElement];
       place.textContent = String(s.position);
-      bar.style.background = colorsOf(s.car)[0];
-      name.textContent = setup.entries[s.car]!.driver.code;
+      const { team, number } = setup.entries[s.car]!.driver;
+      const make = makeOf(team);
+      bar.style.background = `linear-gradient(${make.colors[0]} 60%, ${make.colors[1]} 60%)`;
+      name.textContent = `${make.name} ${number}`;
       gap.textContent = s.retired ? 'Out' : s.gap ? `+${s.gap.toFixed(1)}` : '';
     });
   }
