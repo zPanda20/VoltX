@@ -70,6 +70,9 @@ export function startLeaning(race: R, car: C, other: C): void {
   race.event('lean', [car.idx, other.idx], car.lap);
 }
 
+/** Still behind, and not getting past by itself. */
+const stuck = (car: C, other: C): boolean => other.progress > car.progress && car.v < other.v;
+
 /** Once a step: drivers who are behind someone alongside may try it, and tries in progress go on. */
 export function leanings(race: R): void {
   for (const car of race.cars) {
@@ -77,7 +80,7 @@ export function leanings(race: R): void {
     if (leaning) follow(race, car, leaning);
     else if (car.passSide && race.t > car.ext.calm) {
       const other = canLeanOn(race, car);
-      if (other && other.progress > car.progress && race.rng() < numbers.perSecond * (car.aggr / 75) * TICK) startLeaning(race, car, other);
+      if (other && stuck(car, other) && race.rng() < numbers.perSecond * (car.aggr / 75) * TICK) startLeaning(race, car, other);
     }
   }
 }

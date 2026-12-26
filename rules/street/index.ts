@@ -8,7 +8,7 @@
  */
 import { drawStart, type Car, type Race, type RulesPlugin } from 'race-manager-3d-engine';
 import config from '../../config/street.json' with { type: 'json' };
-import { contact, packParts, slowed, whole, type Parts } from './damage.ts';
+import { contact, packParts, partsSlow, slowed, whole, type Parts } from './damage.ts';
 import { canLeanOn, leanings, leanInto, startLeaning, type Leaning } from './lean.ts';
 import { driveInPit, stops, wantsRepair } from './pits.ts';
 import { driving, inFinale, lifts, mapEnergy, powerOf, toPassing, PLANS, rolling, useEnergy, type EnergyMap, type EnergyPlan } from './energy.ts';
@@ -60,7 +60,7 @@ const attacks = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>, other: 
 export const street: RulesPlugin<StreetCar, StreetRace> = {
   id: 'voltx-street',
   // Change this whenever the same race would come out differently.
-  version: '3',
+  version: '4',
   vehicle,
   surfaces: { asphalt },
   knobs,
@@ -121,7 +121,7 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
   drive(race, car, target) {
     if (car.finished) return;
     if (car.path === 'pit') return driveInPit(race, car, target);
-    target.v *= 1 - slowed(car.ext.parts);
+    target.v *= 1 - partsSlow(car.ext.parts);
     leanInto(car, target);
     // Not alongside by the corner: tuck in behind again.
     if (car.passSide && toPassing(race, car) > config.energy.passFrom) {
@@ -151,7 +151,7 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
    * Passes are made on the way into a heavy braking zone. Until the end nears, going past costs the tow, so only a
    * driver with energy to spare over the other one does it.
    */
-  mayPass: (race, car, other) => other.state !== 'drive' || other.ext.empty || slowed(other.ext.parts) > slowed(car.ext.parts) + config.damage.lame || attacks(race, car, other),
+  mayPass: (race, car, other) => other.state !== 'drive' || other.ext.empty || slowed(other) > slowed(car) + config.damage.lame || attacks(race, car, other),
   channelValues: (_race, car) => [car.ext.energy, packParts(car.ext.parts)],
   result: (_race, car) => ({ energy: car.ext.energy, plan: car.ext.plan, parts: car.ext.parts, stops: car.ext.stops }),
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import { createRace, createRaceContext, initPhysics, step, Track, type Race, type RaceContext, type RulesPlugin } from 'race-manager-3d-engine';
-import { contact, packParts, repairTime, slowed, whole } from '../rules/street/damage.ts';
+import { contact, packParts, partsSlow, repairTime, slowed, whole, type Parts } from '../rules/street/damage.ts';
 import { street, type StreetCar, type StreetRace } from '../rules/street/index.ts';
 import { wantsRepair } from '../rules/street/pits.ts';
 import { standInSetup } from '../src/viewer/standIn.ts';
@@ -47,8 +47,10 @@ test('side knocks break nothing, and a hard hit from behind breaks the nose of o
 test('broken parts cost speed and time in the box, broken more than bent', () => {
   const bent = { ...whole(), nose: 1 as const };
   const broken = { ...whole(), nose: 2 as const, tail: 1 as const };
-  assert.ok(slowed(whole()) === 0 && slowed(bent) > 0 && slowed(broken) > slowed(bent));
-  assert.ok(repairTime(whole()) === 0 && repairTime(bent) > 0 && repairTime(broken) > repairTime(bent));
+  assert.ok(partsSlow(whole()) === 0 && partsSlow(bent) > 0 && partsSlow(broken) > partsSlow(bent));
+  const { ext, ...rest } = start(1).cars[0]!;
+  const standing = (parts: Parts) => repairTime({ ...rest, ext: { ...ext, parts } } as StreetRun['cars'][0]);
+  assert.ok(standing(whole()) === 0 && standing(bent) > 0 && standing(broken) > standing(bent));
   // Two bits a part, nose lowest, tail highest.
   assert.equal(packParts(broken), 2 + 4 ** 5);
 
@@ -75,6 +77,38 @@ test('a driver comes in when the repair pays, and stays out when it does not or 
   assert.ok(!wantsRepair(race, { ...car, ext: { ...car.ext, parts: { ...whole(), coverFL: 1 } } }), 'a bent cover is not worth it');
 });
 
+test('a puncture is repaired in the box', () => {
+  const race = start(1, 5);
+  const car = race.cars[0]!;
+  until(race, () => car.lap === 1);
+  car.puncture = true;
+  assert.ok(slowed(car) > 0.15 && repairTime(car) > 0);
+  until(race, () => car.ext.stops > 0);
+  assert.equal(car.ext.stops, 1);
+  assert.ok(!car.puncture && slowed(car) === 0);
+});
+
+test('on every track, what a driver decides about a stop loses next to nothing against the better choice', () => {
+  for (const def of [monaco, tempelhof, tempelhofClockwise]) {
+    const on = createRaceContext(new Track(def), calm);
+    for (const [parts, puncture] of [[{ nose: 2 }, false], [{ tail: 2 }, false], [{ nose: 2, tail: 2 }, false], [{}, true]] as [Partial<Parts>, boolean][]) {
+      for (const lap of [1, 3]) {
+        const time = (told: 'box' | 'stay' | null) => {
+          const race = start(1, 5, on);
+          const car = race.cars[0]!;
+          until(race, () => car.lap === lap);
+          Object.assign(car.ext.parts, parts);
+          Object.assign(car, { puncture });
+          car.ext.told = told;
+          return until(race, () => false).cars[0]!.finishTime;
+        };
+        const [own, best] = [time(null), Math.min(time('box'), time('stay'))];
+        assert.ok(own < best + 2.5, `${def.name}, lap ${lap}, ${JSON.stringify(parts)}${puncture ? ' puncture' : ''}: ${own} against ${best} s`);
+      }
+    }
+  }
+});
+
 test('told to box, a car is repaired and goes on; all 24 at once on every track', () => {
   for (const def of [monaco, tempelhof, tempelhofClockwise]) {
     const race = start(24, 3, createRaceContext(new Track(def), calm));
@@ -97,8 +131,13 @@ test('leaning needs a car alongside, and every try says how it ended', () => {
   const race = createRace<StreetCar, StreetRace>(createRaceContext(new Track(monaco), street), standInSetup(1, 3), { frames: 'none' });
   const ends: string[] = [];
   let tries = 0;
-  until(race, () => false, (type, _cars, note) => {
-    if (type === 'lean') tries++;
+  until(race, () => false, (type, cars, note) => {
+    if (type === 'lean') {
+      tries++;
+      const [car, other] = cars.map((i) => race.cars[i]!) as [StreetRun['cars'][0], StreetRun['cars'][0]];
+      // By itself a driver only tries it when the pass is stuck. The event comes a step later.
+      assert.ok(car.progress < other.progress + 0.1 && car.v < other.v + 0.5, `${car.v} against ${other.v} m/s`);
+    }
     if (type === 'lean-over') ends.push(note!);
   });
   const open = race.cars.filter((c) => c.ext.leaning).length;

@@ -38,6 +38,11 @@ const asked = option<string>('--track', 'monaco');
 if (!Object.hasOwn(TRACKS, asked)) throw new Error(`no track ${asked}: pick one of ${Object.keys(TRACKS).join(', ')}`);
 const track = TRACKS[asked as keyof typeof TRACKS];
 
+interface Job {
+  seed: number;
+  push: boolean;
+}
+
 interface RaceNumbers {
   seed: number;
   /** Seconds from lights out to the winner's flag. */
@@ -88,6 +93,21 @@ interface RaceNumbers {
   empty: number;
   plan: string;
 }
+
+/**
+ * The same rules, but nobody pushes: a try starts as before and only waits to see who ends up ahead. What these tries
+ * gain is what the pass alone was worth.
+ */
+const gentle: typeof street = {
+  ...street,
+  drive(race, car, target) {
+    street.drive!(race, car, target);
+    target.lean = null;
+  },
+};
+const { works, backfires } = config.lean;
+/** One in this many races is run a second time like that. */
+const COMPARE = 2;
 
 const median = (list: number[]) => list.sort((a, b) => a - b)[list.length >> 1] ?? 0;
 
@@ -217,10 +237,9 @@ const extra = (result: CarResult) => result.extra as { energy: number; plan: str
 const mean = (list: number[]) => list.reduce((sum, n) => sum + n, 0) / list.length;
 const share = (list: boolean[]) => (100 * list.filter(Boolean).length) / list.length;
 
-function report(races: RaceNumbers[]) {
+function report(races: RaceNumbers[], compared: RaceNumbers[]) {
   const avg = (key: 'overtakes' | 'leads' | 'close' | 'side' | 'other' | 'spins' | 'out' | 'retired' | 'lift' | 'lifted' | 'minutes' | 'left' | 'empty' | 'lateOvertakes' | 'lateLeads' | 'easy' | 'early' | 'field' | 'liftAll' | 'leans' | 'broken' | 'stops') => mean(races.map((r) => r[key]));
-  const tries = races.reduce((sum, r) => sum + r.leans, 0);
-  const part = (key: 'gained' | 'cost' | 'touched') => (100 * races.reduce((sum, r) => sum + r[key], 0)) / Math.max(1, tries);
+  const part = (key: 'gained' | 'cost' | 'touched', list = races) => (100 * list.reduce((sum, r) => sum + r[key], 0)) / Math.max(1, list.reduce((sum, r) => sum + r.leans, 0));
   const plans = PLANS.map((plan) => [plan, share(races.map((r) => r.plan === plan))] as const);
   const most = Math.max(...plans.map(([, won]) => won));
   const rows: [string, string, string, boolean | null][] = [
@@ -241,7 +260,9 @@ function report(races: RaceNumbers[]) {
     ['Lead changes in the finale', '', avg('lateLeads').toFixed(1), null],
     ["The field's energy left", '', `${(100 * avg('field')).toFixed(1)}%`, null],
     ['A hip check gains the place', '25% to 60%', `${part('gained').toFixed(0)}%`, part('gained') >= 25 && part('gained') <= 60],
+    ['The same tries without the push', 'fewer', `${part('gained', compared).toFixed(0)}%`, null],
     ['A hip check costs the car that tried', '10% or more', `${part('cost').toFixed(0)}%`, part('cost') >= 10],
+    ['The same without the push: a place lost within 5 s, to anyone', '', `${part('cost', compared).toFixed(0)}%`, null],
     ['Hip checks', '', avg('leans').toFixed(1), null],
     ['Of these, the cars touched', '', `${part('touched').toFixed(0)}%`, null],
     ['Of those, gained the place', '', `${((100 * races.reduce((sum, r) => sum + r.touchGained, 0)) / Math.max(1, races.reduce((sum, r) => sum + r.touched, 0))).toFixed(0)}%`, null],
@@ -262,20 +283,28 @@ function report(races: RaceNumbers[]) {
 if (process.send) {
   await initPhysics();
   const ctx = createRaceContext(new Track(track), street);
-  process.on('message', (seed: number) => process.send!(measure(ctx, seed)));
+  const without = createRaceContext(new Track(track), gentle);
+  process.on('message', ({ seed, push }: Job) => {
+    // Bodies can touch without a push too, and then nothing may come of it.
+    Object.assign(config.lean, push ? { works, backfires } : { works: -9, backfires: -9 });
+    process.send!({ push, numbers: measure(push ? ctx : without, seed) });
+  });
   process.send('ready');
 } else {
   const total = option<number>('--races', 200);
   const races: RaceNumbers[] = [];
   const from = option<number>('--from', 1);
+  const compared: RaceNumbers[] = [];
+  const jobs: Job[] = Array.from({ length: total }, (_, i) => ({ seed: from + i, push: true }));
+  jobs.push(...jobs.filter((_, i) => i % COMPARE === 0).map(({ seed }) => ({ seed, push: false })));
   let next = 0;
   await Promise.all(
-    Array.from({ length: Math.min(total, availableParallelism()) }, () =>
+    Array.from({ length: Math.min(jobs.length, availableParallelism()) }, () =>
       new Promise<void>((done) => {
         const worker = fork(fileURLToPath(import.meta.url), process.argv.slice(2));
-        worker.on('message', (message: 'ready' | RaceNumbers) => {
-          if (message !== 'ready') races.push(message);
-          if (next < total) worker.send(from + next++);
+        worker.on('message', (message: 'ready' | { push: boolean; numbers: RaceNumbers }) => {
+          if (message !== 'ready') (message.push ? races : compared).push(message.numbers);
+          if (next < jobs.length) worker.send(jobs[next++]!);
           else {
             worker.kill();
             done();
@@ -288,5 +317,6 @@ if (process.send) {
       }),
     ),
   );
-  report(races.sort((a, b) => a.seed - b.seed));
+  const inOrder = (list: RaceNumbers[]) => list.sort((a, b) => a.seed - b.seed);
+  report(inOrder(races), inOrder(compared));
 }

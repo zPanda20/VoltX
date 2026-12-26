@@ -8,6 +8,8 @@ import type { StreetCar, StreetRace } from './index.ts';
 import { isLeaning, seenFrom } from './lean.ts';
 
 const { vehicle, damage: numbers } = config;
+/** The engine's own number for a car with a puncture (healthFactor). */
+const PUNCTURE = 0.16;
 
 /** In the order of the bits in the `damage` channel. Every chassis has these parts; what they look like is its own. */
 export const PARTS = ['nose', 'coverFL', 'coverFR', 'coverRL', 'coverRR', 'tail'] as const;
@@ -23,11 +25,15 @@ export const whole = (): Parts => ({ nose: 0, coverFL: 0, coverFR: 0, coverRL: 0
 
 const kindOf = (part: Part): 'nose' | 'cover' | 'tail' => (part === 'nose' || part === 'tail' ? part : 'cover');
 
-/** What this damage costs: a share of the car's speed. */
-export const slowed = (parts: Parts): number => PARTS.reduce((sum, part) => sum + (parts[part] ? numbers.slows[kindOf(part)][parts[part] - 1]! : 0), 0);
+/** What broken parts cost: a share of the car's speed. */
+export const partsSlow = (parts: Parts): number => PARTS.reduce((sum, part) => sum + (parts[part] ? numbers.slows[kindOf(part)][parts[part] - 1]! : 0), 0);
 
-/** Seconds in the box to put it all right. */
-export const repairTime = (parts: Parts): number => PARTS.reduce((sum, part) => sum + (parts[part] ? numbers.repair[kindOf(part)][parts[part] - 1]! : 0), 0);
+/** The same with a puncture, which the engine takes off the speed by itself. */
+export const slowed = (car: C): number => 1 - (1 - partsSlow(car.ext.parts)) * (car.puncture ? 1 - PUNCTURE : 1);
+
+/** Seconds in the box to put it all right, with a new tire for a puncture. */
+export const repairTime = (car: C): number =>
+  PARTS.reduce((sum, part) => sum + (car.ext.parts[part] ? numbers.repair[kindOf(part)][car.ext.parts[part] - 1]! : 0), car.puncture ? numbers.tire : 0);
 
 export const brokenness = (car: C): number => PARTS.reduce((sum, part) => sum + car.ext.parts[part], 0);
 

@@ -5,6 +5,7 @@
 import { TICK, type Car, type DriveTarget, type Race } from 'race-manager-3d-engine';
 import config from '../../config/street.json' with { type: 'json' };
 import { repairTime, slowed, whole } from './damage.ts';
+import { losesALap } from './energy.ts';
 import type { StreetCar, StreetRace } from './index.ts';
 
 const { vehicle, pit: numbers } = config;
@@ -28,12 +29,19 @@ function boxAt(race: R, car: C): number {
   return from + teams.indexOf(car.entry.driver.team) * spacing;
 }
 
-/** A stop pays if what is broken would cost more until the flag than the stop does. */
+/** What staying out and what stopping costs this driver by the flag, in seconds. */
+export function choice(race: R, car: C): { stay: number; stop: number } {
+  const lapsLeft = race.setup.laps - car.progress / race.lapLength;
+  return { stay: losesALap(race.state.energy!, slowed(car)) * lapsLeft, stop: numbers.lane + numbers.stand + repairTime(car) };
+}
+
+/** A stop pays if what is broken would cost more until the flag. */
 export function wantsRepair(race: R, car: C): boolean {
   if (car.ext.told === 'box') return true;
-  if (car.ext.told === 'stay' || race.setup.laps - car.lap < 1) return false;
-  const lapsLeft = race.setup.laps - car.lap - 1 + 0.9;
-  return slowed(car.ext.parts) * race.rules.lapSeconds! * numbers.lapShare * lapsLeft > repairTime(car.ext.parts) + numbers.lane;
+  // On the last lap there is nothing to win back.
+  if (car.ext.told === 'stay' || car.lap >= race.setup.laps - 1) return false;
+  const { stay, stop } = choice(race, car);
+  return stay > stop;
 }
 
 export function driveInPit(race: R, car: C, target: DriveTarget): void {
@@ -64,12 +72,13 @@ export function stops(race: R): void {
         if (free) car.parked = false;
         continue;
       }
-      e.stop = numbers.stand + repairTime(e.parts);
+      e.stop = numbers.stand + repairTime(car);
     }
     if (e.stop !== null && e.stop > 0) {
       e.stop -= TICK;
       if (e.stop > 0) continue;
       e.parts = whole();
+      car.puncture = false;
       e.stops++;
       car.parked = false;
     }

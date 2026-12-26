@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import { createRace, createRaceContext, initPhysics, raceChecksum, raceRecord, raceResults, replayRace, step, Track, type Car, type Race, type RaceContext, type RulesPlugin } from 'race-manager-3d-engine';
 import config from '../config/street.json' with { type: 'json' };
-import { slowed } from '../rules/street/damage.ts';
+import { partsSlow } from '../rules/street/damage.ts';
 import { rolling, toPassing } from '../rules/street/energy.ts';
 import { street, type StreetCar, type StreetRace } from '../rules/street/index.ts';
 import { GRID, standInSetup } from '../src/viewer/standIn.ts';
@@ -95,7 +95,7 @@ test('the rules never slow a car harder than rolling does', () => {
       street.drive!(race, car, target);
       if (car.finished) return;
       looked++;
-      assert.ok(target.v >= Math.min(corner * (1 - slowed(car.ext.parts)), rolling(car)) - 1e-9 || car.path === 'pit', `car ${car.idx} at ${race.t} s: ${car.v} to ${target.v} m/s`);
+      assert.ok(target.v >= Math.min(corner * (1 - partsSlow(car.ext.parts)), rolling(car)) - 1e-9 || car.path === 'pit', `car ${car.idx} at ${race.t} s: ${car.v} to ${target.v} m/s`);
     },
   };
   const race = createRace<StreetCar, StreetRace>(createRaceContext(new Track(monaco), watched), standInSetup(7, LAPS), { frames: 'none' });

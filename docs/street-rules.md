@@ -30,10 +30,10 @@ The rules only ever take a car off the power. They never slow it harder than rol
 
 ## The hip check
 
-- A driver who is passing and still behind may lean on the car beside it (`perSecond`, more for aggressive drivers). The live call `lean` does the same for any car alongside, up to `room` metres away.
+- A driver whose pass is stuck, alongside but still behind and not the faster of the two, may lean on the other car (`perSecond`, more for aggressive drivers). A pass that works by itself needs no push. The live call `lean` does the same for any car alongside, up to `room` metres away.
 - The bodies push until they have touched for `touch` seconds. Then it is decided: the other car is knocked off its line (`works`, more against a driver with less racecraft), or the push comes back (`backfires`), sometimes into the wall, which bends a front wheel cover (`wall`). Otherwise they race on side by side.
 - `settle` seconds after it began, the event `lean-over` says how it ended: `gained`, `cost` or `held`. That is what `npm run drama` counts.
-- `works` is low because a car that gets alongside often makes the pass anyway.
+- **Does the push help?** `npm run drama` runs every second race again without it: the tries start the same way, but nobody pushes. The push has to gain the place clearly more often than that. `cost` counts a place lost to any car within `settle` seconds, so some of it happens without a push too; the same rerun shows how much.
 
 ## Contact and damage
 
@@ -46,11 +46,13 @@ The rules only ever take a car off the power. They never slow it harder than rol
 | Nose | 2%, 4 s | 9%, 8 s |
 | Wheel cover | 0.8%, 2 s | 2.5%, 4 s |
 | Tail | 1.5%, 5 s | 6.5%, 10 s |
+| Puncture | | 16%, 3 s (`tire`) |
 
 ## Repairs in the pits
 
 - Repairs take time (Luke). A stop costs the drive through at 60 km/h (`speed`), `stand` seconds, and the seconds in the table for everything that is broken.
-- Drivers come in when the damage would cost more until the flag than the stop does. The live call `box` brings a car in, or with `false` keeps it out.
+- Drivers come in when the damage would cost more until the flag than the stop does (`choice` in `pits.ts`). What it costs a lap is worked out for each track by driving a slower car round it on paper: in corners damage matters, where the car is short of power it hardly does. A test holds the choice against the real race time.
+- In a race of five laps that means: a stop for a puncture pays until the last lap begins. At Monaco a broken nose pays on the first two laps. At Tempelhof one broken part hardly ever does. Bent parts and wheel covers alone never do. The live call `box` brings a car in, or with `false` keeps it out.
 - One box a team. The second car waits behind the first.
 - A car that brakes too late for its box is repaired where it stops, a few metres on.
 

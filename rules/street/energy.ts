@@ -37,7 +37,11 @@ export interface EnergyMap {
   shares: number[];
   /** Share of a flat-out lap's energy spent by the start of each equal slice of the lap: the climb costs more than the way down. */
   spent: number[];
+  /** What a slower car loses: seconds a lap for each step of `SLOWER` in its speed. */
+  loses: number[];
 }
+
+const SLOWER = 0.05;
 
 /** Deceleration of a car that rolls: air and tyres (m/s²). `tow`: 0 in clean air, 1 right behind another car. */
 const drag = (v: number, tow = 0) => numbers.rolling + numbers.air * (v / vehicle.maxSpeed) * (v / vehicle.maxSpeed) * (1 - numbers.towSaving * tow);
@@ -111,7 +115,38 @@ export function mapEnergy(line: RacingLine, laps: number): EnergyMap {
   spent.push(1);
   const shares: number[] = [];
   for (let lift = 0; lift <= numbers.longestLift; lift += numbers.liftStep) shares.push(lapOf(line, zones, lift) / lap);
-  return { zones, lap, battery: lap * laps * numbers.budget, shares, spent };
+  const whole = secondsFor(line, zones, 0);
+  const loses: number[] = [];
+  for (let k = 0; k <= 10; k++) loses.push(secondsFor(line, zones, k * SLOWER) - whole);
+  return { zones, lap, battery: lap * laps * numbers.budget, shares, spent, loses };
+}
+
+/**
+ * Seconds for a lap on paper at racing power, by a car that is this share slower. Where the track asks for power, what
+ * is broken hardly matters; in corners it does.
+ */
+function secondsFor(line: RacingLine, zones: Zone[], slower: number): number {
+  const count = line.vCap.length;
+  const h = line.path.length / count;
+  let v = 0;
+  let seconds = 0;
+  for (let k = 0; k < 2 * count; k++) {
+    const i = k % count;
+    const climb = G * (line.slopes?.climb[i] ?? 0);
+    const rolls = zoneAt(zones, i * h, v, numbers.leastLift, line.path.length);
+    const push = rolls ? -drag(v) - climb : numbers.power * vehicle.accel * (1 - (v / vehicle.maxSpeed) * (v / vehicle.maxSpeed));
+    const to = Math.min(Math.sqrt(Math.max(1, v * v + 2 * push * h)), line.vCap[(i + 1) % count]! * (1 - slower));
+    if (k >= count) seconds += (2 * h) / (v + to);
+    v = to;
+  }
+  return seconds;
+}
+
+/** Seconds a lap that this much less speed costs on this track. */
+export function losesALap({ loses }: EnergyMap, slower: number): number {
+  const at = Math.min(loses.length - 1.001, slower / SLOWER);
+  const from = Math.floor(at);
+  return loses[from]! + (loses[from + 1]! - loses[from]!) * (at - from);
 }
 
 /** The lift (m) that brings a lap down to this share of a flat-out one. */
