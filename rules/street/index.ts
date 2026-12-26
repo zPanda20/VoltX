@@ -86,7 +86,7 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
     const start = drawStart(knobs, rng, entry.driver.ratings.starts);
     // Drawn even when the team chose, so that the rest of the field's draws stay as they were.
     const drawn = PLANS[Math.floor(rng() * PLANS.length)]!;
-    const chosen = (entry.calls as { plan?: unknown }).plan;
+    const chosen = (entry.calls as { plan?: unknown } | undefined)?.plan;
     const plan = PLANS.find((p) => p === chosen) ?? drawn;
     return {
       pace: { asphalt: 1 + (paceSpread * (entry.driver.ratings.pace - 75)) / 25 },

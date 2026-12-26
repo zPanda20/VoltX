@@ -25,7 +25,15 @@ In the race a team gives each car one of three calls, with the command `energy`.
 - **Attack:** the driver lifts for `callKeeps` less, goes for a pass with that much less in hand, and uses full power as long as the battery is not more than `callKeeps` under the plan. After that it is an ordinary car that is short of energy.
 - In the last lap the amount fades to nothing: nothing is worth saving past the flag.
 
-What it is worth, at Monaco over five laps: attacking all race costs a place or two, saving all race costs many and leaves energy unused, and saving for two laps and then attacking gains about three places. Measured from 8th and 17th on the grid, 10 races each, so a rough number. The other teams' drivers only hold for now.
+What it is worth over five laps, in places against hold, from 8th and 17th on the grid (the review of PR 25, 160 races at Monaco and 40 on each other layout):
+
+| Calls | Monaco | Bern | Tempelhof | Clockwise |
+|---|---|---|---|---|
+| Save two laps, then attack | +1.5 | +2.5 | 0.0 | +2.4 |
+| Attack all race | +0.6 | +2.5 | +2.3 | +0.6 |
+| Save all race | -2.8 to -4.0 on every layout | | | |
+
+Open for the tuning in M3: the timing only matters at Monaco and clockwise. At Bern and Tempelhof attacking all race does as well or better, so there is no reason to save there. The other teams' drivers only hold for now.
 
 ## Racing in a pack
 
