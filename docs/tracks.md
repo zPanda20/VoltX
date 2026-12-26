@@ -29,7 +29,7 @@ To change the circuit, change it there and copy the four files again.
 - No tyre walls, and no distant hills behind the real land.
 - No rain.
 
-## Sources and credits
+## Monaco: sources and credits
 
 The game has to show `CREDITS` wherever it shows the circuit.
 
@@ -44,8 +44,42 @@ The game has to show `CREDITS` wherever it shows the circuit.
 - Road width is 10 m, 8.5 m above the lower half of the hairpin.
 - Landmarks' heights and details are our own impression of the real ones.
 
+## Tempelhof
+
+Berlin's Formula E layout on the old airport's apron, copied from Parc Fermé at commit `9cfa374`. It is run both ways round,
+as two tracks: `tempelhof` (counterclockwise, the usual way) and `tempelhofClockwise`.
+
+| Lap | Height range | Grid | Pit lane |
+|---|---|---|---|
+| 2,340 m (official 2,355 m), 10 corners | flat | 24 slots | 558 m, 12 boxes |
+
+| Path | What |
+|---|---|
+| `tracks/berlin.json`, `tracks/berlin-clockwise.json` | The two circuits, unchanged |
+| `tracks/cameras/berlin*.json` | TV cameras, unchanged |
+| `tracks/airfield/berlin.json` | The city, streets, parks and trees around the airport, unchanged |
+| `tracks/index.ts` | `tempelhof`, `tempelhofClockwise` and `TEMPELHOF_CREDITS` |
+| `tracks/scenery/tempelhof.ts`, `tracks/scenery/tempelhof/` | What draws it: `buildTempelhof(def)` |
+
+The data is built by Parc Fermé's `tracks/source/` (`build.py`, `airfield.py`), which stays there.
+To change the circuit, change it there and copy the files again.
+
+**Where it differs from Parc Fermé:**
+
+- VoltX has no run-off yet, so cars stop at the road's edge. The walls are drawn where Parc Fermé has them: within
+  1 m of the road on about 80 to 90% of the lap, up to 22 m out in places. See `docs/requests/tracks.md`.
+- Where the walls stand away from the road, the kerbs lie outside the road, as in Parc Fermé.
+- No debris fence within 5 m of a TV camera, or its wires would fill the picture.
+- No rain.
+
+**Sources.** The road was traced on Berlin's aerial photo of April 2023 and its heights are flat (Luke). Terminal
+outline, streets and parks: © OpenStreetMap contributors (ODbL), so `TEMPELHOF_CREDITS` has to be shown. Aerial photo
+and building heights: Geoportal Berlin (dl-de/zero-2-0, no credit required).
+
+**How far to trust it.** Road edges are good to about half a metre. Pit boxes, speed limits, the exact start line and
+the heights of garages and stands are estimates.
+
 ## Still to do
 
-- The test track Core asked for (two heavy braking zones, one tight section).
-- Tempelhof and Berne, when Luke says to start them.
+- Berne, when Luke says to start it.
 - Pitching the three invented circuits.
