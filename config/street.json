@@ -27,6 +27,7 @@
     "repair": { "nose": [4, 8], "cover": [2, 4], "tail": [5, 10] }, "tire": 3
   },
   "pit": { "speed": 16.7, "stand": 2, "wonBack": 0.2, "decideAt": 250, "lineUpAt": 120 },
+  "qualifying": { "groups": 4, "shootout": 6, "outLaps": 1, "gap": 6, "shootoutGap": 12 },
   "knobs": {
     "startHold": 2.5, "lapVariation": 0.003, "mistakeRate": 0.01, "mistakeSpeedLoss": 0.15, "mistakeSpinShare": 0.05,
     "overtakeAttemptPerSecond": 0.6, "defendChance": 0.4, "slipstream": 0,

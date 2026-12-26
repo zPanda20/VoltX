@@ -61,6 +61,10 @@ export interface StreetEvents {
   'pit-in': { value: number };
   /** `cars`: [the car]. `value`: the place it rejoins in, 1 the leader. */
   'pit-out': { value: number };
+  /** Qualifying only. A car leaves the grid for its out lap. `cars`: [the car]. */
+  out: Record<string, never>;
+  /** Qualifying only. A car has set its lap. `cars`: [the car]. `value`: seconds, to a thousandth. */
+  'lap-time': { value: number };
 }
 export type StreetEvent = keyof StreetEvents;
 
@@ -90,31 +94,8 @@ export interface StreetResult {
   stops: number;
 }
 
-/** One car's try at a lap in qualifying. */
-export interface QualifyingLap {
-  /** The car's place in the entry list handed to qualifying. */
-  entry: number;
-  /** Seconds, or null when it set no time (a mistake, a crash). */
-  time: number | null;
-}
-
-/** One session on track: a group, or one car's run in the shootout. A page can play it like a race. */
-export interface QualifyingSession {
-  kind: 'group' | 'shootout';
-  /** Group 1, 2... or the order of the run in the shootout, 1 first. */
-  number: number;
-  /** The seed its race was made with, so that it can be simulated again for a timeline. */
-  seed: number;
-  /** In the order they went out. */
-  entries: number[];
-  /** Best first; cars without a time last. */
-  laps: QualifyingLap[];
-}
-
-/** Groups, then a shootout for the quickest. */
-export interface QualifyingResult {
-  groups: QualifyingSession[];
-  shootout: QualifyingSession[];
-  /** Every entry, pole first: the shootout's cars by their shootout lap, then the rest by their group lap. */
-  grid: QualifyingLap[];
-}
+/**
+ * Qualifying and the order of a weekend's sessions. `nextSession` says what to show next; play its `setup` with
+ * `qualifying` or `street` as its `rules` say. `timedStandings` is the order of a timed session at any moment.
+ */
+export { gridOf, lapsOf, nextSession, qualify, qualifying, timedStandings, type EventSetup, type QualifyingLap, type Session, type TimedStanding } from '../rules/street/qualifying.ts';
