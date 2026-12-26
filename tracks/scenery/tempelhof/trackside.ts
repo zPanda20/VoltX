@@ -166,7 +166,7 @@ const SHIRTS = ['#d33b32', '#2e5aa8', '#f2c230', '#f4f4f0', '#2d2f33', '#3c8d4a'
   (c) => new THREE.Color(c),
 );
 
-function drawPeople(people: readonly V3[]): THREE.InstancedMesh {
+export function drawPeople(people: readonly V3[]): THREE.InstancedMesh {
   const person = new THREE.BoxGeometry(0.5, 0.95, 0.4).translate(0, 0.47, 0).toNonIndexed();
   // Nobody sees the soles of their feet.
   for (const name of ['position', 'normal', 'uv']) {
@@ -187,7 +187,7 @@ function drawPeople(people: readonly V3[]): THREE.InstancedMesh {
 }
 
 /** Stacks two deep where tyreWalls() says so. The front of them is where the barrier's would be. */
-function drawTyres(track: Track, barriers: Barriers, colourAt: TyreWalls): THREE.InstancedMesh[] {
+export function drawTyres(track: Track, barriers: Barriers, colourAt: TyreWalls): THREE.InstancedMesh[] {
   const { main } = track.paths;
   const WIDE = 0.8;
   const stack = (profile: [r: number, y: number][]) =>

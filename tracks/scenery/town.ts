@@ -65,8 +65,8 @@ export function buildTown(track: Track, land: Land, room: Room): Town | null {
   const details = plain(small);
 
   const seafront = new FlatBuilder();
-  hotel(seafront, map.landmarks.hotel![0]!, heightAt, land.sea);
-  auditorium(seafront, map.landmarks.auditorium![0]!, heightAt, land.sea);
+  hotel(seafront, map.landmarks.hotel![0]!, heightAt, land.sea!);
+  auditorium(seafront, map.landmarks.auditorium![0]!, heightAt, land.sea!);
   const over = plain(seafront);
 
   const parks = [];
@@ -76,7 +76,7 @@ export function buildTown(track: Track, land: Land, room: Room): Town | null {
   }
   const trees = drawTrees({ heightAt }, parks);
   return {
-    meshes: [...buildings, details, over, ...trees, drawStreets(map, room, heightAt), ...boats(map.boats, land.sea)],
+    meshes: [...buildings, details, over, ...trees, drawStreets(map, room, heightAt), ...boats(map.boats, land.sea!)],
     solids: [...buildings, details, over, ...trees].map(({ geometry }) => ({ positions: geometry.attributes.position!.array, index: null })),
     over: [over],
   };
