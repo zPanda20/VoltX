@@ -37,8 +37,9 @@ export function showResults(box: HTMLElement, title: string, subtitle: string, e
 /**
  * The laps of a group or of the shootout.
  * @param through the event's entries that would be in the shootout as things stand
+ * @param settled true when no group is left to run: those cars are in the shootout
  */
-export function showTimedResults(box: HTMLElement, title: string, subtitle: string, session: Session, laps: readonly QualifyingLap[], through: ReadonlySet<number>, buttons: ResultButtons): void {
+export function showTimedResults(box: HTMLElement, title: string, subtitle: string, session: Session, laps: readonly QualifyingLap[], through: ReadonlySet<number>, settled: boolean, buttons: ResultButtons): void {
   const shootout = session.kind === 'shootout';
   const rows = timedResultRows(session, laps, through)
     .map((row) => {
@@ -50,7 +51,7 @@ export function showTimedResults(box: HTMLElement, title: string, subtitle: stri
         <td class="team">${esc(make.name)}</td>
         <td class="time">${esc(row.lap)}</td>
         <td class="time">${esc(row.gap)}</td>
-        ${shootout ? `<td class="best">${esc(row.before)}</td>` : `<td class="through">${row.through ? 'Fast enough for the shootout so far' : ''}</td>`}
+        ${shootout ? `<td class="best">${esc(row.before)}</td>` : `<td class="through">${row.through ? (settled ? 'In the shootout' : 'Fast enough for the shootout so far') : ''}</td>`}
       </tr>`;
     })
     .join('');

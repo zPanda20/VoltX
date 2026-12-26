@@ -111,6 +111,7 @@ body.race [hidden] { display: none !important; }
   clip-path: inset(0 100% 0 0); transition: clip-path 0.28s ease-out; }
 #card.show { clip-path: inset(0); }
 #card .place { width: 58px; display: grid; place-items: center; font-size: 1.35rem; font-weight: 800; background: #fff; color: #0b0f16; }
+#card .place:empty { display: none; }
 #card .bar { width: 7px; height: auto; }
 #card .who { display: flex; flex-direction: column; justify-content: center; padding: 0 18px 0 12px; }
 #card strong { display: flex; align-items: center; gap: 8px; font-size: 1.22rem; white-space: nowrap; }

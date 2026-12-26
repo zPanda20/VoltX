@@ -166,7 +166,8 @@ async function start(loading: HTMLElement, note: HTMLElement) {
     const live = new LiveRace(contextFor(session.rules), setup);
     const view = live.buffer;
     await picture.show(setup, view);
-    setText($('session'), session.label);
+    // "Shootout" stands right below it, in the status line.
+    setText($('session'), session.kind === 'shootout' ? 'Qualifying' : session.label);
     setText($('skip'), 'Skip');
     $('gap-mode').hidden = timed;
 
@@ -223,7 +224,7 @@ async function start(loading: HTMLElement, note: HTMLElement) {
         const title = quickest === null ? 'Nobody set a time' : shootout ? `${quickest} takes pole at ${entry.name}` : `${quickest} is quickest in group ${session.number}`;
         // From the second group on: who would be in the shootout if it started now. After the first it is everyone.
         const through = new Set(shootout || soFar.length < 2 ? [] : gridOf(soFar, null).slice(0, config.qualifying.shootout).map((lap) => lap.entry));
-        showTimedResults(resultsBox, title, `${session.label}, ${entry.name}`, session, laps, through, {
+        showTimedResults(resultsBox, title, `${session.label}, ${entry.name}`, session, laps, through, after.kind !== 'group', {
           [`Next: ${after.label.toLowerCase()}`]: () => leave(false),
           ...(after.kind === 'race' ? {} : { 'Skip to the race': () => leave(true) }),
           ...look,

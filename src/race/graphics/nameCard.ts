@@ -41,7 +41,8 @@ export class NameCard {
     this.left -= seen;
     if (this.left <= 0 && !stay) return box.classList.remove('show');
     if (stay) box.classList.add('show');
-    setText(box.querySelector('.place')!, `P${row.position}`);
+    // In qualifying a car has a place once it has a lap.
+    setText(box.querySelector('.place')!, row.timed && row.timed.lap === null ? '' : `P${row.position}`);
     const pct = Math.round(row.energy * 100);
     // In qualifying no energy is counted: the lap is what matters.
     setText(box.querySelector('.battery b')!, row.timed ? (row.timed.lap === null ? '' : lapWords(row.timed.lap)) : `${pct}%`);
