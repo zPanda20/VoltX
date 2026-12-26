@@ -4,6 +4,7 @@
  *   npm run drama                  200 races on Monaco
  *   npm run drama -- --races 24    a quick look
  *   npm run drama -- --laps 4      a shorter race
+ *   npm run drama -- --track tempelhof-clockwise
  *   npm run drama -- --from 1001   other seeds than 1 to 200
  *
  * Only Luke changes a target. How each number is counted is said beside it.
@@ -16,19 +17,26 @@ import config from '../config/street.json' with { type: 'json' };
 import { PLANS } from '../rules/street/energy.ts';
 import { street, type StreetCar, type StreetRace } from '../rules/street/index.ts';
 import { standInSetup } from '../src/viewer/standIn.ts';
-import { monaco } from '../tracks/index.ts';
+import { monaco, tempelhof, tempelhofClockwise } from '../tracks/index.ts';
+
+const TRACKS = { monaco, tempelhof, 'tempelhof-clockwise': tempelhofClockwise };
 
 /** About ten minutes at Monaco. The plan is 8 to 10. */
-const LAPS = option('--laps', 5);
+const LAPS = option<number>('--laps', 5);
 const TICKS = 60;
 const LOOK = 6;
 /** Braking that starts this close to where a car on its own would brake is for the corner (m). Further back it is for a queue. */
 const NEAR = 50;
 
-function option(name: string, usual: number): number {
+function option<T extends number | string>(name: string, usual: T): T {
   const at = process.argv.indexOf(name);
-  return at > 0 ? Number(process.argv[at + 1]) : usual;
+  if (at < 0) return usual;
+  return (typeof usual === 'number' ? Number(process.argv[at + 1]) : process.argv[at + 1]) as T;
 }
+
+const asked = option<string>('--track', 'monaco');
+if (!Object.hasOwn(TRACKS, asked)) throw new Error(`no track ${asked}: pick one of ${Object.keys(TRACKS).join(', ')}`);
+const track = TRACKS[asked as keyof typeof TRACKS];
 
 interface RaceNumbers {
   seed: number;
@@ -207,20 +215,20 @@ function report(races: RaceNumbers[]) {
     ['Retired, all causes', '', avg('retired').toFixed(2), null],
     ['Race time', '8 to 10 min', `${avg('minutes').toFixed(1)} min`, null],
   ];
-  console.log(`\n${races.length} races of ${LAPS} laps at ${monaco.name}, ${street.id} ${street.version}\n`);
+  console.log(`\n${races.length} races of ${LAPS} laps at ${track.name}, ${street.id} ${street.version}\n`);
   console.log('| Measure | Target | Result | |\n|---|---|---|---|');
   for (const [name, target, result, ok] of rows) console.log(`| ${name} | ${target} | ${result} | ${ok === null ? '' : ok ? 'yes' : '**no**'} |`);
 }
 
 if (process.send) {
   await initPhysics();
-  const ctx = createRaceContext(new Track(monaco), street);
+  const ctx = createRaceContext(new Track(track), street);
   process.on('message', (seed: number) => process.send!(measure(ctx, seed)));
   process.send('ready');
 } else {
-  const total = option('--races', 200);
+  const total = option<number>('--races', 200);
   const races: RaceNumbers[] = [];
-  const from = option('--from', 1);
+  const from = option<number>('--from', 1);
   let next = 0;
   await Promise.all(
     Array.from({ length: Math.min(total, availableParallelism()) }, () =>

@@ -9,7 +9,7 @@ npm install
 npm run dev        # http://localhost:5173
 ```
 
-`?seed=12&laps=3` picks another race. The same seed always gives the same race.
+`?seed=12&laps=3` picks another race, and the menu or `?track=tempelhof` another track. The same seed always gives the same race.
 
 | Command | What it does |
 |---|---|

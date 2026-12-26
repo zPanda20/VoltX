@@ -9,6 +9,7 @@
       body { margin: 0; overflow: hidden; background: #14171c; color: #f4f5f7; font: 13px/1.3 system-ui, sans-serif; }
       canvas { display: block; width: 100vw; height: 100vh; }
       #tower { position: absolute; top: 12px; left: 12px; width: 210px; max-height: calc(100vh - 40px); overflow: auto; padding: 8px 0; background: #14171ce0; border-radius: 6px; }
+      #track { position: absolute; top: 12px; right: 12px; padding: 6px 8px; font: inherit; color: inherit; background: #14171ce0; border: 1px solid #f4f5f740; border-radius: 6px; }
       h1 { margin: 0; padding: 0 12px 6px; font-size: 13px; }
       ol { margin: 0; padding: 0; list-style: none; }
       li { display: grid; grid-template-columns: 20px 5px 1fr auto; gap: 8px; align-items: center; padding: 2px 12px; font-variant-numeric: tabular-nums; }
@@ -22,6 +23,7 @@
       <h1 id="lap">Loading the race</h1>
       <ol id="order"></ol>
     </div>
+    <select id="track" aria-label="Track"></select>
     <script type="module" src="/src/viewer/main.ts"></script>
   </body>
 </html>
