@@ -46,7 +46,7 @@ Groups, then a shootout (CLAUDE.md, Default). The code is `rules/street/qualifyi
 - The grid: the shootout's cars by their shootout lap, then the rest by their group lap. A car without a lap goes behind those with one. With fewer than two laps set there is no shootout.
 - `nextSession` gives one session after the other for a page to show, and `qualify` runs it all without a picture. `timedStandings` gives the order at any moment.
 
-How long it takes to watch at Monaco, the longest lap: each group about 4 minutes, the shootout about 5, so about 20 minutes before a race of 10. `gap`, `outLaps` and the number of groups shorten it. `npm run drama` still races on the stand-in grid, in the order of the drivers' ratings.
+How long it takes to watch: 20 minutes at Monaco (each group 3.9, the shootout 4.4), 17 at Bern, 15 at Tempelhof. Luke keeps the four groups; the broadcast view has speeds and a skip. `npm run drama` still races on the stand-in grid, in the order of the drivers' ratings.
 
 ## Racing in a pack
 

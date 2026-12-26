@@ -14,7 +14,7 @@ const numbers = config.qualifying;
 
 type R = Race<StreetCar, StreetRace>;
 
-/** The lap that counts, from the line to the line (m of progress). */
+/** The lap that counts, from the line to the line (m of progress). `outLaps` is a whole number. */
 const timedFrom = (race: R): number => numbers.outLaps * race.lapLength;
 
 export const qualifying: RulesPlugin<StreetCar, StreetRace> = {
@@ -41,13 +41,16 @@ export const qualifying: RulesPlugin<StreetCar, StreetRace> = {
         timed.out = true;
         race.event('out', [car.idx]);
       }
-      if (timed.lap !== null || !race.racing(car)) continue;
+      // Not `race.racing`: the engine has the car finished in the step in which it crosses the line.
+      if (timed.lap !== null || car.state === 'retired') continue;
       // The line is crossed between two steps: count back to the moment.
       const crossed = (at: number) => race.t - (car.progress - at) / Math.max(1, car.v);
       const from = timedFrom(race);
       if (timed.from === null && car.progress >= from) timed.from = crossed(from);
       if (timed.from !== null && car.progress >= from + race.lapLength) {
-        timed.lap = Math.round((crossed(from + race.lapLength) - timed.from) * 1000) / 1000;
+        // The engine holds a finished car's progress at the line. `s` is still its metres past it.
+        const end = car.finished ? race.t - car.s / Math.max(1, car.v) : crossed(from + race.lapLength);
+        timed.lap = Math.round((end - timed.from) * 1000) / 1000;
         race.event('lap-time', [car.idx], timed.lap);
       }
     }
@@ -65,7 +68,8 @@ export const qualifying: RulesPlugin<StreetCar, StreetRace> = {
   // A car on its out lap lets a car on its timed lap by; otherwise they leave each other alone.
   mayPass: (_race, car, other) => other.state !== 'drive' || (car.ext.timed!.from !== null && other.ext.timed!.from === null),
   result: (_race, car) => ({ lap: car.ext.timed!.lap, parts: car.ext.parts }),
-  isFinished: (race, car) => car.ext.timed!.lap !== null || car.progress >= timedFrom(race) + race.lapLength,
+  // The engine asks as the car crosses the line, a step before its lap is worked out here.
+  isFinished: (_race, car) => car.ext.timed!.lap !== null || car.lap >= numbers.outLaps + 1,
 };
 
 /** One car's lap in a session. */
@@ -209,8 +213,8 @@ export interface TimedStanding {
   lap: number | null;
   /** Seconds behind the quickest lap, or null. */
   gap: number | null;
-  /** waiting on the grid, on its out lap or timed lap, or done. */
-  state: 'waiting' | 'out' | 'timed' | 'done';
+  /** waiting on the grid, on its out lap or timed lap, done, or stopped: out of the session without a lap. */
+  state: 'waiting' | 'out' | 'timed' | 'done' | 'stopped';
 }
 
 /**
@@ -220,10 +224,12 @@ export interface TimedStanding {
 export function timedStandings(events: readonly RaceEvent[], cars: number, t: number, lapLength: number, progress: (car: number) => number): TimedStanding[] {
   const lap: (number | null)[] = Array.from({ length: cars }, () => null);
   const out = Array.from({ length: cars }, () => false);
+  const stopped = Array.from({ length: cars }, () => false);
   for (const e of events) {
     if (e.t > t) continue;
     if (e.type === 'lap-time') lap[e.cars[0]!] = e.value!;
     if (e.type === 'out') out[e.cars[0]!] = true;
+    if (e.type === 'failure' && e.note === 'retired') stopped[e.cars[0]!] = true;
   }
   const best = Math.min(...lap.map((time) => time ?? Infinity));
   return lap
@@ -234,6 +240,6 @@ export function timedStandings(events: readonly RaceEvent[], cars: number, t: nu
       position: i + 1,
       lap: time,
       gap: time === null ? null : Math.round((time - best) * 1000) / 1000,
-      state: time !== null ? 'done' : !out[car] ? 'waiting' : progress(car) >= numbers.outLaps * lapLength ? 'timed' : 'out',
+      state: time !== null ? 'done' : stopped[car] ? 'stopped' : !out[car] ? 'waiting' : progress(car) >= numbers.outLaps * lapLength ? 'timed' : 'out',
     }));
 }

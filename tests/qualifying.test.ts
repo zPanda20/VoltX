@@ -65,6 +65,16 @@ test('in a group the cars leave one after the other, drive an out lap and one ti
   const out = events.filter((e) => e.type === 'out');
   assert.deepEqual(out.map((e) => e.cars[0]), [0, 1, 2, 3, 4, 5]);
   out.forEach((e, i) => assert.ok(Math.abs(e.t - race.startTime - i * gap) < 0.1, `car ${i} left at ${e.t}`));
+  // No lap more than the two: a car is finished as it sets its time, and the time is the engine's own for that lap.
+  for (const timed of events.filter((e) => e.type === 'lap-time')) {
+    const finish = events.find((e) => e.type === 'finish' && e.cars[0] === timed.cars[0]);
+    assert.ok(finish && Math.abs(finish.t - timed.t) < 0.1, `car ${timed.cars[0]}: lap-time at ${timed.t}, finish at ${finish?.t}`);
+    // The engine counts in whole steps, these rules count back to the line.
+    assert.ok(Math.abs(race.cars[timed.cars[0]!]!.lapTimes[outLaps]! - timed.value!) < 0.02, `car ${timed.cars[0]}: ${timed.value}`);
+  }
+  // A car that breaks down is shown as stopped.
+  const broken = [...events, { t: race.t, tick: race.tick, type: 'failure', cars: [9], note: 'retired' }];
+  assert.equal(timedStandings(broken, 10, race.t, race.lapLength, () => 0).find((line) => line.car === 9)!.state, 'stopped');
   const laps = lapsOf(session, events);
   assert.ok(laps.filter((lap) => lap.time !== null).length >= 5, 'nearly everyone sets a time');
   const final = standings();
