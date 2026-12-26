@@ -166,13 +166,17 @@ async function start() {
     draw();
   });
 
-  // For checks and screenshots: stop the clock and move on to a time.
+  // For checks and screenshots: stop the clock and move on to a time, and look at one car if asked.
   Object.assign(window, {
     voltx: {
-      goTo(t: number) {
+      goTo(t: number, car?: number) {
         paused = true;
         stage.resize();
         while (time < Math.min(t, buffer.endTime) - 1e-6) advance(Math.min(1 / 30, t - time));
+        if (car !== undefined) {
+          rig.cutTo('rear', null);
+          rig.update(buffer, time, car, 1 / 30);
+        }
         draw();
         return { time, finished: race.finished, camera: shot.cam, triangles: stage.renderer.info.render.triangles, calls: stage.renderer.info.render.calls };
       },

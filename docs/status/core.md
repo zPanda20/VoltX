@@ -22,5 +22,5 @@
 - The lift is counted from the speed: from the last moment on power to where braking starts, at corners that take 28 m/s or more. `npm run drama` prints it for all corners too.
 - The finish is quiet: over a quarter of a race's overtakes, but less than one change of the lead at Monaco.
 - Change `version` in `rules/street/index.ts` whenever the same race would come out differently.
-- In the browser console, `voltx.goTo(40)` stops the clock and moves on to 40 s, for screenshots.
+- In the browser console, `voltx.goTo(40)` stops the clock and moves on to 40 s, for screenshots, and `voltx.goTo(40, 6)` looks at the seventh car on the grid.
 - Luke says the page runs smoothly on a laptop. The cloud machine has no graphics card to measure it.
