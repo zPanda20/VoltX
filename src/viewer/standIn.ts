@@ -2,12 +2,10 @@
  * Stand-ins, so the skeleton has something to run. None of this is game content:
  * - the page races on Monaco; only the rules' tests still use the loop, because it is flat and short.
  *   It goes when the Tracks lane delivers a test track (docs/requests/core.md);
- * - the boxes go when the Cars lane delivers a model;
  * - the field goes when data/ has teams and drivers.
  */
 import { dmath, type RaceSetup, type TrackDef } from 'race-manager-3d-engine';
-import { liveryLayout, type CarSpec } from 'race-manager-3d-engine/render';
-import * as THREE from 'three';
+import type { Chassis } from '../../assets/cars/cars.ts';
 
 export const GRID = 24;
 /** One pair of colors per two-car team. */
@@ -70,45 +68,5 @@ export const standInSetup = (seed: number, laps: number): RaceSetup => ({
   })),
 });
 
-export const BOX_CAR: CarSpec = {
-  livery: { Paint: 1, Paint2: 2 },
-  layout: liveryLayout({ length: 4.8, width: 1.75, height: 1.1 }),
-  plates: [{ name: 'top', center: [0, 0.601, 1.1], normal: [0, 1, 0], up: [0, 0, -1], width: 0.7 }],
-};
-
-/** Plain boxes on wheels, with the node names the engine expects. */
-export function buildBoxCar(): THREE.Group {
-  const material = (name: string, color: string) =>
-    Object.assign(new THREE.MeshStandardMaterial({ color, roughness: 0.6, flatShading: true }), { name });
-  const paint = material('Paint', '#cccccc');
-  const paint2 = material('Paint2', '#666666');
-  const trim = material('Trim', '#1b1d21');
-  const tire = material('Tire', '#17181a');
-
-  const scene = new THREE.Group();
-  const car = new THREE.Group();
-  car.name = 'BoxCar';
-  scene.add(car);
-  const body = new THREE.Group();
-  body.name = 'Body';
-  car.add(body);
-  const box = (m: THREE.Material, w: number, h: number, l: number, y: number, z: number) => {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m);
-    // The livery is projected in body space, so bake each part's place in.
-    mesh.geometry.translate(0, y, z);
-    body.add(mesh);
-  };
-  box(paint, 1, 0.45, 4.8, 0.375, 0);
-  box(trim, 0.6, 0.3, 0.9, 0.75, 0);
-  box(paint2, 1.75, 0.1, 0.5, 1.05, -2.15);
-  box(paint2, 0.1, 0.4, 0.4, 0.8, -2.15);
-
-  for (const [name, x, z] of [['FL', 0.72, 1.55], ['FR', -0.72, 1.55], ['RL', 0.72, -1.55], ['RR', -0.72, -1.55]] as const) {
-    const wheel = new THREE.Group();
-    wheel.name = `Wheel_${name}`;
-    wheel.position.set(x, 0.33, z);
-    wheel.add(new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.3, 14).rotateZ(Math.PI / 2), tire));
-    car.add(wheel);
-  }
-  return scene;
-}
+/** Which chassis a team has picked. The arrow for everyone, until data/ says it and there are more to pick from. */
+export const chassisOf = (_team: string): Chassis => 'arrow';

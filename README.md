@@ -15,4 +15,5 @@ npm run dev        # http://localhost:5173
 |---|---|
 | `npm run typecheck` | Types |
 | `npm test` | Tests |
+| `npm run cars` | Writes the car models in `assets/cars/` again, after a change to their code |
 | `npm run build` | The page, into `dist/` |

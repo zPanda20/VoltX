@@ -4,9 +4,10 @@
  */
 import { createRace, createRaceContext, initPhysics, raceResults, sampleCar, standingsAt, step, TICK, TimelineBuffer, Track, writeFrame } from 'race-manager-3d-engine';
 import { buildCameraSpots, LiveDirector, trackWorld } from 'race-manager-3d-engine/director';
-import { AdaptiveResolution, CameraRig, CarField, createStage, Effects, prepareCar, RaceCar } from 'race-manager-3d-engine/render';
+import { AdaptiveResolution, CameraRig, CarField, createStage, Effects, loadCar, RaceCar } from 'race-manager-3d-engine/render';
 import { street } from '../../rules/street/index.ts';
-import { BOX_CAR, buildBoxCar, COLORS, standInSetup } from './standIn.ts';
+import { chassisOf, COLORS, standInSetup } from './standIn.ts';
+import { carSpec, type Chassis } from '../../assets/cars/cars.ts';
 import { CREDITS, monaco } from '../../tracks/index.ts';
 import { buildMonaco } from '../../tracks/scenery/monaco.ts';
 
@@ -14,11 +15,19 @@ import { buildMonaco } from '../../tracks/scenery/monaco.ts';
 const DELAY = 1.5;
 /** Ticks between two frames of the picture. */
 const FRAME_EVERY = 4;
+/** Every near model in assets/cars, by file. A new chassis needs no change here. */
+const MODELS = import.meta.glob<string>(['../../assets/cars/*.glb', '!**/*-far.glb'], { query: '?url', import: 'default', eager: true });
 const colorsOf = (car: number) => COLORS[(car >> 1) % COLORS.length]!;
 
 function wholeNumber(name: string, fallback: number, min: number, max: number) {
   const value = Number(new URLSearchParams(location.search).get(name) ?? fallback);
   return Number.isInteger(value) && value >= min && value <= max ? value : fallback;
+}
+
+async function loadChassis(chassis: Chassis) {
+  const url = MODELS[`../../assets/cars/${chassis}.glb`];
+  if (!url) throw new Error(`assets/cars has no model for the ${chassis}`);
+  return [chassis, await loadCar(url, carSpec(chassis))] as const;
 }
 
 async function start() {
@@ -38,12 +47,14 @@ async function start() {
   credits.style.cssText = 'position:fixed;right:8px;bottom:4px;margin:0;max-width:60vw;font:10px sans-serif;color:#fff;text-shadow:0 0 3px #000;text-align:right';
   const effects = new Effects();
   stage.scene.add(effects.object);
-  const template = prepareCar(buildBoxCar(), BOX_CAR);
+  // Each chassis in the race is loaded once and shared by its teams.
+  const chassis = new Set(setup.entries.map(({ driver }) => chassisOf(driver.team)));
+  const templates = new Map(await Promise.all([...chassis].map(loadChassis)));
   const field = new CarField(stage.scene, effects, track);
   field.setCars(
     await Promise.all(
       setup.entries.map(async ({ driver }, i) => {
-        const car = new RaceCar(template);
+        const car = new RaceCar(templates.get(chassisOf(driver.team))!);
         const [paint, paint2] = colorsOf(i);
         await car.applyLivery({ paint, paint2 });
         car.setNumber(driver.number);
