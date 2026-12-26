@@ -14,11 +14,12 @@ The files, nodes and code use shape names only. Makers' names, logos and badges 
 
 | File | |
 |---|---|
-| `arrow.glb` | The car, 3,476 triangles, no textures |
-| `arrow-far.glb` | The same shape for far away, 796 triangles |
+| `arrow.glb` | The car, 3,496 triangles, no textures |
+| `arrow-far.glb` | The same shape for far away, 800 triangles |
 | `cars.ts` | What the engine needs to know: `carSpec(chassis)`, the shared size and the livery box |
 | `build/chassis.ts` | What all three share: materials, wheels, front suspension |
 | `build/driver.ts` | The driver with helmet and HANS collar, the one from the garage's LMP900 cars |
+| `build/bodywork.ts` | Parts that more than one can use: cockpit, screen, halo, engine cover, tail, floor |
 | `build/arrow.ts` | The arrow's own shape, as lines along the car |
 
 Never edit a `.glb` by hand. Change the numbers, then run `npx tsx assets/cars/build/main.ts`. The tests fail if the files and the numbers don't match.
