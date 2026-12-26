@@ -3,9 +3,10 @@ import type { Chassis } from '../cars.ts';
 import { arrow } from './arrow.ts';
 import { bruiser } from './bruiser.ts';
 import { type Detail, MATERIALS } from './chassis.ts';
+import { delta } from './delta.ts';
 import { type CarNode, writeGlb } from './mesh.ts';
 
-const SHAPES: Record<Chassis, (detail: Detail) => CarNode[]> = { arrow, bruiser };
+const SHAPES: Record<Chassis, (detail: Detail) => CarNode[]> = { arrow, bruiser, delta };
 
 export const carFiles = () =>
   Object.entries(SHAPES).flatMap(([chassis, shape]) =>
