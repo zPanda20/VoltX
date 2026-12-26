@@ -1,7 +1,7 @@
 /**
  * Stand-ins, so the skeleton has something to run. None of this is game content:
  * - the page races on Monaco; only the rules' tests still use the loop, because it is flat and short.
- *   It goes when the Tracks lane delivers a test track (docs/requests/core.md);
+ *   The energy tests and `npm run drama` use Monaco, which is the test track (Luke);
  * - the drivers go when data/ has them. The teams are the real ones.
  */
 import { dmath, type RaceSetup, type TrackDef } from 'race-manager-3d-engine';

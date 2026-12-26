@@ -1,22 +1,30 @@
 /**
  * The plain viewer: runs a race in the page and shows it 1.5 s behind, through
- * the engine's director. ?seed=7&laps=5 picks the race.
+ * the engine's director. ?seed=7&laps=5&track=tempelhof picks the race.
  */
 import { createRace, createRaceContext, initPhysics, raceResults, sampleCar, standingsAt, step, TICK, TimelineBuffer, Track, writeFrame } from 'race-manager-3d-engine';
 import { LiveDirector } from 'race-manager-3d-engine/director';
 import { AdaptiveResolution, CameraRig, CarField, createStage, Effects, loadCar, RaceCar } from 'race-manager-3d-engine/render';
 import { street } from '../../rules/street/index.ts';
-import { cameraSpots } from './cameras.ts';
+import { allSpots, cameraSpots } from './cameras.ts';
 import { standInSetup } from './standIn.ts';
 import { carSpec, type Chassis } from '../../assets/cars/cars.ts';
 import { makeOf } from '../../data/makes.ts';
-import { CREDITS, monaco } from '../../tracks/index.ts';
+import { CREDITS, monaco, tempelhof, TEMPELHOF_CREDITS, tempelhofClockwise } from '../../tracks/index.ts';
 import { buildMonaco } from '../../tracks/scenery/monaco.ts';
+import { buildTempelhof } from '../../tracks/scenery/tempelhof.ts';
 
 /** How far the picture runs behind the race, so the director can look ahead (s). */
 const DELAY = 1.5;
 /** Ticks between two frames of the picture. */
 const FRAME_EVERY = 4;
+/** ?track= picks one of these, and so does the menu. */
+const TRACKS = {
+  monaco: { label: 'Monaco', def: monaco, build: buildMonaco, credits: CREDITS },
+  tempelhof: { label: 'Tempelhof, counterclockwise', def: tempelhof, build: () => buildTempelhof(tempelhof), credits: TEMPELHOF_CREDITS },
+  'tempelhof-clockwise': { label: 'Tempelhof, clockwise', def: tempelhofClockwise, build: () => buildTempelhof(tempelhofClockwise), credits: TEMPELHOF_CREDITS },
+};
+
 /** Every near model in assets/cars, by file. A new chassis needs no change here. */
 const MODELS = import.meta.glob<string>(['../../assets/cars/*.glb', '!**/*-far.glb'], { query: '?url', import: 'default', eager: true });
 
@@ -33,10 +41,21 @@ async function loadChassis(chassis: Chassis) {
 
 async function start() {
   await initPhysics();
-  const world = buildMonaco();
+  const asked = new URLSearchParams(location.search).get('track') ?? 'monaco';
+  const chosen = Object.hasOwn(TRACKS, asked) ? (asked as keyof typeof TRACKS) : 'monaco';
+  const { def, build, credits: text } = TRACKS[chosen];
+  const menu = document.querySelector<HTMLSelectElement>('#track')!;
+  menu.append(...Object.entries(TRACKS).map(([id, { label }]) => new Option(label, id, id === chosen, id === chosen)));
+  // Another track is another race: load the page again, with the same seed and laps.
+  menu.addEventListener('change', () => {
+    const address = new URL(location.href);
+    address.searchParams.set('track', menu.value);
+    location.href = address.href;
+  });
+  const world = build();
   const track = world.track;
   const setup = standInSetup(wholeNumber('seed', 7, 0, 2 ** 31 - 1), wholeNumber('laps', 5, 1, 50));
-  const race = createRace(createRaceContext(new Track(monaco), street), setup, { frames: 'latest' });
+  const race = createRace(createRaceContext(new Track(def), street), setup, { frames: 'latest' });
   const buffer = new TimelineBuffer(race.info(), FRAME_EVERY);
   buffer.addFrame(0, writeFrame(race));
 
@@ -44,7 +63,7 @@ async function start() {
   world.setUp(stage);
   stage.scene.add(world.group);
   const credits = document.body.appendChild(document.createElement('p'));
-  credits.textContent = CREDITS.join(' ');
+  credits.textContent = text.join(' ');
   credits.style.cssText = 'position:fixed;right:8px;bottom:4px;margin:0;max-width:60vw;font:10px sans-serif;color:#fff;text-shadow:0 0 3px #000;text-align:right';
   const effects = new Effects();
   stage.scene.add(effects.object);
@@ -64,7 +83,8 @@ async function start() {
       }),
     ),
   );
-  const spots = cameraSpots(world);
+  // The cameras Core leaves out are Monaco's.
+  const spots = def === monaco ? cameraSpots(world) : allSpots(world);
   const rig = new CameraRig(stage, track, spots, effects);
   const director = new LiveDirector(buffer, track, spots);
   const resolution = new AdaptiveResolution(stage.renderer);
