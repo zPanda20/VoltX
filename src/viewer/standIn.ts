@@ -2,19 +2,12 @@
  * Stand-ins, so the skeleton has something to run. None of this is game content:
  * - the page races on Monaco; only the rules' tests still use the loop, because it is flat and short.
  *   It goes when the Tracks lane delivers a test track (docs/requests/core.md);
- * - the field goes when data/ has teams and drivers.
+ * - the drivers go when data/ has them. The teams are the real ones.
  */
 import { dmath, type RaceSetup, type TrackDef } from 'race-manager-3d-engine';
-import { CHASSIS, type Chassis } from '../../assets/cars/cars.ts';
+import { MAKES } from '../../data/makes.ts';
 
 export const GRID = 24;
-/** One pair of colors per two-car team. */
-export const COLORS: [string, string][] = [
-  ['#d8232a', '#f4f4f1'], ['#2f6fb0', '#f2b705'], ['#0f7b6c', '#e8f0ee'], ['#f28c28', '#1f2328'],
-  ['#6a2c91', '#d6c9e0'], ['#f2d21f', '#1f2328'], ['#66707f', '#35d0ba'], ['#f4f4f1', '#d8232a'],
-  ['#e56aa0', '#26304a'], ['#7fb93c', '#f4f4f1'], ['#4cc3ea', '#26304a'], ['#8d9299', '#f28c28'],
-];
-
 /** A rounded rectangle, starting in the middle of a long side. dmath gives the same points in every browser. */
 function loop(halfLength: number, halfWidth: number, radius: number): [number, number][] {
   const points: [number, number][] = [];
@@ -58,7 +51,7 @@ export const standInSetup = (seed: number, laps: number): RaceSetup => ({
   entries: Array.from({ length: GRID }, (_, i) => ({
     driver: {
       id: `car-${i + 1}`,
-      team: `team-${(i >> 1) + 1}`,
+      team: MAKES[i >> 1]!.id,
       name: `Car ${i + 1}`,
       code: `C${String(i + 1).padStart(2, '0')}`,
       number: i + 1,
@@ -67,6 +60,3 @@ export const standInSetup = (seed: number, laps: number): RaceSetup => ({
     calls: {},
   })),
 });
-
-/** Which chassis a team has picked: they take turns, so four teams have each. Until data/ says it. */
-export const chassisOf = (team: string): Chassis => CHASSIS[(Number(team.replace('team-', '')) - 1) % CHASSIS.length]!;

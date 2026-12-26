@@ -3,7 +3,7 @@
 ## Done
 - M0 skeleton: Vite, TypeScript, engine v0.5.0, tests, CI, Pages build.
 - `rules/street/`: the smallest plug-in that races, on driver ratings alone. `slopes` is on, because Luke wants real hills.
-- `src/viewer/`: plain viewer with running order. It races on Monaco, with its scenery and credits (the patch from `docs/requests/tracks.md`). All three chassis race, four teams on each: `chassisOf` says which one a team has, and a new model in `assets/cars/` is found by itself. `src/viewer/standIn.ts` holds a field of 24 and a loop that only the tests use, both to be replaced.
+- `src/viewer/`: plain viewer with running order. It races on Monaco, with its scenery and credits (the patch from `docs/requests/tracks.md`). The 12 makes race on the chassis Luke gave them (`data/makes.json`). `src/viewer/standIn.ts` holds 24 drivers and a loop that only the tests use, both to be replaced.
 
 ## Left for M0
 - The test track (Tracks lane, see `docs/requests/core.md`). It replaces the loop in the tests.

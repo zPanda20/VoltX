@@ -4,7 +4,8 @@ import { before, test } from 'node:test';
 import { createRace, createRaceContext, initPhysics, raceChecksum, raceRecord, raceResults, replayRace, step, Track, type Race, type RaceContext } from 'race-manager-3d-engine';
 import { street } from '../rules/street/index.ts';
 import { CHASSIS } from '../assets/cars/cars.ts';
-import { chassisOf, GRID, standInSetup, standInTrack } from '../src/viewer/standIn.ts';
+import { makeOf, MAKES } from '../data/makes.ts';
+import { GRID, standInSetup, standInTrack } from '../src/viewer/standIn.ts';
 
 let ctx: RaceContext;
 before(async () => {
@@ -48,10 +49,11 @@ test('hills change the race', () => {
   assert.equal(checksum(standInTrack, street), checksum(standInTrack, seenOnly));
 });
 
-test('every chassis has as many cars, and teammates share one', () => {
-  const cars = standInSetup(1, 1).entries.map(({ driver }) => chassisOf(driver.team));
+test('every make has two cars, and every chassis as many', () => {
+  const teams = standInSetup(1, 1).entries.map(({ driver }) => driver.team);
+  const cars = teams.map((team) => makeOf(team).chassis);
+  for (const { id } of MAKES) assert.equal(teams.filter((t) => t === id).length, 2, id);
   for (const chassis of CHASSIS) assert.equal(cars.filter((c) => c === chassis).length, GRID / CHASSIS.length, chassis);
-  for (let i = 0; i < GRID; i += 2) assert.equal(cars[i], cars[i + 1]);
 });
 
 test('the rules import only the engine, themselves and their config, and stay deterministic', () => {

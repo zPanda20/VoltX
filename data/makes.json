@@ -1,0 +1,17 @@
+{
+  "names": "real",
+  "makes": [
+    { "id": "aurelle", "name": "Renault", "standIn": "Aurelle", "chassis": "arrow", "colors": ["#f2d21f", "#1f2328"] },
+    { "id": "ashcombe", "name": "Jaguar", "standIn": "Ashcombe", "chassis": "bruiser", "colors": ["#0f7b6c", "#1f2328"] },
+    { "id": "eisenwald", "name": "Audi", "standIn": "Eisenwald", "chassis": "delta", "colors": ["#8d9299", "#d8232a"] },
+    { "id": "orsay", "name": "DS", "standIn": "Orsay", "chassis": "arrow", "colors": ["#1f2328", "#c9a24b"] },
+    { "id": "vayu", "name": "Mahindra", "standIn": "Vayu", "chassis": "bruiser", "colors": ["#d8232a", "#f4f4f1"] },
+    { "id": "isarwerk", "name": "BMW", "standIn": "Isarwerk", "chassis": "delta", "colors": ["#2f6fb0", "#f4f4f1"] },
+    { "id": "larvotto", "name": "Venturi", "standIn": "Larvotto", "chassis": "arrow", "colors": ["#f4f4f1", "#d8232a"] },
+    { "id": "yunfeng", "name": "NIO", "standIn": "Yunfeng", "chassis": "bruiser", "colors": ["#4cc3ea", "#26304a"] },
+    { "id": "norrsken", "name": "Norrsken", "standIn": "Norrsken", "chassis": "delta", "colors": ["#7fb93c", "#26304a"] },
+    { "id": "arclight", "name": "Arclight", "standIn": "Arclight", "chassis": "arrow", "colors": ["#6a2c91", "#e9e14a"] },
+    { "id": "raijin", "name": "Raijin", "standIn": "Raijin", "chassis": "bruiser", "colors": ["#f28c28", "#1f2328"] },
+    { "id": "cobre", "name": "Cobre", "standIn": "Cobre", "chassis": "delta", "colors": ["#b5623a", "#f0dcc0"] }
+  ]
+}
