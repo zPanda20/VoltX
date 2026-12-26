@@ -1,0 +1,113 @@
+import assert from 'node:assert/strict';
+import { before, test } from 'node:test';
+import { createRace, createRaceContext, initPhysics, raceChecksum, standingsAt, step, Track, type DriverDef, type RaceContext, type RaceEvent } from 'race-manager-3d-engine';
+import { street } from '../rules/street/index.ts';
+import { LiveRace } from '../src/race/live.ts';
+import { resultRows, towerRows } from '../src/race/rows.ts';
+import { CAPTION, CaptionQueue, captionFor, gapWords, lapWords, raceWords } from '../src/race/story.ts';
+import { standInSetup, standInTrack } from '../src/viewer/standIn.ts';
+
+let ctx: RaceContext;
+before(async () => {
+  await initPhysics();
+  ctx = createRaceContext(new Track(standInTrack), street);
+});
+
+const drivers = standInSetup(1, 3).entries.map((entry) => entry.driver) as DriverDef[];
+const event = (type: string, cars: number[], value?: number, note?: string, t = 10): RaceEvent => ({ t, tick: Math.round(t * 60), type, cars, ...(value !== undefined && { value }), ...(note !== undefined && { note }) });
+
+test('times read as on television', () => {
+  assert.equal(gapWords(1.34), '+1.3');
+  assert.equal(gapWords(62.44), '+1:02.4');
+  assert.equal(gapWords(-0.2), '+0.0');
+  assert.equal(lapWords(76.5), '1:16.500');
+  assert.equal(lapWords(59.9994), '0:59.999');
+  assert.equal(raceWords(484.61), '8:04.6');
+});
+
+test('the events that matter get a caption, and everyday ones none', () => {
+  const words = (e: RaceEvent) => {
+    const caption = captionFor(e, drivers, 5);
+    return caption && `${caption.label}: ${caption.text}`;
+  };
+  assert.equal(words(event('lead', [3, 0])), 'New leader: Car 4');
+  assert.equal(words(event('lead', [3, 0], 2, 'pit')), 'New leader: Car 4, as Car 1 stops');
+  assert.equal(words(event('lean-over', [5, 4], 0.2, 'gained')), 'Hip check: Car 6 shoulders past Car 5');
+  assert.equal(words(event('lean-over', [5, 4], 0.2, 'cost')), 'Hip check: Car 6 loses out to Car 5');
+  assert.equal(words(event('lean-over', [5, 4], 0, 'held')), null);
+  assert.equal(words(event('lean', [5, 4], 2)), null);
+  assert.equal(words(event('damage', [7], 2, 'coverFL')), 'Damage: Car 8 loses the front left wheel cover');
+  assert.equal(words(event('damage', [7], 1, 'nose')), null, 'a bent part is seen, not announced');
+  assert.equal(words(event('contact', [1, 2], 9, 'side')), null, 'side knocks are normal');
+  assert.equal(words(event('contact', [1, 2], 2, 'punt')), null);
+  assert.equal(words(event('contact', [1, 2], 9, 'punt')), 'Contact: Car 2 and Car 3');
+  assert.equal(words(event('empty', [9], 5)), 'Out of energy: Car 10');
+  assert.equal(words(event('pit-in', [9], 2)), 'In the pits: Car 10');
+  assert.equal(words(event('pit-out', [9], 20)), null);
+  assert.equal(words(event('lap', [0], 5)), 'Final lap: ');
+  assert.equal(words(event('lap', [0], 4)), null);
+  assert.equal(words(event('finish', [2], 1)), 'Winner: Car 3');
+  assert.equal(words(event('finish', [4], 2)), null);
+  assert.equal(words(event('fastest-lap', [2], 76.5)), 'Fastest lap: Car 3, 1:16.500');
+  assert.equal(words(event('overtake', [2, 3], 4)), null);
+  assert.equal(words(event('something-new', [2])), null);
+});
+
+test('captions come one at a time, the bigger first, and a late event still gets its turn', () => {
+  const queue = new CaptionQueue(drivers, 5);
+  const events: RaceEvent[] = [event('pit-in', [1], 2, undefined, 10), event('lead', [3, 0], 2, undefined, 10.2)];
+  assert.equal(queue.update(events, 9.9, 0.1), null, 'nothing before it happens');
+  assert.equal(queue.update(events, 10.1, 0.2)?.label, 'In the pits');
+  // The bigger one interrupts at once.
+  assert.equal(queue.update(events, 10.3, 0.2)?.label, 'New leader');
+  // An overtake-like event the race only knew about later: its time has passed already.
+  events.push(event('empty', [6], 2, undefined, 9));
+  assert.equal(queue.update(events, 10.5, 0.2)?.label, 'New leader', 'the smaller one waits until this has been read');
+  assert.equal(queue.update(events, 12, CAPTION.least)?.label, 'Out of energy');
+  assert.equal(queue.update(events, 12 + CAPTION.show, CAPTION.show), null);
+  // Only the last of a run of quickest laps is news.
+  events.push(event('fastest-lap', [1], 80, undefined, 100), event('fastest-lap', [2], 79, undefined, 100.1), event('fastest-lap', [3], 78, undefined, 100.2));
+  assert.equal(queue.update(events, 101, 1)?.text, 'Car 4, 1:18.000');
+  assert.equal(queue.update(events, 101 + CAPTION.show, CAPTION.show), null);
+  // After a jump nothing old comes up.
+  events.push(event('lead', [5, 3], 3, undefined, 150));
+  queue.skip(events);
+  assert.equal(queue.update(events, 151, 1), null);
+});
+
+test('watching a race live, at any speed, is the same race, and its tower and results add up', () => {
+  const setup = standInSetup(5, 2);
+  const plain = createRace(ctx, setup, { frames: 'none' });
+  while (!plain.finished) step(plain);
+
+  const live = new LiveRace(ctx, setup);
+  // In uneven steps, as a page at changing speeds would ask.
+  for (let t = 0.7; !live.finished; t += t % 3 < 1 ? 0.05 : 1.3) live.runTo(t);
+  assert.equal(raceChecksum(live.race), raceChecksum(plain));
+  const view = live.buffer;
+  assert.equal(view.results.length, setup.entries.length);
+
+  const at = view.startTime + 30;
+  const rows = towerRows(view, at, standingsAt(view, at), false);
+  assert.deepEqual(rows.map((row) => row.position), setup.entries.map((_, i) => i + 1));
+  assert.equal(rows[0]!.gap, 'Leader');
+  assert.ok(rows.slice(1).every((row) => row.out || row.inPit || /^\+\d/.test(row.gap)), 'every car behind has a gap');
+  assert.ok(rows.every((row) => row.energy > 0.3 && row.energy < 1), 'the battery is going down');
+  // Interval never exceeds the gap to the leader.
+  const intervals = towerRows(view, at, standingsAt(view, at), true);
+  rows.forEach((row, i) => {
+    if (i > 0 && row.gap.startsWith('+') && !row.gap.includes('lap')) assert.ok(parseFloat(intervals[i]!.gap) <= parseFloat(row.gap) + 1e-9);
+  });
+
+  const table = resultRows(view.results);
+  assert.equal(table[0]!.position, 1);
+  assert.match(table[0]!.time, /^\d+:\d\d\.\d$/);
+  assert.ok(table.some((row) => row.fastest));
+  for (const row of table) {
+    if (row.out) assert.equal(row.time, 'Out');
+    else assert.equal(row.moved, row.grid - row.position);
+    assert.ok(row.energy >= 0 && row.energy <= 100);
+  }
+  // Every car is in the table once.
+  assert.equal(new Set(table.map((row) => row.car)).size, setup.entries.length);
+});
