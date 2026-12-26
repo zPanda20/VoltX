@@ -229,3 +229,16 @@ test('24 cars race Bern under VoltX\'s rules, the same way every time', () => {
   assert.ok(first.cars.filter((c) => c.finished).length >= 22, 'most of the field finishes');
   assert.equal(raceChecksum(run()), raceChecksum(first));
 });
+
+test('no TV camera at Bern stands inside a building', () => {
+  const scene = buildBern();
+  scene.group.updateMatrixWorld(true);
+  // Fences, people and tyres are things a camera is meant to look past.
+  const walls = scene.group.children.filter((o) => !['Fence', 'Crowd', 'TyreWalls'].includes(o.name));
+  for (const spot of buildCameraSpots(scene.track, trackWorld(scene.track, scene.solids))) {
+    const eye = new THREE.Vector3(spot.x, spot.y, spot.z);
+    const aim = new THREE.Vector3(spot.aimX, spot.aimY, spot.aimZ);
+    const ray = new THREE.Raycaster(eye, aim.sub(eye).normalize(), 0, 2);
+    assert.equal(ray.intersectObjects(walls, true).length, 0, `${spot.id}: a wall right in front of the lens`);
+  }
+});

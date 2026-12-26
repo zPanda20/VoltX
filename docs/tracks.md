@@ -79,7 +79,42 @@ and building heights: Geoportal Berlin (dl-de/zero-2-0, no credit required).
 **How far to trust it.** Road edges are good to about half a metre. Pit boxes, speed limits, the exact start line and
 the heights of garages and stands are estimates.
 
+## Bern
+
+The 2019 Swiss E-Prix street circuit, copied from Parc Fermé at commit `13e6e62`. Parc Fermé runs it one way, so VoltX does too.
+
+| Lap | Height range | Grid | Pit lane |
+|---|---|---|---|
+| 2,716 m (official 2,750 m), 13 corners | 56.6 m | 24 slots, 489 m before the finish line | 12 boxes |
+
+| Path | What |
+|---|---|
+| `tracks/bern.json` | The circuit, unchanged |
+| `tracks/cameras/bern.json` | TV cameras, unchanged (two are left out in `index.ts`, see below) |
+| `tracks/land/bern.json`, `tracks/town/bern.json` | The hills and the Aare; buildings, streets, trees and bridges, unchanged |
+| `tracks/index.ts` | `bern` and `BERN_CREDITS` |
+| `tracks/scenery/bern.ts`, `tracks/scenery/bern/` | What draws it: `buildBern()` |
+
+The data is built by Parc Fermé's `tracks/source/` (`build.py`, `land.py`, `town.py`), which stays there.
+To change the circuit, change it there and copy the four files again.
+
+**Where it differs from Parc Fermé:**
+
+- VoltX has no run-off yet, so cars stop at the road's edge. The walls are drawn where Parc Fermé has them: about 2 m
+  off the road, up to 12 m at the Bear Pit. See `docs/requests/tracks.md`.
+- Two cameras by the pit lane stand inside the garages there, so they are left out. The engine would put one of its own
+  back on the garages' back wall, so `bern.ts` gives the cameras a wall there that is never drawn.
+- No debris fence within 9 m of a TV camera.
+- The tarmac out to the walls is drawn in strips, which also applies to Tempelhof.
+- No rain.
+
+**Sources.** Track shape and town: © OpenStreetMap contributors (ODbL), by way of Protomaps. Heights: © swisstopo,
+swissALTI3D, by way of Mapterhorn. The game has to show `BERN_CREDITS` wherever it shows the circuit.
+
+**How far to trust it** (Parc Fermé's notes): road width is measured from kerb to kerb; the width in the hairpins, the
+walls and the pit boxes are estimates, as are almost all building heights. Where the walls stand far out at the Bear Pit,
+the ground of the survey rises through the tarmac in places.
+
 ## Still to do
 
-- Berne, when Luke says to start it.
 - Pitching the three invented circuits.

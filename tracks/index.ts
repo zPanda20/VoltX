@@ -16,8 +16,15 @@ export const monaco: TrackDef = { ...(monacoTrack as unknown as TrackDef), camer
 export const tempelhof: TrackDef = { ...(berlin as unknown as TrackDef), cameras: berlinCameras as unknown as CameraDef[] };
 export const tempelhofClockwise: TrackDef = { ...(clockwise as unknown as TrackDef), cameras: clockwiseCameras as unknown as CameraDef[] };
 
+/** Where along the pit lane those two are (m). */
+const IN_THE_GARAGES = [125.01, 165];
+
 /** Bern's street circuit of 2019 with its real hills, as Parc Fermé has it. */
-export const bern: TrackDef = { ...(bernTrack as unknown as TrackDef), cameras: bernCameras as unknown as CameraDef[] };
+export const bern: TrackDef = {
+  ...(bernTrack as unknown as TrackDef),
+  // Two of Parc Fermé's cameras beside the pit lane stand inside the garages, and would show a grey or black picture.
+  cameras: (bernCameras as unknown as CameraDef[]).filter((camera) => !(camera.path === 'pit' && IN_THE_GARAGES.includes(camera.s))),
+};
 
 /** Where Bern's data is from. The game has to show this wherever it shows the circuit. */
 export const BERN_CREDITS: readonly string[] = [

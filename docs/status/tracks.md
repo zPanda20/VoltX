@@ -5,11 +5,14 @@
 - Tempelhof both ways round, from Parc Fermé. 24 cars finish, and all 24 stop in the pit lane each way, on engine
   v0.5.0 and v0.6.0 (with a throwaway stop rule in `tests/tracks.test.ts`).
 
+- Bern (2019), from Parc Fermé. 24 cars pit, stop in their boxes and finish (with the throwaway stop rule, seed 2).
+  Across other seeds an odd car retires from contact, as at Monaco and Tempelhof.
+
 ## Left
-- The viewer doesn't show Tempelhof yet: `docs/requests/tracks.md` has the patch for Core.
 - 60 frames per second on a laptop is not measured. The cloud machine has no graphics card. In the page's own count, a frame is about
-  175 to 235 thousand triangles at Monaco and 345 to 440 thousand at Tempelhof.
-- Berne and the invented circuits.
+  175 to 235 thousand triangles at Monaco and 345 to 440 thousand at Tempelhof and 310 to 400 thousand at Bern.
+- The page doesn't offer Bern yet: `docs/requests/tracks.md` has the patch for Core.
+- The invented circuits.
 
 ## Good to know
 - The scenery has a `Track` of its own, because the land changes `heightAt` beside the road. The race keeps its own.

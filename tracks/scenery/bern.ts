@@ -10,7 +10,7 @@
  * apart, or the page and a headless run could differ.
  */
 import { barriersOf, Track } from 'race-manager-3d-engine';
-import { buildCameraSpots, trackWorld } from 'race-manager-3d-engine/director';
+import { buildCameraSpots, trackWorld, type Solid } from 'race-manager-3d-engine/director';
 import { buildTrackModel } from 'race-manager-3d-engine/render';
 import * as THREE from 'three';
 import { bern } from '../index.ts';
@@ -30,6 +30,8 @@ import { tyreWalls } from './tempelhof/trackside.ts';
 
 /** The length of the pieces that tyre walls are chosen in (m), as long as the walls' colours. */
 const PIECE = 3;
+/** No fence this near a TV camera (m). Wider than at Tempelhof: the camera by the pits looked through a panel 6 m off. */
+const LENS = 9;
 /** The tarmac between the road and the walls. */
 const TARMAC = '#5b5e62';
 
@@ -68,10 +70,10 @@ export function buildBern(): Scene {
   const group = new THREE.Group();
   group.name = 'Bern';
   group.add(beyond, land.ground, roads, ...roadside, ...town.meshes, ...around.meshes, ...trees.meshes, pits.group);
-  const solids = [...around.solids, ...pits.solids, ...trees.solids, ...town.solids, ...land.solids];
+  const solids = [...behindGarages(track), ...around.solids, ...pits.solids, ...trees.solids, ...town.solids, ...land.solids];
   // The fence goes in last: it leaves room round the cameras, and they stand where these solids let them.
   const cameras = buildCameraSpots(track, trackWorld(track, solids));
-  group.add(...buildStreet(track, barriers, tyres, around.watched, cameras));
+  group.add(...buildStreet(track, barriers, tyres, around.watched, cameras, LENS));
   if (typeof document !== 'undefined') paintBoards(group, BERN.towns);
 
   return {
@@ -94,4 +96,26 @@ export function buildBern(): Scene {
     },
     afterCamera() {},
   };
+}
+
+/**
+ * The engine adds cameras of its own where a stretch is unseen, and takes the line of the garages' back wall (18.5 m from
+ * the middle of the pit lane, in pitLane.ts) for open ground: the camera would look out of the wall. This stands there
+ * for the cameras only. It is never drawn.
+ */
+function behindGarages(track: Track): Solid[] {
+  const lane = track.paths.pit!;
+  const { from, spacing, side, count } = track.def.data!.pitBoxes as { from: number; spacing: number; side: number; count: number };
+  const positions: number[] = [];
+  const at = (s: number, out: number, up: number): [number, number, number] => {
+    const [x, z] = lane.pointAt(s, Math.sign(side) * out);
+    return [x, track.heightAt(x, z) + up, z];
+  };
+  // Upright from the ground: the engine takes no notice of what only hangs overhead, such as the garages' roofs.
+  for (let s = from - spacing / 2; s < from + (count - 0.5) * spacing; s += 2)
+    for (const out of [17.5, 18.5, 19.5]) {
+      const [a, b, c, d] = [at(s, out, -1), at(s + 2, out, -1), at(s + 2, out, 12), at(s, out, 12)];
+      positions.push(...a, ...b, ...c, ...a, ...c, ...d);
+    }
+  return [{ positions: new Float32Array(positions), index: null }];
 }

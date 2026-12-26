@@ -67,10 +67,8 @@ export function buildRoadside(track: Track, style: RoadsideStyle = {}): THREE.Me
     return [
       band(
         track,
-        (s) => [
-          [side * half(s), ROAD - 0.02],
-          [side * paved(s), ROAD - 0.02],
-        ],
+        // In strips where the walls stand far out, or a wide one would cut through the kerb where the ground isn't flat.
+        (s) => (at ? [0, 0.1, 0.3, 0.6, 1] : [0, 1]).map((t): Edge => [side * (half(s) + (paved(s) - half(s)) * t), ROAD - 0.02]),
         (s) => (crossed(s, side * (half(s) + 1)) ? null : (style.pavement ?? PAVEMENT)),
       ),
       band(

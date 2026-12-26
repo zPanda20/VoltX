@@ -1,81 +1,50 @@
 # Requests from Tracks
 
-## Core racing: let the page race on Tempelhof
+## Core racing: put Bern in the track menu and the drama script
 
-`tracks/` now has Tempelhof both ways round. This patch adds `?track=tempelhof` and `?track=tempelhof-clockwise` to the
-viewer; without it the page runs Monaco as before. Tried in Chromium: no errors in the console.
-`git apply` it from the repo root (checked against `main` when written).
-
-- `BLIND` in `src/viewer/cameras.ts` lists Monaco's camera ids, so the other tracks take `allSpots`.
-- `TEMPELHOF_CREDITS` must be shown with Tempelhof. The OpenStreetMap licence requires it.
+`tracks/` now has Bern (`bern`, `buildBern`, `BERN_CREDITS`). This patch adds it to the page (`?track=bern` and the
+menu) and to `npm run drama -- --track bern`. Tried in Chromium: it races, with no errors in the console.
+`git apply` it from the repo root (checked against `main` when written). `BERN_CREDITS` must be shown with Bern.
 
 ```diff
+diff --git a/scripts/drama.ts b/scripts/drama.ts
+index 2359f42..bff877a 100644
+--- a/scripts/drama.ts
++++ b/scripts/drama.ts
+@@ -17,9 +17,9 @@ import config from '../config/street.json' with { type: 'json' };
+ import { PLANS } from '../rules/street/energy.ts';
+ import { street, type StreetCar, type StreetRace } from '../rules/street/index.ts';
+ import { standInSetup } from '../src/viewer/standIn.ts';
+-import { monaco, tempelhof, tempelhofClockwise } from '../tracks/index.ts';
++import { bern, monaco, tempelhof, tempelhofClockwise } from '../tracks/index.ts';
+ 
+-const TRACKS = { monaco, tempelhof, 'tempelhof-clockwise': tempelhofClockwise };
++const TRACKS = { monaco, bern, tempelhof, 'tempelhof-clockwise': tempelhofClockwise };
+ 
+ /** About ten minutes at Monaco. The plan is 8 to 10. */
+ const LAPS = option<number>('--laps', 5);
 diff --git a/src/viewer/main.ts b/src/viewer/main.ts
-index 7f72611..05d163b 100644
+index 33807fe..5d7b139 100644
 --- a/src/viewer/main.ts
 +++ b/src/viewer/main.ts
-@@ -6,17 +6,25 @@ import { createRace, createRaceContext, initPhysics, raceResults, sampleCar, sta
- import { LiveDirector } from 'race-manager-3d-engine/director';
- import { AdaptiveResolution, CameraRig, CarField, createStage, Effects, loadCar, RaceCar } from 'race-manager-3d-engine/render';
- import { street } from '../../rules/street/index.ts';
--import { cameraSpots } from './cameras.ts';
-+import { allSpots, cameraSpots } from './cameras.ts';
+@@ -10,7 +10,8 @@ import { allSpots, cameraSpots } from './cameras.ts';
  import { standInSetup } from './standIn.ts';
  import { carSpec, type Chassis } from '../../assets/cars/cars.ts';
  import { makeOf } from '../../data/makes.ts';
--import { CREDITS, monaco } from '../../tracks/index.ts';
-+import { CREDITS, monaco, tempelhof, TEMPELHOF_CREDITS, tempelhofClockwise } from '../../tracks/index.ts';
+-import { CREDITS, monaco, tempelhof, TEMPELHOF_CREDITS, tempelhofClockwise } from '../../tracks/index.ts';
++import { bern, BERN_CREDITS, CREDITS, monaco, tempelhof, TEMPELHOF_CREDITS, tempelhofClockwise } from '../../tracks/index.ts';
++import { buildBern } from '../../tracks/scenery/bern.ts';
  import { buildMonaco } from '../../tracks/scenery/monaco.ts';
-+import { buildTempelhof } from '../../tracks/scenery/tempelhof.ts';
+ import { buildTempelhof } from '../../tracks/scenery/tempelhof.ts';
  
- /** How far the picture runs behind the race, so the director can look ahead (s). */
- const DELAY = 1.5;
- /** Ticks between two frames of the picture. */
- const FRAME_EVERY = 4;
-+/** ?track= picks one of these. */
-+const TRACKS = {
-+  monaco: { def: monaco, build: buildMonaco, credits: CREDITS },
-+  tempelhof: { def: tempelhof, build: () => buildTempelhof(tempelhof), credits: TEMPELHOF_CREDITS },
-+  'tempelhof-clockwise': { def: tempelhofClockwise, build: () => buildTempelhof(tempelhofClockwise), credits: TEMPELHOF_CREDITS },
-+};
-+
- /** Every near model in assets/cars, by file. A new chassis needs no change here. */
- const MODELS = import.meta.glob<string>(['../../assets/cars/*.glb', '!**/*-far.glb'], { query: '?url', import: 'default', eager: true });
- 
-@@ -33,10 +41,12 @@ async function loadChassis(chassis: Chassis) {
- 
- async function start() {
-   await initPhysics();
--  const world = buildMonaco();
-+  const asked = new URLSearchParams(location.search).get('track') ?? 'monaco';
-+  const { def, build, credits: text } = TRACKS[asked in TRACKS ? (asked as keyof typeof TRACKS) : 'monaco'];
-+  const world = build();
-   const track = world.track;
-   const setup = standInSetup(wholeNumber('seed', 7, 0, 2 ** 31 - 1), wholeNumber('laps', 5, 1, 50));
--  const race = createRace(createRaceContext(new Track(monaco), street), setup, { frames: 'latest' });
-+  const race = createRace(createRaceContext(new Track(def), street), setup, { frames: 'latest' });
-   const buffer = new TimelineBuffer(race.info(), FRAME_EVERY);
-   buffer.addFrame(0, writeFrame(race));
- 
-@@ -44,7 +54,7 @@ async function start() {
-   world.setUp(stage);
-   stage.scene.add(world.group);
-   const credits = document.body.appendChild(document.createElement('p'));
--  credits.textContent = CREDITS.join(' ');
-+  credits.textContent = text.join(' ');
-   credits.style.cssText = 'position:fixed;right:8px;bottom:4px;margin:0;max-width:60vw;font:10px sans-serif;color:#fff;text-shadow:0 0 3px #000;text-align:right';
-   const effects = new Effects();
-   stage.scene.add(effects.object);
-@@ -64,7 +74,8 @@ async function start() {
-       }),
-     ),
-   );
--  const spots = cameraSpots(world);
-+  // The cameras Core leaves out are Monaco's.
-+  const spots = def === monaco ? cameraSpots(world) : allSpots(world);
-   const rig = new CameraRig(stage, track, spots, effects);
-   const director = new LiveDirector(buffer, track, spots);
-   const resolution = new AdaptiveResolution(stage.renderer);
+@@ -21,6 +22,7 @@ const FRAME_EVERY = 4;
+ /** ?track= picks one of these, and so does the menu. */
+ const TRACKS = {
+   monaco: { label: 'Monaco', def: monaco, build: buildMonaco, credits: CREDITS },
++  bern: { label: 'Bern', def: bern, build: buildBern, credits: BERN_CREDITS },
+   tempelhof: { label: 'Tempelhof, counterclockwise', def: tempelhof, build: () => buildTempelhof(tempelhof), credits: TEMPELHOF_CREDITS },
+   'tempelhof-clockwise': { label: 'Tempelhof, clockwise', def: tempelhofClockwise, build: () => buildTempelhof(tempelhofClockwise), credits: TEMPELHOF_CREDITS },
+ };
 ```
 
 ## Core racing: decide about walls and run-off
@@ -87,6 +56,8 @@ The rules have no `runoff`, so the engine stops cars at the road's edge.
   The road's edge is a wall or a painted line, so cars hold the line as if it were a wall. A hard lean there would
   hit nothing anyone can see. `wallRoom` in `tracks/scenery/tempelhof.ts` reads the distances from `data.walls`; as
   `runoff.width` (and `paved`), it would let cars use that concrete. Change the rules' `version` if you do.
+
+- **Bern:** as Tempelhof, with walls up to 12 m out at the Bear Pit (`data.walls`, read by the same `wallRoom`).
 
 If Core adds run-off at Monaco, `roadside.ts` takes the walls as `barriers` in its second argument.
 
