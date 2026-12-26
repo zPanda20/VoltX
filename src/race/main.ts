@@ -67,7 +67,7 @@ interface Show {
 
 async function start(loading: HTMLElement, note: HTMLElement) {
   const track = trackId(params.get('track'));
-  const entry = { ...TRACKS[track], name: TRACK_NAMES[track] };
+  const entry = { ...TRACKS[track], name: TRACK_NAMES[track] ?? TRACKS[track].label };
   // Until the season says who drives: the stand-in field, in any order. Qualifying sets the grid.
   const event: EventSetup = { seed: wholeNumber('seed', 7, 0, 2 ** 27), laps: wholeNumber('laps', 5, 1, 50), entries: standInSetup(0, 1).entries };
   setText(note, `Loading ${entry.name}`);
@@ -128,7 +128,8 @@ async function start(loading: HTMLElement, note: HTMLElement) {
   // Building the town and working out the racing lines take a few seconds: let the page say so first.
   await nextFrame();
   const road = new Track(entry.def);
-  const picture = new Picture(canvas, track);
+  // A big track's scenery may be fetched first.
+  const picture = new Picture(canvas, track, await entry.build());
   const contexts: Partial<Record<Session['rules'], RaceContext>> = {};
   const contextFor = (rules: Session['rules']) => (contexts[rules] ??= createRaceContext(road, rules === 'street' ? street : qualifying));
 
