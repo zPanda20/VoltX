@@ -1,17 +1,13 @@
 /** The 3D picture: the track's world, the cars with their damage, and the cameras the director chooses. */
 import { sampleCar, sampleChannel, type RaceSetup, type TimelineView } from 'race-manager-3d-engine';
-import { buildCameraSpots, DIRECTOR, LiveDirector, trackWorld, type DirectorConfig, type Shot } from 'race-manager-3d-engine/director';
-import { AdaptiveResolution, CameraRig, CarField, createStage, Effects, loadCar, RaceCar, type Stage } from 'race-manager-3d-engine/render';
-import { carSpec, type Chassis } from '../../assets/cars/cars.ts';
-import { DamageView, loadCarParts } from '../../assets/cars/damage.ts';
+import { DIRECTOR, LiveDirector, type DirectorConfig, type Shot } from 'race-manager-3d-engine/director';
+import { AdaptiveResolution, CameraRig, CarField, createStage, Effects, RaceCar, type Stage } from 'race-manager-3d-engine/render';
+import { DamageView } from '../../assets/cars/damage.ts';
 import { makeOf } from '../../data/makes.ts';
 import type { Scene } from '../../tracks/scenery/monaco.ts';
-import { CHANNEL, damageFrom, withoutBlind, type TrackEntry } from './session.ts';
-
-/** Every near model in assets/cars, by file. A new chassis needs no change here. */
-const MODELS = import.meta.glob<string>(['../../assets/cars/*.glb', '!**/*-far.glb', '!**/*-parts.glb'], { query: '?url', import: 'default', eager: true });
-/** The same cars in pieces, to show what is broken. */
-const PIECES = import.meta.glob<string>('../../assets/cars/*-parts.glb', { query: '?url', import: 'default', eager: true });
+import { loadChassis, loadPieces } from '../../shared/cars.ts';
+import { unpackParts } from '../../shared/street.ts';
+import { TRACKS, type TrackId } from '../../shared/tracks.ts';
 
 /**
  * What the director looks for besides the engine's own moments: the things only these rules have.
@@ -40,13 +36,6 @@ export const STREET_DIRECTOR: DirectorConfig = {
 /** Seconds the cameras move on in a frame in which the race didn't. */
 const STILL = 1 / 240;
 
-async function loadChassis(chassis: Chassis) {
-  const url = MODELS[`../../assets/cars/${chassis}.glb`];
-  if (!url) throw new Error(`assets/cars has no model for the ${chassis}`);
-  const parts = PIECES[`../../assets/cars/${chassis}-parts.glb`];
-  return [chassis, { template: await loadCar(url, carSpec(chassis)), parts: parts ? await loadCarParts(parts) : null }] as const;
-}
-
 export class Picture {
   /** The shot on air. */
   shot: Shot;
@@ -66,8 +55,8 @@ export class Picture {
   }
 
   /** @param view needs its first frame */
-  static async create(canvas: HTMLCanvasElement, entry: TrackEntry, setup: RaceSetup, view: TimelineView): Promise<Picture> {
-    const world = await entry.build();
+  static async create(canvas: HTMLCanvasElement, id: TrackId, setup: RaceSetup, view: TimelineView): Promise<Picture> {
+    const world = TRACKS[id].build();
     const track = world.track;
     const stage = createStage(canvas, track, world.stage);
     world.setUp(stage);
@@ -75,12 +64,14 @@ export class Picture {
     const effects = new Effects();
     stage.scene.add(effects.object);
     // Each chassis in the race is loaded once and shared by its teams.
-    const loaded = new Map(await Promise.all([...new Set(setup.entries.map(({ driver }) => makeOf(driver.team).chassis))].map(loadChassis)));
+    const chassis = [...new Set(setup.entries.map(({ driver }) => makeOf(driver.team).chassis))];
+    const templates = new Map(await Promise.all(chassis.map(loadChassis)));
+    const pieces = new Map(await Promise.all(chassis.map(loadPieces)));
     const field = new CarField(stage.scene, effects, track);
     const cars = await Promise.all(
       setup.entries.map(async ({ driver }) => {
         const { chassis, colors } = makeOf(driver.team);
-        const car = new RaceCar(loaded.get(chassis)!.template);
+        const car = new RaceCar(templates.get(chassis)!);
         await car.applyLivery({ paint: colors[0], paint2: colors[1] });
         car.setNumber(driver.number);
         return car;
@@ -88,10 +79,10 @@ export class Picture {
     );
     field.setCars(cars);
     const damage = cars.map((car, i) => {
-      const parts = loaded.get(makeOf(setup.entries[i]!.driver.team).chassis)!.parts;
+      const parts = pieces.get(makeOf(setup.entries[i]!.driver.team).chassis);
       return parts ? new DamageView(car, parts) : null;
     });
-    const spots = withoutBlind(buildCameraSpots(track, trackWorld(track, world.solids)), entry);
+    const spots = TRACKS[id].spots(world);
     const rig = new CameraRig(stage, track, spots, effects);
     return new Picture(world, stage, field, damage, rig, new LiveDirector(view, track, spots, [], STREET_DIRECTOR));
   }
@@ -112,7 +103,7 @@ export class Picture {
     if (cut) rig.cutTo(next.cam, next.spot);
     this.shot = next;
     this.field.update(view, t, passed);
-    this.damage.forEach((shown, i) => shown?.show(damageFrom(sampleChannel(view, t, i, CHANNEL.damage))));
+    this.damage.forEach((shown, i) => shown?.show(unpackParts(sampleChannel(view, t, i, 'damage'))));
     const frame = { car: sampleCar(view, t, next.car), flying: next.cam === 'heli', cut, seconds: passed };
     world.beforeCamera(stage, frame);
     // The rig divides by the time that passed. While the race stands still it glides on gently, so a picked car still comes into view.

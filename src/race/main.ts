@@ -17,8 +17,9 @@ import { Tower } from './graphics/tower.ts';
 import { TrackMap } from './graphics/trackMap.ts';
 import { LiveRace } from './live.ts';
 import { Picture } from './picture.ts';
-import { towerRows } from './rows.ts';
-import { isTrack, TRACKS, trackOf, type Session, type TrackId } from './session.ts';
+import { holdCoast, towerRows } from './rows.ts';
+import { TRACKS, trackId } from '../../shared/tracks.ts';
+import { TRACK_NAMES, type Session } from './session.ts';
 import { CaptionQueue } from './story.ts';
 
 /** How far the picture runs behind the race (s the viewer sees). */
@@ -46,16 +47,14 @@ function goTo(change: Record<string, string | number>): void {
 
 /** Until qualifying sets the grid and the season says who drives: a race on its own, from the address. */
 function sessionFromAddress(): Session {
-  const asked = params.get('track') ?? 'monaco';
-  const track: TrackId = isTrack(asked) ? asked : 'monaco';
-  return { kind: 'race', label: 'Race', track, setup: standInSetup(wholeNumber('seed', 7, 0, 2 ** 31 - 1), wholeNumber('laps', 5, 1, 50)) };
+  return { kind: 'race', label: 'Race', track: trackId(params.get('track')), setup: standInSetup(wholeNumber('seed', 7, 0, 2 ** 31 - 1), wholeNumber('laps', 5, 1, 50)) };
 }
 
 const clockWords = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
 async function start(loading: HTMLElement, note: HTMLElement) {
   const session = sessionFromAddress();
-  const entry = trackOf(session.track);
+  const entry = { ...TRACKS[session.track], name: TRACK_NAMES[session.track] };
   const { setup } = session;
   const entries = setup.entries;
   setText(note, `Loading ${entry.name}`);
@@ -81,7 +80,7 @@ async function start(loading: HTMLElement, note: HTMLElement) {
   await new Promise(requestAnimationFrame);
   const live = new LiveRace(createRaceContext(new Track(entry.def), street), setup);
   const view = live.buffer;
-  const picture = await Picture.create(canvas, entry, setup, view);
+  const picture = await Picture.create(canvas, session.track, setup, view);
 
   let picked: number | null = null;
   const pick = (car: number | null) => {
@@ -102,6 +101,8 @@ async function start(loading: HTMLElement, note: HTMLElement) {
   /** Seconds seen since the last car was home. */
   let over = 0;
   let resultsUp = false;
+  /** Until when each car's lift and coast mark stays up. */
+  const coasting: number[] = [];
 
   const setSpeed = (next: number) => {
     speed = next;
@@ -186,13 +187,14 @@ async function start(loading: HTMLElement, note: HTMLElement) {
     const passed = time - before;
     const shot = picture.frame(view, time, passed, real, picked, draw);
     const order = standingsAt(view, time);
-    tower.update(view, time, order, shot.car, picked);
+    const rows = towerRows(view, time, order, tower.interval);
+    holdCoast(rows, time, coasting);
+    tower.update(rows, time > view.startTime, shot.car, picked);
     map.update(view, time, shot.car);
     lights.update(time, view.startTime);
     // The start lights have that place until they are gone.
     captions.show(time < view.startTime + 0.6 ? null : queue.update(view.events, time, paused ? 0 : real, speed));
 
-    const rows = towerRows(view, time, order, false);
     const onAir = rows.find((row) => row.car === shot.car);
     // A moment about two cars names both: the rival is the one the picture is not on.
     const other = shot.moment.rival === undefined ? -1 : shot.moment.rival === shot.car ? shot.moment.car : shot.moment.rival;

@@ -11,6 +11,7 @@ body.race {
   --bad: #ff5c5c;
   --warn: #ffc63a;
   --best: #c58bff;
+  --hot: #ff8a2a;
   --row: 24px;
   /* Room the tower leaves under itself. */
   --clear: 8px;
@@ -27,6 +28,11 @@ body.race [hidden] { display: none !important; }
 .cell { display: inline-block; width: 30px; height: 9px; box-sizing: border-box; padding: 1px; border: 1px solid rgba(255, 255, 255, 0.45); border-radius: 2px; }
 .cell i { display: block; width: var(--e, 100%); height: 100%; background: var(--volt); }
 .cell.low i { background: var(--bad); }
+/* Off the power into a corner, saving: green. Spending to get past: orange. */
+.cell.coast { border-color: var(--good); }
+.cell.coast i { background: var(--good); }
+.cell.attack { border-color: var(--hot); }
+.cell.attack i { background: var(--hot); }
 
 /* Header and timing tower: one column, top left. */
 #timing { position: absolute; left: 16px; top: 14px; width: 286px; }
@@ -64,6 +70,10 @@ body.race [hidden] { display: none !important; }
 #tower li.onair .pct { color: #45505c; }
 #tower li.onair .cell { border-color: rgba(0, 0, 0, 0.5); }
 #tower li.onair .cell i { background: #0a9cc0; }
+#tower li.onair .cell.coast { border-color: #0a7d3e; }
+#tower li.onair .cell.coast i { background: #12a150; }
+#tower li.onair .cell.attack { border-color: #d9620a; }
+#tower li.onair .cell.attack i { background: #f07416; }
 #tower li.onair .moved { color: #0a7d3e; }
 #tower li.onair .moved.lost { color: #c22121; }
 #tower li.onair .gap.pit { color: #8a5a00; }
@@ -101,7 +111,7 @@ body.race [hidden] { display: none !important; }
 #card .team, #card .versus { color: var(--dim); font-size: 0.8rem; white-space: nowrap; }
 #card .versus:empty { display: none; }
 #card .versus:not(:empty) + * , #card .team:has(+ .versus:not(:empty)) { display: none; }
-#card .battery { display: grid; grid-template-columns: auto; align-content: center; justify-items: end; gap: 3px; padding: 0 14px; background: var(--panel-2); min-width: 74px; }
+#card .battery { display: grid; grid-template-columns: auto; align-content: center; justify-items: end; gap: 3px; padding: 0 14px; background: var(--panel-2); min-width: 96px; }
 #card .battery b { font-size: 1.2rem; }
 #card .battery .cell { width: 60px; height: 10px; }
 #card .battery small { color: var(--dim); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap; }

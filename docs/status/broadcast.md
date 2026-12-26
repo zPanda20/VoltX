@@ -7,13 +7,14 @@ The race as television would show it, in `src/race/`. The page is `race.html`; `
 - Timing tower: place, team colours, number, code, places won or lost, a mark for bent or broken parts, the battery, and the gap to the leader or to the car ahead. A car in the pit lane shows PIT. A click on a row stays with that car; Director gives the picture back.
 - The director knows the series' own moments: hip checks, parts that break off, pit stops and empty batteries (`STREET_DIRECTOR` in `picture.ts`).
 - Captions, one at a time: lights out, new leader, hip check and what came of it, damage, hard contact, in the pits, out of energy, final lap, fastest lap, winner (`story.ts`).
+- Lift and coast is seen: a car's battery bar turns green while it is off the power into a corner, and orange while it spends energy to attack. The driver card says it in words. The mark stays up for half a second at least.
 - Driver card with the battery, and the rival's when the picture is about two cars. Start lights. Track map with the pit lane.
 - Pause, 1×, 2× and 4×, skip to the result, full screen, the track menu. Space, 1, 2, 4 and Escape do the same.
 - Results: time or gap, grid place and places won, best lap, battery left, stops and damage. Then the next race, the same one again, or a look around.
 - Phones: upright the tower shows the front three and the cars around the one in the picture.
 
 ## Next
-- Core's `shared/` (its PR 26): `session.ts` is the only file that knows the rules' channels, events and tracks, and it switches to `shared/` when that is merged. Then the tower and the card can show lift and coast, attack and the team's call.
+- An idea: the rear light could blink while a car lifts and coasts, as on the real cars. That needs lamps in the car models (Cars lane).
 - Qualifying: groups and a shootout come as sessions from Core. The tower then needs best laps instead of gaps.
 - Replays: instant ones after a big moment, and the best moments before the results. The engine's `Replays` works on the race so far.
 - Sound.

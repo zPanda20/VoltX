@@ -1,7 +1,7 @@
 /** The driver card, bottom left: who the picture is on, where they run and what is left in the battery. */
 import type { Entry } from 'race-manager-3d-engine';
 import { makeOf } from '../../../data/makes.ts';
-import type { TowerRow } from '../rows.ts';
+import { doingWords, type TowerRow } from '../rows.ts';
 import { esc, plate, setClass, setText, teamBar } from './dom.ts';
 
 /** Seconds it stays after a cut to another car. */
@@ -46,7 +46,9 @@ export class NameCard {
     const cell = box.querySelector<HTMLElement>('.cell')!;
     cell.style.setProperty('--e', `${pct}%`);
     setClass(cell, 'low', pct < 12);
-    setText(box.querySelector('.battery small')!, row.out ? 'Out' : row.inPit ? 'In the pits' : row.hurt === 2 ? 'Broken part' : row.hurt === 1 ? 'Bent part' : 'Battery');
+    setClass(cell, 'coast', row.doing.rolling && !row.doing.attacking);
+    setClass(cell, 'attack', row.doing.attacking);
+    setText(box.querySelector('.battery small')!, doingWords(row));
     const versus = rival && !rival.out ? `${rival.position < row.position ? 'chasing' : 'ahead of'} ${this.entries[rival.car]!.driver.name}, ${Math.round(rival.energy * 100)}%` : '';
     setText(box.querySelector('.versus')!, versus);
   }

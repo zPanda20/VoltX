@@ -1,6 +1,6 @@
 /** What the graphics say about an event of the race. Words only: no page, so the tests can read it. */
 import type { DriverDef, RaceEvent } from 'race-manager-3d-engine';
-import type { Part } from './session.ts';
+import type { Part } from '../../shared/street.ts';
 
 export type Tone = 'info' | 'good' | 'alert' | 'energy';
 export interface Caption {

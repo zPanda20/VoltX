@@ -3,7 +3,7 @@ import { before, test } from 'node:test';
 import { createRace, createRaceContext, initPhysics, raceChecksum, standingsAt, step, Track, type DriverDef, type RaceContext, type RaceEvent } from 'race-manager-3d-engine';
 import { street } from '../rules/street/index.ts';
 import { LiveRace } from '../src/race/live.ts';
-import { resultRows, towerRows } from '../src/race/rows.ts';
+import { COAST_SHOWN, doingWords, holdCoast, resultRows, towerRows } from '../src/race/rows.ts';
 import { CAPTION, CaptionQueue, captionFor, gapWords, lapWords, raceWords } from '../src/race/story.ts';
 import { standInSetup, standInTrack } from '../src/viewer/standIn.ts';
 
@@ -98,6 +98,28 @@ test('watching a race live, at any speed, is the same race, and its tower and re
   rows.forEach((row, i) => {
     if (i > 0 && row.gap.startsWith('+') && !row.gap.includes('lap')) assert.ok(parseFloat(intervals[i]!.gap) <= parseFloat(row.gap) + 1e-9);
   });
+
+  // Lift and coast is in the frames, and its mark stays up long enough to be seen.
+  let coasted = 0;
+  const until: number[] = [];
+  const upFor = new Map<number, number>();
+  const spells: number[] = [];
+  for (let t = view.startTime + 5; t < view.startTime + 45; t += 1 / 30) {
+    const now = towerRows(view, t, standingsAt(view, t), false);
+    holdCoast(now, t, until);
+    for (const row of now) {
+      if (row.doing.rolling) {
+        coasted++;
+        upFor.set(row.car, (upFor.get(row.car) ?? 0) + 1 / 30);
+        assert.equal(doingWords({ ...row, inPit: false, doing: { ...row.doing, attacking: false, leaning: false, inBox: false } }), 'Lift and coast');
+      } else if (upFor.has(row.car)) {
+        spells.push(upFor.get(row.car)!);
+        upFor.delete(row.car);
+      }
+    }
+  }
+  assert.ok(coasted > 100, `cars lift and coast (${coasted} car-frames)`);
+  assert.ok(Math.min(...spells) >= COAST_SHOWN - 2 / 30, `no mark shorter than it can be read (${Math.min(...spells).toFixed(2)} s)`);
 
   const table = resultRows(view.results);
   assert.equal(table[0]!.position, 1);

@@ -1,7 +1,7 @@
 /** The timing tower: place, team, number, name, places won or lost, damage, battery, and gap or interval. */
-import type { Entry, Standing, TimelineView } from 'race-manager-3d-engine';
+import type { Entry } from 'race-manager-3d-engine';
 import { makeOf } from '../../../data/makes.ts';
-import { towerRows } from '../rows.ts';
+import type { TowerRow } from '../rows.ts';
 import { esc, plate, setClass, setText, teamBar } from './dom.ts';
 
 /** Places always shown when the window is too low for the whole field. */
@@ -33,7 +33,7 @@ export class Tower {
     this.rows = entries.map(({ driver }, i) => {
       const make = makeOf(driver.team);
       const li = document.createElement('li');
-      li.innerHTML = `<span class="pos"></span>${teamBar(make.colors)}${plate(driver.number, make.colors)}<span class="code">${esc(driver.code)}</span><span class="moved"></span><span class="hurt" title="Damage"></span><span class="cell" title="Battery"><i></i></span><span class="pct"></span><span class="gap"></span>`;
+      li.innerHTML = `<span class="pos"></span>${teamBar(make.colors)}${plate(driver.number, make.colors)}<span class="code">${esc(driver.code)}</span><span class="moved"></span><span class="hurt" title="Damage"></span><span class="cell" title="Battery. Green: lift and coast. Orange: attacking."><i></i></span><span class="pct"></span><span class="gap"></span>`;
       li.title = `${driver.name}, ${make.name}`;
       li.onclick = () => pick(i);
       list.append(li);
@@ -43,21 +43,23 @@ export class Tower {
   }
 
   /**
+   * @param rows best first
+   * @param racing false on the grid: nobody has won or lost a place yet
    * @param onAir the car the picture is on
    * @param picked the car the viewer chose to stay with
    */
-  update(view: TimelineView, t: number, order: readonly Standing[], onAir: number, picked: number | null): void {
+  update(rows: readonly TowerRow[], racing: boolean, onAir: number, picked: number | null): void {
     const style = getComputedStyle(this.list);
     const pitch = parseFloat(style.getPropertyValue('--row')) || 24;
     // As many rows as fit. If that isn't everyone: the front, then the cars around the one on air.
     const room = Math.max(TOP + 3, Math.floor((window.innerHeight - this.list.getBoundingClientRect().top - (parseFloat(style.getPropertyValue('--clear')) || 8)) / pitch));
-    const shown = Math.min(order.length, room, parseInt(style.getPropertyValue('--most')) || Infinity);
-    const focus = order.findIndex((s) => s.car === (picked ?? onAir));
+    const shown = Math.min(rows.length, room, parseInt(style.getPropertyValue('--most')) || Infinity);
+    const focus = rows.findIndex((row) => row.car === (picked ?? onAir));
     const rest = shown - TOP;
-    const from = shown === order.length ? TOP : Math.min(order.length - rest, Math.max(TOP, focus - (rest >> 1)));
+    const from = shown === rows.length ? TOP : Math.min(rows.length - rest, Math.max(TOP, focus - (rest >> 1)));
     this.list.style.height = `${shown * pitch}px`;
     setClass(this.list, 'split', from > TOP);
-    towerRows(view, t, order, this.interval).forEach((row, i) => {
+    rows.forEach((row, i) => {
       const r = this.rows[row.car]!;
       const slot = i < TOP ? i : i >= from && i < from + rest ? TOP + i - from : -1;
       if (slot !== r.slot) {
@@ -68,7 +70,7 @@ export class Tower {
       }
       if (r.last !== row.position) {
         // Restart the flash if one is still running.
-        if (r.last && t > view.startTime) {
+        if (r.last && racing) {
           r.li.classList.remove('up', 'down');
           void r.li.offsetWidth;
           r.li.classList.add(row.position < r.last ? 'up' : 'down');
@@ -83,6 +85,8 @@ export class Tower {
       const pct = Math.round(row.energy * 100);
       r.cell.style.setProperty('--e', `${pct}%`);
       setClass(r.cell, 'low', pct < 12);
+      setClass(r.cell, 'coast', row.doing.rolling && !row.doing.attacking);
+      setClass(r.cell, 'attack', row.doing.attacking);
       setText(r.pct, row.out ? '' : String(pct));
       setText(r.gap, row.gap);
       setClass(r.gap, 'pit', row.inPit);
