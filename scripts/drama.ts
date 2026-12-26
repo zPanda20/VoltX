@@ -38,6 +38,11 @@ const asked = option<string>('--track', 'monaco');
 if (!Object.hasOwn(TRACKS, asked)) throw new Error(`no track ${asked}: pick one of ${Object.keys(TRACKS).join(', ')}`);
 const track = TRACKS[asked as keyof typeof TRACKS];
 
+interface Job {
+  seed: number;
+  push: boolean;
+}
+
 interface RaceNumbers {
   seed: number;
   /** Seconds from lights out to the winner's flag. */
@@ -64,8 +69,8 @@ interface RaceNumbers {
   field: number;
   /** The same as `lift` before every braking zone, not only the heavy ones. */
   liftAll: number;
-  /** Times a car with a clear road slowed by more than rolling does while the corner ahead allowed 5 m/s more. A handful is normal: cars
-   *  that clear a queue or go round somebody. */
+  /** Times a car with a clear road slowed by more than rolling does while the corner ahead allowed 5 m/s more. Mostly cars that
+   *  go round somebody, clear a queue or touch the wall. */
   early: number;
   /** Median distance off power before a heavy braking zone (m), seen in the cars' speed. */
   lift: number;
@@ -73,10 +78,36 @@ interface RaceNumbers {
   lifted: number;
   /** Share of its battery the winner had left. */
   left: number;
+  /** Hip checks, and how they ended. */
+  leans: number;
+  gained: number;
+  /** Tries in which the bodies met, and how many of those gained the place. */
+  touched: number;
+  touchGained: number;
+  cost: number;
+  /** Parts bent or broken, stops in the pits, and the time in the lane of each. */
+  broken: number;
+  stops: number;
+  lane: number[];
   /** Cars that ran out. */
   empty: number;
   plan: string;
 }
+
+/**
+ * The same rules, but nobody pushes: a try starts as before and only waits to see who ends up ahead. What these tries
+ * gain is what the pass alone was worth.
+ */
+const gentle: typeof street = {
+  ...street,
+  drive(race, car, target) {
+    street.drive!(race, car, target);
+    target.lean = null;
+  },
+};
+const { works, backfires } = config.lean;
+/** One in this many races is run a second time like that. */
+const COMPARE = 2;
 
 const median = (list: number[]) => list.sort((a, b) => a - b)[list.length >> 1] ?? 0;
 
@@ -93,8 +124,10 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
   const troubleAt = race.cars.map(() => -99);
   const losses: number[] = [];
   const hitAt = race.cars.map(() => -99);
+  const cameIn = race.cars.map(() => 0);
+  const lane: number[] = [];
   let secondLap = Infinity;
-  const count = { overtakes: 0, leads: 0, lateOvertakes: 0, lateLeads: 0, easy: 0, early: 0, side: 0, other: 0, spins: 0, out: 0, retired: 0, empty: 0 };
+  const count = { overtakes: 0, leads: 0, lateOvertakes: 0, lateLeads: 0, easy: 0, early: 0, side: 0, other: 0, spins: 0, out: 0, retired: 0, empty: 0, leans: 0, gained: 0, cost: 0, touched: 0, touchGained: 0, broken: 0, stops: 0 };
   // Twenty minutes is far longer than it takes.
   while (!race.finished && race.tick < TICKS * 60 * 20) {
     for (const e of step(race).events) {
@@ -110,6 +143,21 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
       if (e.type === 'lead') {
         count.leads++;
         if (finale(race)) count.lateLeads++;
+      }
+      if (e.type === 'lean-over') {
+        count.leans++;
+        if (e.note === 'gained') count.gained++;
+        if (e.value! > 0) {
+          count.touched++;
+          if (e.note === 'gained') count.touchGained++;
+        }
+        if (e.note === 'cost') count.cost++;
+      }
+      if (e.type === 'damage') count.broken++;
+      if (e.type === 'pit-in') cameIn[e.cars[0]!] = e.t;
+      if (e.type === 'pit-out') {
+        count.stops++;
+        lane.push(e.t - cameIn[e.cars[0]!]!);
       }
       if (e.type === 'spin') count.spins++;
       if (e.type === 'contact') count[e.note === 'side' || (e.note === 'punt' && race.cars[e.cars[1]!]!.state === 'drive' && sideBySide(race, e.cars)) ? 'side' : 'other']++;
@@ -154,6 +202,7 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
     seed,
     minutes: race.cars[winner.car]!.finishTime / 60,
     ...count,
+    lane,
     close: at.filter((t) => t !== undefined && t <= first + 5).length - 1,
     poleWins: winner.car === 0,
     field: mean(race.cars.filter((c) => race.racing(c) || c.finished).map((c) => c.ext.energy)),
@@ -188,8 +237,9 @@ const extra = (result: CarResult) => result.extra as { energy: number; plan: str
 const mean = (list: number[]) => list.reduce((sum, n) => sum + n, 0) / list.length;
 const share = (list: boolean[]) => (100 * list.filter(Boolean).length) / list.length;
 
-function report(races: RaceNumbers[]) {
-  const avg = (key: 'overtakes' | 'leads' | 'close' | 'side' | 'other' | 'spins' | 'out' | 'retired' | 'lift' | 'lifted' | 'minutes' | 'left' | 'empty' | 'lateOvertakes' | 'lateLeads' | 'easy' | 'early' | 'field' | 'liftAll') => mean(races.map((r) => r[key]));
+function report(races: RaceNumbers[], compared: RaceNumbers[]) {
+  const avg = (key: 'overtakes' | 'leads' | 'close' | 'side' | 'other' | 'spins' | 'out' | 'retired' | 'lift' | 'lifted' | 'minutes' | 'left' | 'empty' | 'lateOvertakes' | 'lateLeads' | 'easy' | 'early' | 'field' | 'liftAll' | 'leans' | 'broken' | 'stops') => mean(races.map((r) => r[key]));
+  const part = (key: 'gained' | 'cost' | 'touched', list = races) => (100 * list.reduce((sum, r) => sum + r[key], 0)) / Math.max(1, list.reduce((sum, r) => sum + r.leans, 0));
   const plans = PLANS.map((plan) => [plan, share(races.map((r) => r.plan === plan))] as const);
   const most = Math.max(...plans.map(([, won]) => won));
   const rows: [string, string, string, boolean | null][] = [
@@ -197,7 +247,7 @@ function report(races: RaceNumbers[]) {
     ['Lead changes', '5 or more', avg('leads').toFixed(1), avg('leads') >= 5],
     ['Cars within 5 s of the leader at three quarters', '8 or more', avg('close').toFixed(1), avg('close') >= 8],
     ['Side-to-side contacts', '10 to 40', avg('side').toFixed(1), avg('side') >= 10 && avg('side') <= 40],
-    ['Cars put out by contact', '2 or fewer', 'not yet: contact breaks nothing', null],
+    ['Cars put out by contact', '2 or fewer', avg('out').toFixed(2), avg('out') <= 2],
     ["Winner's energy left", 'under 3%', `${(100 * avg('left')).toFixed(1)}%`, avg('left') < 0.03],
     ['Cars running out of energy', '5% or less', `${((100 * avg('empty')) / 24).toFixed(1)}%`, avg('empty') / 24 <= 0.05],
     ['Any one energy plan wins', '50% or less', plans.map(([plan, won]) => `${plan} ${won.toFixed(0)}%`).join(', '), most <= 50],
@@ -209,6 +259,16 @@ function report(races: RaceNumbers[]) {
     ['Overtakes in the finale', '', avg('lateOvertakes').toFixed(1), null],
     ['Lead changes in the finale', '', avg('lateLeads').toFixed(1), null],
     ["The field's energy left", '', `${(100 * avg('field')).toFixed(1)}%`, null],
+    ['A hip check gains the place', '25% to 60%', `${part('gained').toFixed(0)}%`, part('gained') >= 25 && part('gained') <= 60],
+    ['The same tries without the push', 'fewer', `${part('gained', compared).toFixed(0)}%`, null],
+    ['A hip check costs the car that tried', '10% or more', `${part('cost').toFixed(0)}%`, part('cost') >= 10],
+    ['The same without the push: a place lost within 5 s, to anyone', '', `${part('cost', compared).toFixed(0)}%`, null],
+    ['Hip checks', '', avg('leans').toFixed(1), null],
+    ['Of these, the cars touched', '', `${part('touched').toFixed(0)}%`, null],
+    ['Of those, gained the place', '', `${((100 * races.reduce((sum, r) => sum + r.touchGained, 0)) / Math.max(1, races.reduce((sum, r) => sum + r.touched, 0))).toFixed(0)}%`, null],
+    ['Parts bent or broken', '', avg('broken').toFixed(1), null],
+    ['Stops for repairs', '', avg('stops').toFixed(2), null],
+    ['Time in the pit lane', '', `${median(races.flatMap((r) => r.lane)).toFixed(0)} s`, null],
     ['Speed lost in that', '', `${avg('lifted').toFixed(1)} m/s`, null],
     ['Nose-to-tail contacts', '', avg('other').toFixed(1), null],
     ['Spins', '', avg('spins').toFixed(1), null],
@@ -223,20 +283,28 @@ function report(races: RaceNumbers[]) {
 if (process.send) {
   await initPhysics();
   const ctx = createRaceContext(new Track(track), street);
-  process.on('message', (seed: number) => process.send!(measure(ctx, seed)));
+  const without = createRaceContext(new Track(track), gentle);
+  process.on('message', ({ seed, push }: Job) => {
+    // Bodies can touch without a push too, and then nothing may come of it.
+    Object.assign(config.lean, push ? { works, backfires } : { works: -9, backfires: -9 });
+    process.send!({ push, numbers: measure(push ? ctx : without, seed) });
+  });
   process.send('ready');
 } else {
   const total = option<number>('--races', 200);
   const races: RaceNumbers[] = [];
   const from = option<number>('--from', 1);
+  const compared: RaceNumbers[] = [];
+  const jobs: Job[] = Array.from({ length: total }, (_, i) => ({ seed: from + i, push: true }));
+  jobs.push(...jobs.filter((_, i) => i % COMPARE === 0).map(({ seed }) => ({ seed, push: false })));
   let next = 0;
   await Promise.all(
-    Array.from({ length: Math.min(total, availableParallelism()) }, () =>
+    Array.from({ length: Math.min(jobs.length, availableParallelism()) }, () =>
       new Promise<void>((done) => {
         const worker = fork(fileURLToPath(import.meta.url), process.argv.slice(2));
-        worker.on('message', (message: 'ready' | RaceNumbers) => {
-          if (message !== 'ready') races.push(message);
-          if (next < total) worker.send(from + next++);
+        worker.on('message', (message: 'ready' | { push: boolean; numbers: RaceNumbers }) => {
+          if (message !== 'ready') (message.push ? races : compared).push(message.numbers);
+          if (next < jobs.length) worker.send(jobs[next++]!);
           else {
             worker.kill();
             done();
@@ -249,5 +317,6 @@ if (process.send) {
       }),
     ),
   );
-  report(races.sort((a, b) => a.seed - b.seed));
+  const inOrder = (list: RaceNumbers[]) => list.sort((a, b) => a.seed - b.seed);
+  report(inOrder(races), inOrder(compared));
 }

@@ -28,6 +28,38 @@ The rules only ever take a car off the power. They never slow it harder than rol
 
 `version` in `rules/street/index.ts` goes up whenever the same race would come out differently.
 
+## The hip check
+
+- A driver whose pass is stuck, alongside but still behind and not the faster of the two, may lean on the other car (`perSecond`, more for aggressive drivers). A pass that works by itself needs no push. The live call `lean` does the same for any car alongside, up to `room` metres away.
+- The bodies push until they have touched for `touch` seconds. Then it is decided: the other car is knocked off its line (`works`, more against a driver with less racecraft), or the push comes back (`backfires`), sometimes into the wall, which bends a front wheel cover (`wall`). Otherwise they race on side by side.
+- `settle` seconds after it began, the event `lean-over` says how it ended: `gained`, `cost` or `held`. That is what `npm run drama` counts.
+- **Does the push help?** `npm run drama` runs every second race again without it: the tries start the same way, but nobody pushes. The push has to gain the place clearly more often than that. `cost` counts a place lost to any car within `settle` seconds, so some of it happens without a push too; the same rerun shows how much.
+
+## Contact and damage
+
+- Rubbing side by side costs a little time and breaks nothing. A hard hit bends a part or breaks it off: from `bends`, `breaks` and `retires` m/s of force. The car that runs into the other takes the full force, the other `victim` of it, and wheel covers only `side` of it.
+- Six parts: `nose`, `coverFL`, `coverFR`, `coverRL`, `coverRR`, `tail`. Each is whole, bent or broken off, and slows the car (`slows`) until it is repaired. `tail` is the whole back: wing, fins or bridge, whatever the chassis has.
+- For the picture, the channel `damage` holds two bits a part in that order, the nose lowest. The event `damage` names the part and its new level.
+
+| | Bent: speed lost, repair | Broken off: speed lost, repair |
+|---|---|---|
+| Nose | 2%, 4 s | 9%, 8 s |
+| Wheel cover | 0.8%, 2 s | 2.5%, 4 s |
+| Tail | 1.5%, 5 s | 6.5%, 10 s |
+| Puncture | | 16%, 3 s (`tire`) |
+
+## Repairs in the pits
+
+- Repairs take time (Luke). A stop costs the drive through at 60 km/h (`speed`), `stand` seconds, and the seconds in the table for everything that is broken.
+- Drivers come in when the damage would cost more until the flag than the stop does (`choice` in `pits.ts`). What it costs a lap is worked out for each track by driving a slower car round it on paper: in corners damage matters, where the car is short of power it hardly does. A test holds the choice against the real race time.
+- In a race of five laps that means: a stop for a puncture pays until the last lap begins. At Monaco a broken nose pays on the first two laps. At Tempelhof one broken part hardly ever does. Bent parts and wheel covers alone never do. The live call `box` brings a car in, or with `false` keeps it out.
+- One box a team. The second car waits behind the first.
+- A car that brakes too late for its box is repaired where it stops, a few metres on.
+
+## Walls
+
+There is no run-off: the road's edge is the wall, at Monaco because it is there, and at Tempelhof although the walls stand further out in places. Cars rarely touch it. It can change later without touching the rest of the rules.
+
 ## Leaning needed an engine change
 
 Checked on engine v0.5.0 with two cars side by side. After the rules have had their say, the engine keeps every car at a set distance from the one beside it: 0.6 m for a clean driver, 0.3 m for a balanced one. A balanced driver told to lean never touched the other car in 5 seconds. With elbows out the other car moved over by itself at about 0.35 m/s, again without a touch. The rules can't get round that.

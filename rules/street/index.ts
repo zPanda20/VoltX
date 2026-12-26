@@ -2,11 +2,15 @@
  * VoltX's race rules, as one plug-in for the engine. Imports only the engine
  * and its own config, so Parc Fermé can take this folder as it is.
  *
- * So far: energy, tow, lift and coast, and when to go for a pass (energy.ts). Leaning, damage and live calls come next.
+ * So far: energy, tow, lift and coast, and when to go for a pass (energy.ts). The hip check is in lean.ts,
+ * contact and damage in damage.ts, repairs in pits.ts.
  * What each number in config/street.json does is in docs/street-rules.md.
  */
 import { drawStart, type Car, type Race, type RulesPlugin } from 'race-manager-3d-engine';
 import config from '../../config/street.json' with { type: 'json' };
+import { contact, packParts, partsSlow, slowed, whole, type Parts } from './damage.ts';
+import { canLeanOn, leanings, leanInto, startLeaning, type Leaning } from './lean.ts';
+import { driveInPit, stops, wantsRepair } from './pits.ts';
 import { driving, inFinale, lifts, mapEnergy, powerOf, toPassing, PLANS, rolling, useEnergy, type EnergyMap, type EnergyPlan } from './energy.ts';
 
 const { vehicle, asphalt, knobs, paceSpread } = config;
@@ -31,6 +35,16 @@ export interface StreetCar {
   behind: number;
   /** In front, and in no hurry: see mood(). */
   leading: boolean;
+  /** What is broken. */
+  parts: Parts;
+  /** The hip check it is in, and until when it won't try another by itself. */
+  leaning: Leaning | null;
+  calm: number;
+  /** The live call about the pits, until its next stop. */
+  told: 'box' | 'stay' | null;
+  /** Seconds left standing in the box, or null before the stop. */
+  stop: number | null;
+  stops: number;
 }
 /** State per race. */
 export interface StreetRace {
@@ -46,14 +60,15 @@ const attacks = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>, other: 
 export const street: RulesPlugin<StreetCar, StreetRace> = {
   id: 'voltx-street',
   // Change this whenever the same race would come out differently.
-  version: '2',
+  version: '4',
   vehicle,
   surfaces: { asphalt },
   knobs,
   // Real hills (Luke): climbs and descents change speed and grip.
   slopes: true,
 
-  channels: ['energy'],
+  branches: { pit: { decideAt: config.pit.decideAt, lineUpAt: config.pit.lineUpAt, catches: false } },
+  channels: ['energy', 'damage'],
   lapSeconds: 105,
   maxLapSeconds: 240,
 
@@ -64,15 +79,50 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
     aggression: entry.driver.ratings.aggression,
     style: 'balanced',
     start: drawStart(knobs, rng, entry.driver.ratings.starts),
-    ext: { energy: 1, plan: PLANS[Math.floor(rng() * PLANS.length)]!, lift: 0, spare: 0, tow: 0, speed: 0, empty: false, rolls: false, behind: -1, leading: false },
+    ext: { energy: 1, plan: PLANS[Math.floor(rng() * PLANS.length)]!, lift: 0, spare: 0, tow: 0, speed: 0, empty: false, rolls: false, behind: -1, leading: false, parts: whole(), leaning: null, calm: 0, told: null, stop: null, stops: 0 },
   }),
 
   beforeTick(race) {
     race.state.energy ??= mapEnergy(race.cars[0]!.lines.lines.main!, race.setup.laps);
     for (const car of race.cars) useEnergy(race, car);
+    leanings(race);
+    stops(race);
+  },
+  onContact: contact,
+  takeBranch: wantsRepair,
+  onBranchIn(race, car) {
+    car.ext.stop = null;
+    race.event('pit-in', [car.idx], car.lap);
+  },
+  onBranchOut(race, car) {
+    car.ext.told = null;
+    race.event('pit-out', [car.idx], race.positionOf(car.idx) + 1);
+  },
+  /** Live calls: `lean` on the car alongside, or `box`: true to come in, false to stay out in spite of the damage. */
+  command(race, car, { type, value }) {
+    if (!car) return 'say which car';
+    if (!race.racing(car)) return 'it is out of the race';
+    if (type === 'lean') {
+      const other = canLeanOn(race, car);
+      if (!other) return 'nobody is alongside';
+      startLeaning(race, car, other);
+      return true;
+    }
+    if (type === 'box') {
+      if (car.path === 'pit') return 'it is in the pits already';
+      car.ext.told = value === false ? 'stay' : 'box';
+      // It may be past the point where it is usually asked.
+      race.planBranch(car, null);
+      delete car.branchDecided.pit;
+      return true;
+    }
+    return 'no such call';
   },
   drive(race, car, target) {
     if (car.finished) return;
+    if (car.path === 'pit') return driveInPit(race, car, target);
+    target.v *= 1 - partsSlow(car.ext.parts);
+    leanInto(car, target);
     // Not alongside by the corner: tuck in behind again.
     if (car.passSide && toPassing(race, car) > config.energy.passFrom) {
       const other = race.cars[car.passTarget]!;
@@ -101,9 +151,9 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
    * Passes are made on the way into a heavy braking zone. Until the end nears, going past costs the tow, so only a
    * driver with energy to spare over the other one does it.
    */
-  mayPass: (race, car, other) => other.state !== 'drive' || other.ext.empty || attacks(race, car, other),
-  channelValues: (_race, car) => [car.ext.energy],
-  result: (_race, car) => ({ energy: car.ext.energy, plan: car.ext.plan }),
+  mayPass: (race, car, other) => other.state !== 'drive' || other.ext.empty || slowed(other) > slowed(car) + config.damage.lame || attacks(race, car, other),
+  channelValues: (_race, car) => [car.ext.energy, packParts(car.ext.parts)],
+  result: (_race, car) => ({ energy: car.ext.energy, plan: car.ext.plan, parts: car.ext.parts, stops: car.ext.stops }),
 
   /** Once the winner is home, everyone finishes at the line. */
   isFinished: (race, car) => car.lap >= race.setup.laps || race.cars.some((other) => other.finished),

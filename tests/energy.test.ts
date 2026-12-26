@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import { createRace, createRaceContext, initPhysics, raceChecksum, raceRecord, raceResults, replayRace, step, Track, type Car, type Race, type RaceContext, type RulesPlugin } from 'race-manager-3d-engine';
 import config from '../config/street.json' with { type: 'json' };
+import { partsSlow } from '../rules/street/damage.ts';
 import { rolling, toPassing } from '../rules/street/energy.ts';
 import { street, type StreetCar, type StreetRace } from '../rules/street/index.ts';
 import { GRID, standInSetup } from '../src/viewer/standIn.ts';
@@ -17,8 +18,8 @@ before(async () => {
 type StreetRun = Race<StreetCar, StreetRace>;
 const start = (seed: number): StreetRun => createRace(ctx, standInSetup(seed, LAPS), { frames: 'none' });
 /** Drives until `done`, or for half an hour at most. */
-function drive(race: StreetRun, done: (race: StreetRun) => boolean): StreetRun {
-  while (!done(race) && !race.finished && race.tick < 60 * 1800) step(race);
+function drive(race: StreetRun, done: (race: StreetRun) => boolean, each?: (type: string, cars: number[]) => void): StreetRun {
+  while (!done(race) && !race.finished && race.tick < 60 * 1800) for (const e of step(race).events) each?.(e.type, e.cars);
   return race;
 }
 
@@ -60,9 +61,11 @@ test('a car without energy crawls, says so once, and may be passed anywhere', ()
   const car = race.cars[5]!;
   car.ext.energy = 1e-6;
   let told = 0;
+  const watch = (done: () => boolean) => drive(race, done, (type, cars) => void (type === 'empty' && cars[0] === car.idx && told++));
+  watch(() => car.ext.empty);
   const from = race.t;
   // It rolls until it has slowed down, and one stretch of Monaco goes downhill.
-  while (race.t < from + 5 || (car.v > 8.1 && race.t < from + 120)) told += step(race).events.filter((e) => e.type === 'empty' && e.cars[0] === car.idx).length;
+  watch(() => car.v <= 8.1 || race.t > from + 120);
   assert.equal(told, 1);
   assert.ok(car.v <= 8.1, `it still does ${car.v} m/s`);
   assert.ok(street.mayPass!(race, race.cars[0]!, car));
@@ -92,7 +95,7 @@ test('the rules never slow a car harder than rolling does', () => {
       street.drive!(race, car, target);
       if (car.finished) return;
       looked++;
-      assert.ok(target.v >= Math.min(corner, rolling(car)) - 1e-9, `car ${car.idx} at ${race.t} s: ${car.v} to ${target.v} m/s`);
+      assert.ok(target.v >= Math.min(corner * (1 - partsSlow(car.ext.parts)), rolling(car)) - 1e-9 || car.path === 'pit', `car ${car.idx} at ${race.t} s: ${car.v} to ${target.v} m/s`);
     },
   };
   const race = createRace<StreetCar, StreetRace>(createRaceContext(new Track(monaco), watched), standInSetup(7, LAPS), { frames: 'none' });

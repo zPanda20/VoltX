@@ -107,6 +107,13 @@ function stopOnce(): RulesPlugin<{ work: number; stopped: boolean }> {
   const limit = (track: Track) => track.def.data!.pitLimit as { from: number; to: number };
   return {
     ...base,
+    // Only the car and the road of the real rules: these trial cars have no energy, no parts and no stops of their own.
+    beforeTick: undefined,
+    onContact: undefined,
+    mayPass: () => false,
+    channels: [],
+    channelValues: undefined,
+    result: undefined,
     branches: { pit: { decideAt: 500, lineUpAt: 180, catches: false } },
     setupCar: (context) => ({ ...base.setupCar(context), ext: { work: 2, stopped: false } }),
     canTakeBranch: () => true,
