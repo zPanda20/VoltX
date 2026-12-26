@@ -196,7 +196,8 @@ export function useEnergy(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>
   if (!race.racing(car) || car.state !== 'drive' || race.t < race.startTime) return;
   // A knock changes the speed at once, and isn't the motor's work.
   if (Math.abs(push) < 20) {
-    e.energy -= (cost(push + drag(car.v, e.tow) + climbAt(car)) * car.v * TICK) / map.battery;
+    const used = cost(push + drag(car.v, e.tow) + climbAt(car));
+    e.energy -= ((used > 0 ? used * e.uses : used) * car.v * TICK) / map.battery;
   }
   if (e.energy <= 0) {
     e.energy = 0;
@@ -212,7 +213,8 @@ export function useEnergy(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>
   const ahead = Math.max(0.03, Math.min(1, laps - work));
   e.spare = e.energy - planned(e.plan, Math.min(1, work / laps), laps);
   const share = ((e.energy - planned(e.plan, Math.min(1, (work + ahead) / laps), laps)) * map.battery) / (ahead * map.lap);
-  e.lift = liftFor(map, share * mood(race, car, laps - work, e.spare));
+  // A driver knows how thirsty the car is today.
+  e.lift = liftFor(map, (share * mood(race, car, laps - work, e.spare)) / e.uses);
 }
 
 /**

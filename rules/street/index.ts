@@ -29,6 +29,8 @@ export interface StreetCar {
   /** Speed a step ago. */
   speed: number;
   empty: boolean;
+  /** What it takes from the battery today, against an average car: under 1 is easy on it. */
+  uses: number;
   /** Off the power for a corner. */
   rolls: boolean;
   /** The next car up the road, or -1. */
@@ -63,7 +65,7 @@ const attacks = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>, other: 
 export const street: RulesPlugin<StreetCar, StreetRace> = {
   id: 'voltx-street',
   // Change this whenever the same race would come out differently.
-  version: '7',
+  version: '8',
   vehicle,
   surfaces: { asphalt },
   knobs,
@@ -82,7 +84,7 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
     aggression: entry.driver.ratings.aggression,
     style: 'balanced',
     start: drawStart(knobs, rng, entry.driver.ratings.starts),
-    ext: { energy: 1, plan: PLANS[Math.floor(rng() * PLANS.length)]!, lift: 0, spare: 0, tow: 0, speed: 0, empty: false, rolls: false, behind: -1, leading: false, parts: whole(), leaning: null, calm: 0, told: null, stop: null, stops: 0 },
+    ext: { energy: 1, plan: PLANS[Math.floor(rng() * PLANS.length)]!, uses: 1 + config.energy.form * (2 * rng() - 1), lift: 0, spare: 0, tow: 0, speed: 0, empty: false, rolls: false, behind: -1, leading: false, parts: whole(), leaning: null, calm: 0, told: null, stop: null, stops: 0 },
   }),
 
   beforeTick(race) {

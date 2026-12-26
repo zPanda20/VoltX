@@ -10,9 +10,9 @@
 - The hip check, contact that breaks six parts, and repairs in the pits that take time (Luke).
 - The page has a menu for the track: Monaco, Bern, or Tempelhof in both directions (the patches from `docs/requests/tracks.md`).
 - The page shows bent and broken parts on every chassis that has a `-parts.glb` (`docs/requests/cars.md`): the Spark so far.
+- Form on the day: each car is a little easier or harder on the battery, so a car from the back half of the grid wins about 1 race in 10 (Luke's choice). `npm run drama` holds it between 5 and 15%.
 
 ## Next
-- Does the back of the grid have a chance? At Monaco the winner nearly always starts in the first four rows.
 - A car that breaks something in the last laps only loses speed. A stop is seldom worth it in five laps.
 - The choice of plan and the energy calls (save, hold, attack): drivers draw their plan at random for now. `lean` and `box` work.
 

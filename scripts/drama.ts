@@ -65,6 +65,10 @@ interface RaceNumbers {
   out: number;
   retired: number;
   poleWins: boolean;
+  /** The winner started in the back half of the grid. */
+  backWins: boolean;
+  /** Where the winner stands among the cars for how easy it is on the battery today: 1 is the easiest. */
+  thrift: number;
   /** What the field had left, on average. */
   field: number;
   /** The same as `lift` before every braking zone, not only the heavy ones. */
@@ -205,6 +209,8 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
     lane,
     close: at.filter((t) => t !== undefined && t <= first + 5).length - 1,
     poleWins: winner.car === 0,
+    backWins: winner.car >= race.cars.length / 2,
+    thrift: 1 + race.cars.filter((c) => c.ext.uses < race.cars[winner.car]!.ext.uses).length,
     field: mean(race.cars.filter((c) => race.racing(c) || c.finished).map((c) => c.ext.energy)),
     lift: median(lifts),
     liftAll: median(liftsAll),
@@ -238,7 +244,7 @@ const mean = (list: number[]) => list.reduce((sum, n) => sum + n, 0) / list.leng
 const share = (list: boolean[]) => (100 * list.filter(Boolean).length) / list.length;
 
 function report(races: RaceNumbers[], compared: RaceNumbers[]) {
-  const avg = (key: 'overtakes' | 'leads' | 'close' | 'side' | 'other' | 'spins' | 'out' | 'retired' | 'lift' | 'lifted' | 'minutes' | 'left' | 'empty' | 'lateOvertakes' | 'lateLeads' | 'easy' | 'early' | 'field' | 'liftAll' | 'leans' | 'broken' | 'stops') => mean(races.map((r) => r[key]));
+  const avg = (key: 'overtakes' | 'leads' | 'close' | 'side' | 'other' | 'spins' | 'out' | 'retired' | 'lift' | 'lifted' | 'minutes' | 'left' | 'empty' | 'lateOvertakes' | 'lateLeads' | 'easy' | 'early' | 'field' | 'liftAll' | 'leans' | 'broken' | 'stops' | 'thrift') => mean(races.map((r) => r[key]));
   const part = (key: 'gained' | 'cost' | 'touched', list = races) => (100 * list.reduce((sum, r) => sum + r[key], 0)) / Math.max(1, list.reduce((sum, r) => sum + r.leans, 0));
   const plans = PLANS.map((plan) => [plan, share(races.map((r) => r.plan === plan))] as const);
   const most = Math.max(...plans.map(([, won]) => won));
@@ -252,6 +258,8 @@ function report(races: RaceNumbers[], compared: RaceNumbers[]) {
     ['Cars running out of energy', '5% or less', `${((100 * avg('empty')) / 24).toFixed(1)}%`, avg('empty') / 24 <= 0.05],
     ['Any one energy plan wins', '50% or less', plans.map(([plan, won]) => `${plan} ${won.toFixed(0)}%`).join(', '), most <= 50],
     ['Pole sitter wins', '35% or less', `${share(races.map((r) => r.poleWins)).toFixed(0)}%`, share(races.map((r) => r.poleWins)) <= 35],
+    ['Winner starts in the back half of the grid', '5% to 15%', `${share(races.map((r) => r.backWins)).toFixed(0)}%`, share(races.map((r) => r.backWins)) >= 5 && share(races.map((r) => r.backWins)) <= 15],
+    ["The winner's car among the 24 for being easy on the battery, 1 the easiest", '', avg('thrift').toFixed(1), null],
     ['Off power before a braking zone', '30 m or more', `${avg('lift').toFixed(0)} m`, avg('lift') >= 30],
     ['The same, before every braking zone', '', `${avg('liftAll').toFixed(0)} m`, null],
     ['Braking on a clear road without a corner', '', avg('early').toFixed(1), null],
