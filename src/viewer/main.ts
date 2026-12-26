@@ -34,7 +34,7 @@ async function start() {
     address.searchParams.set('track', menu.value);
     location.href = address.href;
   });
-  const world = build();
+  const world = await build();
   const track = world.track;
   const drawn = standInSetup(wholeNumber('seed', 7, 0, 2 ** 31 - 1), wholeNumber('laps', 5, 1, 50));
   const road = new Track(def);
