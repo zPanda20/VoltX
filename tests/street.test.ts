@@ -11,8 +11,8 @@ before(async () => {
   ctx = createRaceContext(new Track(standInTrack), street);
 });
 
-function run(seed: number): Race {
-  const race = createRace(ctx, standInSetup(seed, 3), { frames: 'none' });
+function run(seed: number, on = ctx): Race {
+  const race = createRace(on, standInSetup(seed, 3), { frames: 'none' });
   // Ten minutes is far longer than three laps take.
   while (!race.finished && race.tick < 60 * 600) step(race);
   return race;
@@ -36,6 +36,15 @@ test('the same seed gives the same race, another seed another one', () => {
 test('a saved race replays exactly', () => {
   const race = run(4);
   assert.equal(raceChecksum(replayRace(ctx, JSON.parse(JSON.stringify(raceRecord(race))))), raceChecksum(race));
+});
+
+test('hills change the race', () => {
+  const hilly = { ...standInTrack, elevation: { plane: { h0: 0, dhdx: 0.05, dhdz: 0 }, bumps: [] } };
+  const checksum = (def: typeof standInTrack, rules: typeof street) => raceChecksum(run(5, createRaceContext(new Track(def), rules)));
+  const seenOnly = { ...street, slopes: false };
+  assert.notEqual(checksum(hilly, street), checksum(hilly, seenOnly));
+  // On the flat the setting makes no difference, so the hill is what did it.
+  assert.equal(checksum(standInTrack, street), checksum(standInTrack, seenOnly));
 });
 
 test('the rules import only the engine, themselves and their config, and stay deterministic', () => {
