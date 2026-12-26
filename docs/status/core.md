@@ -18,7 +18,7 @@
 
 ## Good to know
 - Races are five laps (Luke): 10.3 minutes at Monaco, 8.0 at Bern, 7.4 at Tempelhof.
-- The numbers are tuned on Monaco. At Bern and Tempelhof they pass too, except 7.7 cars instead of 8 close at three quarters at Tempelhof counterclockwise.
+- The numbers are tuned on Monaco. At Bern and Tempelhof they pass too.
 - The lift is counted from the speed: from the last moment on power to where braking starts, at corners that take 28 m/s or more. `npm run drama` prints it for all corners too.
 - The finish is quiet: over a quarter of a race's overtakes, but less than one change of the lead at Monaco.
 - Change `version` in `rules/street/index.ts` whenever the same race would come out differently.

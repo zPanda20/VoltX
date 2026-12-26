@@ -6,7 +6,7 @@ import { partsSlow } from '../rules/street/damage.ts';
 import { rolling, toPassing } from '../rules/street/energy.ts';
 import { street, type StreetCar, type StreetRace } from '../rules/street/index.ts';
 import { GRID, standInSetup } from '../src/viewer/standIn.ts';
-import { monaco } from '../tracks/index.ts';
+import { monaco, tempelhof, tempelhofClockwise } from '../tracks/index.ts';
 
 const LAPS = 3;
 let ctx: RaceContext;
@@ -72,7 +72,7 @@ test('a car without energy crawls, says so once, and may be passed anywhere', ()
 });
 
 test('before the finale a pass takes a heavy braking zone and energy to spare', () => {
-  const race = drive(start(1), (race) => race.cars[0]!.lap >= 1);
+  const race = drive(start(1), (race) => race.cars[0]!.lap >= 1 && race.t > race.startTime + config.energy.opening);
   const [car, other] = [race.cars[0]!, race.cars[1]!];
   const L = race.lapLength;
   const at = (s: number, spare: number) => ({ ...car, path: 'main', s, progress: L, ext: { ...car.ext, spare } }) as Car<StreetCar>;
@@ -83,6 +83,8 @@ test('before the finale a pass takes a heavy braking zone and energy to spare', 
   assert.ok(street.mayPass!(race, at(near, 0.05), them));
   assert.ok(!street.mayPass!(race, at(near, 0), them), 'nothing to spare');
   assert.ok(!street.mayPass!(race, at(far, 0.05), them), 'no corner to do it into');
+  race.t = race.startTime + 1;
+  assert.ok(!street.mayPass!(race, at(near, 0.05), them), 'not on the run to the first corner');
 });
 
 test('the rules never slow a car harder than rolling does', () => {
@@ -107,4 +109,30 @@ test('the same race at Monaco comes out the same, also as a replay', () => {
   const race = drive(start(77), () => false);
   assert.equal(raceChecksum(drive(start(77), () => false)), raceChecksum(race));
   assert.equal(raceChecksum(replayRace(ctx, JSON.parse(JSON.stringify(raceRecord(race))))), raceChecksum(race));
+});
+
+test('off the grid the field gets up to speed and folds into the racing line, both ways round Tempelhof', () => {
+  for (const def of [tempelhof, tempelhofClockwise]) {
+    const on = createRaceContext(new Track(def), street);
+    const line = on.lines.main!;
+    const speeds: number[] = [];
+    const off: number[] = [];
+    for (const seed of [1, 2, 3]) {
+      const race: StreetRun = createRace(on, standInSetup(seed, LAPS), { frames: 'none' });
+      drive(race, (race) => {
+        const t = race.t - race.startTime;
+        for (const car of race.cars) {
+          if (t <= 0 || race.tick % 6 || car.state !== 'drive') continue;
+          speeds.push(car.v);
+          // By now the columns have had time to fold, and nobody is trying to pass yet.
+          if (t > 6 && t < config.energy.opening) off.push(Math.abs(car.d - line.d[car.i]!));
+        }
+        return t > 40;
+      });
+    }
+    const mean = (list: number[]) => list.reduce((sum, n) => sum + n, 0) / list.length;
+    // Before the lift was held to speed it was 52 and 56 km/h, and about a metre off the line.
+    assert.ok(mean(speeds) * 3.6 > 68, `${def.id}: ${mean(speeds) * 3.6} km/h`);
+    assert.ok(mean(off) < 0.4, `${def.id}: ${mean(off)} m off the line`);
+  }
 });
