@@ -22,6 +22,8 @@ const CONCRETE = ['#b9bdc0', '#a4a9ad'];
 const PAVEMENT = '#8f8c86';
 /** A wall is drawn up to this near another road (m). */
 const WALL_CLEAR = 0.5;
+/** The legs of the start lights keep this far from every road. */
+const LEG_CLEAR = 0.25;
 const ROAD = roadLift('main');
 
 /** An edge of a strip: metres right of the centreline, and metres above the road. */
@@ -117,16 +119,38 @@ function chequers(track: Track): THREE.Mesh {
   return meshOf(faces);
 }
 
-/** On a beam from wall to wall, just before the line. */
-function startLights(track: Track): THREE.Mesh {
+/**
+ * Where the two legs of the start lights stand, in metres right of the lap's middle just before the line: behind the
+ * walls, and further out where another road runs there. On the pit lane's side they stand beyond it.
+ */
+export function startLightLegs(track: Track): { s: number; left: number; right: number } {
   const { main } = track.paths;
   const s = main.length - 1.5;
-  const reach = main.halfAt(s) + WALL.gap + 0.2;
+  const roads = track.routes.map((id) => track.paths[id]!);
+  const onARoad = (lateral: number) => {
+    const [x, z] = main.pointAt(s, lateral);
+    return roads.some((road) => {
+      const at = road.project(x, z);
+      return at.dist < road.halfAt(at.s) + LEG_CLEAR;
+    });
+  };
+  const out = (side: -1 | 1) => {
+    let reach = main.halfAt(s) + WALL.gap + 0.2;
+    while (onARoad(side * reach)) reach += 0.1;
+    return side * reach;
+  };
+  return { s, left: out(-1), right: out(1) };
+}
+
+/** On a beam from leg to leg, with the lamps over the middle of the lap. */
+function startLights(track: Track): THREE.Mesh {
+  const { main } = track.paths;
+  const { s, left, right } = startLightLegs(track);
   const { tx, tz } = main.sample(s);
-  const [x, z] = main.pointAt(s, -reach);
+  const [x, z] = main.pointAt(s, left);
   const faces = new FlatBuilder();
   const site = new Site({ x, z, dirX: -tz, dirZ: tx }, faces, (px, pz) => track.heightAt(px, pz));
-  startGantry(site, 2 * reach, track.heightOn('main', s, ...main.pointAt(s, 0)));
+  startGantry(site, right - left, track.heightOn('main', s, ...main.pointAt(s, 0)), -left);
   return meshOf(faces);
 }
 

@@ -1,8 +1,8 @@
-// Copied from Parc Fermé (client/src/race/trackside/stands.ts, commit 6984684). Only the start lights.
+// Copied from Parc Fermé (client/src/race/trackside/stands.ts, commit 6984684). Only the start lights; the lamps can be off the beam's middle.
 import type { Site } from './build.ts';
 
 /** The start lights, on a beam from `u` = 0 to `length` that is `up` above the highest road under it. */
-export function startGantry(s: Site, length: number, road: number): void {
+export function startGantry(s: Site, length: number, road: number, lamps = length / 2): void {
   const top = road + 6.6;
   for (const u of [0, length]) s.box(u, 0, s.g(u, 0) - 0.5, [0.36, 0.36, top - s.g(u, 0) + 0.5], '#2c2f33');
   // Two chords with bracing between them: the barriers it reaches over are up to 45 m apart.
@@ -14,7 +14,7 @@ export function startGantry(s: Site, length: number, road: number): void {
   }
   for (let i = -2; i <= 2; i++)
     for (const v of [-0.3, 0.3]) {
-      s.box(length / 2 + i * 1.1, v, top + 0.1, [0.9, 0.3, 1.2], '#17191c');
-      s.box(length / 2 + i * 1.1, v * 1.6, top + 0.35, [0.55, 0.12, 0.55], '#c8262c');
+      s.box(lamps + i * 1.1, v, top + 0.1, [0.9, 0.3, 1.2], '#17191c');
+      s.box(lamps + i * 1.1, v * 1.6, top + 0.35, [0.55, 0.12, 0.55], '#c8262c');
     }
 }

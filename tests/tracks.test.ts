@@ -6,6 +6,7 @@ import { street } from '../rules/street/index.ts';
 import { standInSetup } from '../src/viewer/standIn.ts';
 import { monaco } from '../tracks/index.ts';
 import { buildMonaco } from '../tracks/scenery/monaco.ts';
+import { startLightLegs } from '../tracks/scenery/roadside.ts';
 
 before(initPhysics);
 
@@ -32,6 +33,20 @@ test('the scenery builds, and leaves the road at the height the race has it', ()
     assert.ok(Math.abs(scene.track.heightAt(x, z) - race.heightAt(x, z)) < 0.05, `height at ${s}`);
   }
   assert.ok(buildCameraSpots(scene.track, trackWorld(scene.track, scene.solids)).length > 0);
+});
+
+test('both legs of the start lights are clear of every road', () => {
+  const track = new Track(monaco);
+  const { s, left, right } = startLightLegs(track);
+  for (const lateral of [left, right]) {
+    const [x, z] = track.paths.main.pointAt(s, lateral);
+    for (const id of track.routes) {
+      const road = track.paths[id]!;
+      const at = road.project(x, z);
+      // The legs are 0.36 m thick.
+      assert.ok(at.dist > road.halfAt(at.s) + 0.18, `${id}: ${at.dist.toFixed(2)} m from its middle`);
+    }
+  }
 });
 
 test('24 cars get round Monaco, the same way every time', () => {

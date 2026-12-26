@@ -82,6 +82,10 @@ export function buildMonaco(): Scene {
       stage.camera.far = 12_000;
       stage.camera.updateProjectionMatrix();
       stage.scene.fog = new THREE.Fog(SKY, ...HAZE);
+      // The engine's bias comes to a third of a metre, which makes low cars seem to float.
+      stage.scene.traverse((o) => {
+        if (o instanceof THREE.DirectionalLight) o.shadow.bias = -0.00005;
+      });
     },
     beforeCamera(stage, { car, flying }) {
       stage.groundAt = flying ? (x, z) => land.floorUnderHelicopter(x, z, car.y) : land.floorAt;
