@@ -1,0 +1,21 @@
+{
+  "vehicle": {
+    "length": 4.8, "width": 1.75, "mass": 900, "wheelbase": 3.1,
+    "maxSpeed": 62, "accel": 9, "downforce": 0.0002, "followGap": 5.6
+  },
+  "asphalt": {
+    "grip": 1.3, "brake": 13, "accel": 1, "loose": false, "slide": 0.03, "tightSlide": 1,
+    "mistakes": 1, "spins": 1, "outsideLoss": 1, "insidePass": 0.75, "spinDrag": 9
+  },
+  "paceSpread": 0.015,
+  "knobs": {
+    "startHold": 2.5, "lapVariation": 0.003, "mistakeRate": 0.01, "mistakeSpeedLoss": 0.15, "mistakeSpinShare": 0.05,
+    "overtakeAttemptPerSecond": 1, "defendChance": 0.4, "slipstream": 0.02,
+    "offLinePenaltyInside": 0.04, "offLinePenaltyOutside": 0.04,
+    "contactSpeedLoss": 0.2, "contactMinClosing": 1, "spinChance": 0.2, "contactPunctureChance": 0.05,
+    "failureRate": 0.01, "damageFailureFactor": 0.02,
+    "reactionBase": 0.18, "reactionSpread": 0.25, "launchSpread": 0.1,
+    "jumpStartChance": 0.003, "jumpStartPenalty": 5, "stallChance": 0.004, "wheelspinChance": 0.08,
+    "hairpinDrift": 0.05
+  }
+}
