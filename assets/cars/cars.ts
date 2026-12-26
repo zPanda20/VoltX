@@ -29,9 +29,9 @@ const PLATES: Record<Chassis, PlateSpot[]> = {
     { name: 'right', center: [-0.66, 0.395, -0.12], normal: [-1, 0, 0], up: [0, 1, 0], width: 0.28 },
   ],
   bruiser: [
-    { name: 'nose', center: [0, 0.55, 1.225], normal: [0, 1, 0.1426], up: [0, 0, -1], width: 0.25 },
-    { name: 'left', center: [0.855, 0.37, -0.12], normal: [1, 0, 0], up: [0, 1, 0], width: 0.28 },
-    { name: 'right', center: [-0.855, 0.37, -0.12], normal: [-1, 0, 0], up: [0, 1, 0], width: 0.28 },
+    { name: 'nose', center: [0, 0.477, 1.225], normal: [0, 1, 0.225], up: [0, 0, -1], width: 0.25 },
+    { name: 'left', center: [0.7494, 0.413, -0.12], normal: [1, 0, -0.07], up: [0, 1, 0], width: 0.25 },
+    { name: 'right', center: [-0.7494, 0.413, -0.12], normal: [-1, 0, -0.07], up: [0, 1, 0], width: 0.25 },
   ],
 };
 

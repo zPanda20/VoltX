@@ -5,7 +5,7 @@ Three chassis are planned. They share the size, the wheels, the driver and the l
 | Name here | Maker (docs only) | Shape | Model |
 |---|---|---|---|
 | `arrow` | Spark | Slim flat nose, front wing that climbs into flowing wheel covers, long screen | Done |
-| `bruiser` | Lola | Wide blunt nose, side pods like boxes with a gap behind them, one big rear wing, a halo | Done |
+| `bruiser` | Lola | Wide flat nose with a blunt end, boxy side pods cut away underneath, one big rear wing, a halo | Done |
 | `delta` | Dallara | Split nose, twin tail fins, rear covers joined by a bridge | Not started |
 
 The files, nodes and code use shape names only. Makers' names, logos and badges stay out of the models, so that another game can swap them.
@@ -17,7 +17,7 @@ The files, nodes and code use shape names only. Makers' names, logos and badges 
 |---|---|
 | `arrow.glb` | The car, 3,496 triangles, no textures |
 | `arrow-far.glb` | The same shape for far away, 800 triangles |
-| `bruiser.glb`, `bruiser-far.glb` | 3,340 and 794 triangles |
+| `bruiser.glb`, `bruiser-far.glb` | 3,340 and 758 triangles |
 | `cars.ts` | What the engine needs to know: `carSpec(chassis)`, the shared size and the livery box |
 | `build/chassis.ts` | What all three share: materials, wheels, front suspension |
 | `build/driver.ts` | The driver with helmet and HANS collar, the one from the garage's LMP900 cars |
