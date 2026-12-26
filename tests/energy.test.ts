@@ -65,12 +65,13 @@ test('a car in a tow rolls on for longer', () => {
 
 test('drivers spend by their plan', () => {
   // Over several races: in one, the cars' form on the day counts as much as their plan.
-  const cars = [1, 2, 3, 4, 5, 6].flatMap((seed) => drive(start(seed), (race) => race.cars[0]!.progress > race.lapLength * LAPS * 0.5).cars);
+  // Halfway is when the leader gets there: car 0 may have retired, and then the race would run to the flag.
+  const cars = [1, 2, 3, 4, 5, 6].flatMap((seed) => drive(start(seed), (race) => Math.max(...race.cars.map((c) => c.progress)) > race.lapLength * LAPS * 0.5).cars.filter((c) => c.state === 'drive'));
   const left = (plan: string) => {
     const these = cars.filter((c) => c.ext.plan === plan);
     return these.reduce((sum, c) => sum + c.ext.energy, 0) / these.length;
   };
-  assert.ok(left('early') < left('even') && left('even') < left('late'));
+  assert.ok(left('early') < left('even') && left('even') < left('late'), `left: early ${left('early')}, even ${left('even')}, late ${left('late')}`);
 });
 
 test('a car without energy crawls, says so once, and may be passed anywhere', () => {

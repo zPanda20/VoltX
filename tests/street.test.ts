@@ -82,7 +82,8 @@ test('the shared types match what the rules send', async () => {
 
 test('what a car is doing is only said of a car that is racing, and rolling does not flicker', async () => {
   const { unpackDoing } = await import('../shared/street.ts');
-  const race = createRace(ctx, standInSetup(4, 2), { frames: 'none' }) as Race<any, any>;
+  // A race of this short loop in which someone leans: at full power that is one seed in five here (it was seed 4).
+  const race = createRace(ctx, standInSetup(7, 2), { frames: 'none' }) as Race<any, any>;
   const seen = { rolling: 0, attacking: 0, leaning: 0, changes: 0 };
   const was = race.cars.map(() => false);
   while (!race.finished && race.tick < 60 * 900) {
