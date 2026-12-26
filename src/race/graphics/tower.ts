@@ -58,6 +58,7 @@ export class Tower {
     const rest = shown - TOP;
     const from = shown === rows.length ? TOP : Math.min(rows.length - rest, Math.max(TOP, focus - (rest >> 1)));
     this.list.style.height = `${shown * pitch}px`;
+    setClass(this.list, 'timed', !!rows[0]?.timed);
     setClass(this.list, 'split', from > TOP);
     rows.forEach((row, i) => {
       const r = this.rows[row.car]!;
@@ -87,7 +88,8 @@ export class Tower {
       setClass(r.cell, 'low', pct < 12);
       setClass(r.cell, 'coast', row.doing.rolling && !row.doing.attacking);
       setClass(r.cell, 'attack', row.doing.attacking);
-      setText(r.pct, row.out ? '' : String(pct));
+      setText(r.pct, row.out || row.timed ? '' : String(pct));
+      setClass(r.gap, 'run', !!row.timed && row.timed.lap === null && !row.out);
       setText(r.gap, row.gap);
       setClass(r.gap, 'pit', row.inPit);
       setClass(r.li, 'onair', row.car === onAir);

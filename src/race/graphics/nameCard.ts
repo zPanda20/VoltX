@@ -2,6 +2,7 @@
 import type { Entry } from 'race-manager-3d-engine';
 import { makeOf } from '../../../data/makes.ts';
 import { doingWords, type TowerRow } from '../rows.ts';
+import { lapWords } from '../story.ts';
 import { esc, plate, setClass, setText, teamBar } from './dom.ts';
 
 /** Seconds it stays after a cut to another car. */
@@ -42,14 +43,16 @@ export class NameCard {
     if (stay) box.classList.add('show');
     setText(box.querySelector('.place')!, `P${row.position}`);
     const pct = Math.round(row.energy * 100);
-    setText(box.querySelector('.battery b')!, `${pct}%`);
+    // In qualifying no energy is counted: the lap is what matters.
+    setText(box.querySelector('.battery b')!, row.timed ? (row.timed.lap === null ? '' : lapWords(row.timed.lap)) : `${pct}%`);
+    setClass(box, 'timed', !!row.timed);
     const cell = box.querySelector<HTMLElement>('.cell')!;
     cell.style.setProperty('--e', `${pct}%`);
     setClass(cell, 'low', pct < 12);
     setClass(cell, 'coast', row.doing.rolling && !row.doing.attacking);
     setClass(cell, 'attack', row.doing.attacking);
     setText(box.querySelector('.battery small')!, doingWords(row));
-    const versus = rival && !rival.out ? `${rival.position < row.position ? 'chasing' : 'ahead of'} ${this.entries[rival.car]!.driver.name}, ${Math.round(rival.energy * 100)}%` : '';
+    const versus = rival && !rival.out && !row.timed ? `${rival.position < row.position ? 'chasing' : 'ahead of'} ${this.entries[rival.car]!.driver.name}, ${Math.round(rival.energy * 100)}%` : '';
     setText(box.querySelector('.versus')!, versus);
   }
 }
