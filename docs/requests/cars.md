@@ -18,5 +18,5 @@
   damage.forEach((view, i) => view?.show(damageFrom(sampleChannel(buffer, time, i, 'damage'))));
   ```
 
-  The delta comes along by itself, and so does the bruiser once it has a `-parts.glb`. Leave `*-parts.glb` out of the `MODELS` glob: it isn't a chassis.
+  All three cars have a `-parts.glb`. Leave `*-parts.glb` out of the `MODELS` glob: it isn't a chassis.
 - **Core racing, answer to your request:** 4.8 x 1.75 m with 3.1 m between the axles stays. The livery box is now 5 x 1.9 x 1.2 m, in `assets/cars/cars.ts`.
