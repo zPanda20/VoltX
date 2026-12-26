@@ -27,15 +27,9 @@ In the race a team gives each car one of three calls, with the command `energy`.
 - **Attack:** the driver lifts for `callKeeps` less and goes for a pass with that much less in hand. Everyone has full power now, so the call no longer adds any. The calls have not been tuned again for the new driving.
 - In the last lap the amount fades to nothing: nothing is worth saving past the flag.
 
-What it is worth over five laps, in places against hold, from 8th and 17th on the grid (the review of PR 25, 160 races at Monaco and 40 on each other layout):
+What it is worth at full power, over five laps at Monaco, from 8th and 17th on the grid (40 races each): hold finishes 11.1 on average. Save all race 15.0 with 12.5% left, save two laps then hold 12.7, save two laps then attack worse than that. **No mix of calls beats holding yet.** A saver loses about two places in the first two laps and brings 5% home unused, because in a train it cannot burn what it saved.
 
-| Calls | Monaco | Bern | Tempelhof | Clockwise |
-|---|---|---|---|---|
-| Save two laps, then attack | +1.5 | +2.5 | 0.0 | +2.4 |
-| Attack all race | +0.6 | +2.5 | +2.3 | +0.6 |
-| Save all race | -2.8 to -4.0 on every layout | | | |
-
-Open for the tuning in M3: the timing only matters at Monaco and clockwise. At Bern and Tempelhof attacking all race does as well or better, so there is no reason to save there. The other teams' drivers only hold for now.
+Open: Luke wants two strategies to be possible, attack early and save hard late, or save early and attack hard late, and an attack all race that gains places fast and runs empty before the end. A first version of that is kept outside the repository until the driving is settled. The other teams' drivers only hold for now.
 
 ## Qualifying
 
