@@ -96,10 +96,10 @@ function frontCover(part: Part, near: boolean): void {
   part.skin('Trim', skin.slice(rows.findLastIndex(([z]) => z >= FRONT.z - ARCH)).map((row) => [row.at(-1)!, row[0]!]));
 
   // Its arm: a flat blade, broad at the body, that sweeps forward to the cover.
-  const at = near ? [[0.222, 1.34, 0.42, 0.9, 0.49], [0.36, 1.46, 0.54, 1.06, 0.6], [0.57, 1.64, 0.7, 1.24, 0.71]] : [[0.222, 1.34, 0.42, 0.9, 0.49], [0.57, 1.64, 0.7, 1.24, 0.71]];
-  const arm = (at as [number, number, number, number, number][]).map(([x, lead, low, trail, high]): Vec3[] => [[x, low, lead], [x, low + (high - low) * 0.25 + 0.02, lead + (trail - lead) * 0.25], [x, high, trail], [x, low + (high - low) * 0.25 - 0.02, lead + (trail - lead) * 0.25]]);
+  const at = [[0.222, 1.34, 0.42, 0.9, 0.49], [0.36, 1.46, 0.54, 1.06, 0.6], [0.57, 1.64, 0.7, 1.24, 0.71]] as const;
+  const arm = at.map(([x, lead, low, trail, high]): Vec3[] => [[x, low, lead], [x, low + (high - low) * 0.25 + 0.02, lead + (trail - lead) * 0.25], [x, high, trail], [x, low + (high - low) * 0.25 - 0.02, lead + (trail - lead) * 0.25]]);
   for (let i = 1; i < arm.length; i++) part.band('Paint', arm[i - 1]!, arm[i]!);
-  if (near) part.cap('Paint', arm.at(-1)!, [1, 0, 0]);
+  part.cap('Paint', arm.at(-1)!, [1, 0, 0]);
 }
 
 function frontWing(part: Part, near: boolean): void {
@@ -112,7 +112,10 @@ function frontWing(part: Part, near: boolean): void {
 
 /** The triangle beside the cockpit: a thin wing in front, and the flank under it from the inlet on. */
 function wingRoot(part: Part, near: boolean): void {
-  const rim = (z: number): Vec3 => [TUB.topX(z), TUB.top(z), z];
+  const { front, rear } = COCKPIT;
+  /** The rim of the cockpit. The far tub is one straight piece there, so this has to be straight too. */
+  const along = (line: (z: number) => number, z: number) => (near ? line(z) : line(rear) + ((line(front) - line(rear)) * (z - rear)) / (front - rear));
+  const rim = (z: number): Vec3 => [along(TUB.topX, z), along(TUB.top, z), z];
   const edge = (z: number): Vec3 => [WING.side(z), WING.edge(z), z];
   const ahead = near ? [EDGE.front, 0.92, 0.62, EDGE.inlet] : [EDGE.front, EDGE.inlet];
   part.skin('Paint', [...ahead, ...(near ? [0.05] : []), COCKPIT.rear].map((z) => [edge(z), rim(z)]));
