@@ -2,11 +2,14 @@
 
 ## Done
 - Monaco, full lap, with real hills, pit lane, tunnel, town and harbour. See `docs/tracks.md`.
+- Tempelhof both ways round, from Parc Fermé. 24 cars finish, and all 24 stop in the pit lane each way, on engine
+  v0.5.0 and v0.6.0 (with a throwaway stop rule in `tests/tracks.test.ts`).
 
 ## Left
-- The viewer doesn't show it yet: `docs/requests/tracks.md` has the patch for Core.
-- 60 frames per second on a laptop is not measured. The cloud machine has no graphics card. A frame is about 90 to 125 thousand triangles.
-- The test track, Tempelhof, Berne and the invented circuits.
+- The viewer doesn't show Tempelhof yet: `docs/requests/tracks.md` has the patch for Core.
+- 60 frames per second on a laptop is not measured. The cloud machine has no graphics card. In the page's own count, a frame is about
+  175 to 235 thousand triangles at Monaco and 345 to 440 thousand at Tempelhof.
+- Berne and the invented circuits.
 
 ## Good to know
 - The scenery has a `Track` of its own, because the land changes `heightAt` beside the road. The race keeps its own.

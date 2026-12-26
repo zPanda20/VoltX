@@ -4,7 +4,7 @@
  * run-off yet, so the engine stops cars at the road's edge. The walls stand there, not 1.5 m out, and the kerbs lie
  * inside them.
  */
-import { barriersOf, roadLift, type Track } from 'race-manager-3d-engine';
+import { barriersOf, roadLift, type Barriers, type Track } from 'race-manager-3d-engine';
 import * as THREE from 'three';
 import { FlatBuilder, Site } from './build.ts';
 import { startGantry } from './gantry.ts';
@@ -29,7 +29,20 @@ const ROAD = roadLift('main');
 /** An edge of a strip: metres right of the centreline, and metres above the road. */
 type Edge = [lateral: number, up: number];
 
-export function buildRoadside(track: Track): THREE.Mesh[] {
+/** Where a circuit's walls differ from Monaco's, which stand at the road's edge. */
+export interface RoadsideStyle {
+  /** Where the walls stand, in metres from the middle of the road: `barriersOf(track, …)`. Paved up to them. */
+  barriers?: Barriers;
+  /** The two colours of the walls in turn. */
+  wall?: readonly string[];
+  /** In corners the walls take the kerbs' colours, and the kerbs lie outside the road as far as there is room. */
+  kerbsOut?: readonly string[];
+  pavement?: string;
+  /** Is something else standing in place of the wall here, such as tyres? */
+  gap?: (s: number, side: -1 | 1) => boolean;
+}
+
+export function buildRoadside(track: Track, style: RoadsideStyle = {}): THREE.Mesh[] {
   const { main } = track.paths;
   const half = (s: number) => main.halfAt(main.wrap(s));
   const others = track.routes.filter((id) => id !== 'main').map((id) => track.paths[id]!);
@@ -44,11 +57,13 @@ export function buildRoadside(track: Track): THREE.Mesh[] {
     let turn = 0;
     for (let d = -KERB_REACH; d <= KERB_REACH; d += 2) turn += main.ks[main.indexAt(main.wrap(s + d))]!;
     if (Math.abs(turn) / (KERB_REACH + 1) < 1 / KERB_RADIUS) return null;
-    return KERBS[Math.floor(s / KERB.length) % 2]!;
+    return (style.kerbsOut ?? KERBS)[Math.floor(s / KERB.length) % 2]!;
   };
+  const colours = style.wall ?? CONCRETE;
   const meshes = ([-1, 1] as const).flatMap((side) => {
-    const wall = (s: number) => half(s) + WALL.gap;
-    const paved = (s: number) => Math.max(wall(s), (side > 0 ? reach.right : reach.left)[main.indexAt(main.wrap(s))]!);
+    const at = style.barriers && (side > 0 ? style.barriers.right : style.barriers.left);
+    const wall = (s: number) => (at ? at[main.indexAt(main.wrap(s))]! : half(s) + WALL.gap);
+    const paved = (s: number) => (at ? wall(s) : Math.max(wall(s), (side > 0 ? reach.right : reach.left)[main.indexAt(main.wrap(s))]!));
     return [
       band(
         track,
@@ -56,14 +71,17 @@ export function buildRoadside(track: Track): THREE.Mesh[] {
           [side * half(s), ROAD - 0.02],
           [side * paved(s), ROAD - 0.02],
         ],
-        (s) => (crossed(s, side * (half(s) + 1)) ? null : PAVEMENT),
+        (s) => (crossed(s, side * (half(s) + 1)) ? null : (style.pavement ?? PAVEMENT)),
       ),
       band(
         track,
-        (s) => [
-          [side * (half(s) - KERB.width), ROAD + 0.03],
-          [side * half(s), ROAD + 0.03],
-        ],
+        (s) => {
+          const from = style.kerbsOut ? half(s) : half(s) - KERB.width;
+          return [
+            [side * from, ROAD + 0.03],
+            [side * (from + (style.kerbsOut ? Math.min(1.4, Math.max(0, wall(s) - half(s))) : KERB.width)), ROAD + 0.03],
+          ];
+        },
         (s) => (crossed(s, side * half(s)) ? null : kerb(s)),
       ),
       band(
@@ -77,11 +95,14 @@ export function buildRoadside(track: Track): THREE.Mesh[] {
             [back, -0.5],
           ];
         },
-        (s) => (crossed(s, side * wall(s), WALL_CLEAR) ? null : CONCRETE[Math.floor(s / KERB.length) % 2]!),
+        (s) =>
+          crossed(s, side * wall(s), WALL_CLEAR) || style.gap?.(s, side)
+            ? null
+            : ((style.kerbsOut ? kerb(s) : null) ?? colours[Math.floor(s / KERB.length) % 2]!),
       ),
     ];
   });
-  return [...meshes, chequers(track), startLights(track)];
+  return [...meshes, chequers(track), startLights(track, style.barriers)];
 }
 
 /** Bands along the lap, side by side: `edges` gives the lines between them, always as many. `colour` null leaves a gap. */
@@ -123,7 +144,7 @@ function chequers(track: Track): THREE.Mesh {
  * Where the two legs of the start lights stand, in metres right of the lap's middle just before the line: behind the
  * walls, and further out where another road runs there. On the pit lane's side they stand beyond it.
  */
-export function startLightLegs(track: Track): { s: number; left: number; right: number } {
+export function startLightLegs(track: Track, barriers?: Barriers): { s: number; left: number; right: number } {
   const { main } = track.paths;
   const s = main.length - 1.5;
   const roads = track.routes.map((id) => track.paths[id]!);
@@ -135,7 +156,8 @@ export function startLightLegs(track: Track): { s: number; left: number; right: 
     });
   };
   const out = (side: -1 | 1) => {
-    let reach = main.halfAt(s) + WALL.gap + 0.2;
+    const wall = barriers && (side > 0 ? barriers.right : barriers.left)[main.indexAt(s)]!;
+    let reach = (wall ?? main.halfAt(s) + WALL.gap) + 0.2;
     while (onARoad(side * reach)) reach += 0.1;
     return side * reach;
   };
@@ -143,9 +165,9 @@ export function startLightLegs(track: Track): { s: number; left: number; right: 
 }
 
 /** On a beam from leg to leg, with the lamps over the middle of the lap. */
-function startLights(track: Track): THREE.Mesh {
+function startLights(track: Track, barriers?: Barriers): THREE.Mesh {
   const { main } = track.paths;
-  const { s, left, right } = startLightLegs(track);
+  const { s, left, right } = startLightLegs(track, barriers);
   const { tx, tz } = main.sample(s);
   const [x, z] = main.pointAt(s, left);
   const faces = new FlatBuilder();

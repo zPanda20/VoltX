@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
-import { createRace, createRaceContext, initPhysics, raceChecksum, step, Track } from 'race-manager-3d-engine';
+import { barriersOf, createRace, createRaceContext, initPhysics, raceChecksum, step, Track, type RulesPlugin } from 'race-manager-3d-engine';
 import { buildCameraSpots, trackWorld } from 'race-manager-3d-engine/director';
 import { street } from '../rules/street/index.ts';
 import { standInSetup } from '../src/viewer/standIn.ts';
-import { monaco } from '../tracks/index.ts';
+import { monaco, tempelhof, tempelhofClockwise } from '../tracks/index.ts';
+import { buildTempelhof, wallRoom } from '../tracks/scenery/tempelhof.ts';
 import { buildMonaco } from '../tracks/scenery/monaco.ts';
 import { startLightLegs } from '../tracks/scenery/roadside.ts';
 
@@ -60,4 +61,101 @@ test('24 cars get round Monaco, the same way every time', () => {
   assert.ok(first.finished);
   assert.ok(first.cars.filter((c) => c.finished).length >= 20, 'most of the field finishes');
   assert.equal(raceChecksum(run()), raceChecksum(first));
+});
+
+const BOTH_WAYS = [tempelhof, tempelhofClockwise];
+
+test('Tempelhof is the same flat lap both ways round, with 24 grid slots and a pit lane', () => {
+  const [one, other] = BOTH_WAYS.map((def) => new Track(def)) as [Track, Track];
+  for (const track of [one, other]) {
+    assert.ok(Math.abs(track.lapLength - 2340) < 3, `lap ${track.lapLength}`);
+    assert.equal(track.gridSlots().length, 24);
+    assert.ok(track.paths.pit);
+    assert.equal(Math.max(...track.gridSlots().map((slot) => Math.abs(track.heightAt(slot.x, slot.z)))), 0);
+  }
+  const back = other.paths.main;
+  for (let s = 0; s < one.lapLength; s += 25) {
+    const at = back.project(...one.paths.main.pointAt(s));
+    assert.ok(at.dist < 0.3, `the other way is ${at.dist.toFixed(2)} m off at ${s}`);
+    const [a, b] = [one.paths.main.sample(s), back.sample(at.s)];
+    assert.ok(a.tx * b.tx + a.tz * b.tz < -0.99, `same direction at ${s}`);
+  }
+});
+
+test('Tempelhof\'s scenery builds both ways, clear of the road, with cameras', () => {
+  for (const def of BOTH_WAYS) {
+    const scene = buildTempelhof(def);
+    for (const name of ['Ground', 'Land', 'Roadside', 'PitLane', 'Tempelhof', 'Terminal', 'Paddock', 'Horizon', 'Crowd', 'Fence', 'TyreWalls'])
+      assert.ok(scene.group.getObjectByName(name), name);
+    assert.ok(buildCameraSpots(scene.track, trackWorld(scene.track, scene.solids)).length > 0);
+    // The walls never come inside the road, where the race lets cars go. Beside the pit lane they stand at its edge.
+    const { main } = scene.track.paths;
+    const barriers = barriersOf(scene.track, wallRoom);
+    for (let i = 0; i < main.count; i++) assert.ok(Math.min(barriers.left[i]!, barriers.right[i]!) > main.halves[i]! - 0.01, `${def.id} at ${i}`);
+  }
+});
+
+/**
+ * Just enough of a pit stop to try the lane: every car comes in at the end of lap 1, all at once, stands for
+ * two seconds in its team's box and drives out. The real rules are Core's and don't exist yet.
+ */
+function stopOnce(): RulesPlugin<{ work: number; stopped: boolean }> {
+  const base = street as unknown as RulesPlugin<{ work: number; stopped: boolean }>;
+  const boxes = (track: Track) => track.def.data!.pitBoxes as { from: number; spacing: number; side: number };
+  const limit = (track: Track) => track.def.data!.pitLimit as { from: number; to: number };
+  return {
+    ...base,
+    branches: { pit: { decideAt: 500, lineUpAt: 180, catches: false } },
+    setupCar: (context) => ({ ...base.setupCar(context), ext: { work: 2, stopped: false } }),
+    canTakeBranch: () => true,
+    takeBranch: (_race, car) => car.lap === 1 && !car.ext.stopped,
+    drive(race, car, target) {
+      if (car.path !== 'pit') {
+        if (car.path === 'main' && car.branch === 'pit' && car.branchLap === car.lap) {
+          const toLimit = race.track.branch('pit')!.out.mainS - car.s + limit(race.track).from;
+          if (toLimit > 0) target.v = Math.min(target.v, race.brakingSpeed(car, toLimit, 16));
+        }
+        return;
+      }
+      const { from, to } = limit(race.track);
+      if (car.s < to) target.v = Math.min(target.v, race.brakingSpeed(car, from - car.s, 16));
+      if (car.s < from || car.s > to || car.ext.stopped) return;
+      const { from: first, spacing, side } = boxes(race.track);
+      const box = first + (car.idx >> 1) * spacing;
+      target.follow = false;
+      target.d = car.s > box - 12 ? side : 0;
+      target.v = Math.min(target.v, car.s > box - 0.3 ? 0 : Math.max(1.5, race.brakingSpeed(car, box - car.s)));
+      if (Math.abs(box - car.s) < 12) car.phaseT = Math.max(car.phaseT, 0.1);
+      car.parked = car.v < 0.5 && Math.abs(box - car.s) < 9;
+      if (car.v < 0.2 && Math.abs(box - car.s) < 1) car.ext.work -= 1 / 60;
+      if (car.ext.work <= 0) {
+        car.ext.stopped = true;
+        car.parked = false;
+      }
+    },
+  };
+}
+
+test('24 cars all use the pit lane and finish at Tempelhof, both ways round', () => {
+  for (const def of BOTH_WAYS) {
+    const race = createRace(createRaceContext(new Track(def), stopOnce()), standInSetup(1, 3), { frames: 'none' });
+    while (!race.finished && race.tick < 60 * 900) step(race);
+    assert.equal(race.cars.filter((c) => c.ext.stopped).length, 24, `${def.id}: cars that stopped in their box`);
+    assert.equal(race.cars.filter((c) => c.finished && c.path === 'main').length, 24, `${def.id}: cars that finished`);
+  }
+});
+
+test('24 cars race Tempelhof both ways under VoltX\'s rules, the same way every time', () => {
+  for (const def of BOTH_WAYS) {
+    const ctx = createRaceContext(new Track(def), street);
+    const run = () => {
+      const race = createRace(ctx, standInSetup(1, 3), { frames: 'none' });
+      while (!race.finished && race.tick < 60 * 900) step(race);
+      return race;
+    };
+    const first = run();
+    assert.ok(first.finished, def.id);
+    assert.ok(first.cars.filter((c) => c.finished).length >= 22, `${def.id}: most of the field finishes`);
+    assert.equal(raceChecksum(run()), raceChecksum(first));
+  }
 });
