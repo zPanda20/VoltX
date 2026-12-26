@@ -1,7 +1,7 @@
 /**
  * What is broken on a car, on screen. After Parc Ferme's assets/cars/damage.ts.
  *
- *   const parts = await loadCarParts(partsUrl);     // once for each chassis: url of arrow-parts.glb
+ *   const parts = await loadCarParts(partsUrl);     // once for each chassis: url of <chassis>-parts.glb
  *   const damage = new DamageView(raceCar, parts);  // once for each car
  *   damage.show({ nose: 1, coverRL: 2 });           // or damageFrom(the rules' channel); may be called every frame: does nothing until something changes
  *   damage.show({});                                // repaired
@@ -45,6 +45,9 @@ const BENT: Record<Part, Bend> = {
   coverRR: mirrored(REAR_COVER),
   tail: { about: [0, 0.4, -1.95], turn: [-0.12, 0.04, 0.08] },
 };
+
+/** Meters that a bent part stays above the road. */
+const CLEARANCE = 0.003;
 
 const materialOf = (mesh: THREE.Mesh) => (mesh.material as THREE.Material).name;
 function meshesOf(object: THREE.Object3D): THREE.Mesh[] {
@@ -147,6 +150,8 @@ export class DamageView {
       group.rotation.set(...turn);
       const pivot = new THREE.Vector3(...about);
       group.position.copy(pivot).sub(pivot.clone().applyEuler(group.rotation));
+      // A low front wing would hang through the road.
+      group.position.y += Math.max(0, CLEARANCE - new THREE.Box3().setFromObject(group, true).min.y);
       this.car.object.getObjectByName('Body')!.parent!.add(group);
       this.bent.set(part, group);
     }
