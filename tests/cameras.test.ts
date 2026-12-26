@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Stage } from 'race-manager-3d-engine/render';
 import * as THREE from 'three';
-import { allSpots, cameraSpots } from '../src/viewer/cameras.ts';
+import { allSpots, cameraSpots } from '../shared/cameras.ts';
 import { buildMonaco } from '../tracks/scenery/monaco.ts';
 
 /** More than this of the road hidden is seconds without the car (m). */

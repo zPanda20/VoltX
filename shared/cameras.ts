@@ -1,6 +1,6 @@
 /** The fixed cameras the director may use. */
 import { buildCameraSpots, trackWorld } from 'race-manager-3d-engine/director';
-import type { Scene } from '../../tracks/scenery/monaco.ts';
+import type { Scene } from '../tracks/scenery/monaco.ts';
 
 /**
  * These at Monaco stand behind a wall: 26 and 27 behind the tunnel's, which hides all, and 21 behind one that hides

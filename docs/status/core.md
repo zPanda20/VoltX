@@ -1,5 +1,7 @@
 # Core racing: status
 
+**Milestone 1 passed on 2026-12-26.** All twelve numbers were met at Monaco over 200 races (`npm run drama`, main at 6e0bbf7), and Luke said yes. Milestone 2 is running: qualifying here, the broadcast view in `src/race/`.
+
 ## Done
 - M0 skeleton: Vite, TypeScript, engine v0.6.0, tests, CI, Pages build.
 - `rules/street/`: the smallest plug-in that races, on driver ratings alone. `slopes` is on, because Luke wants real hills.
@@ -9,8 +11,9 @@
 - Leaning needed an engine change, released as v0.6.0: see `docs/street-rules.md`.
 - The hip check, contact that breaks six parts, and repairs in the pits that take time (Luke).
 - The page has a menu for the track: Monaco, Bern, or Tempelhof in both directions (the patches from `docs/requests/tracks.md`).
-- The page shows bent and broken parts on every chassis that has a `-parts.glb` (`docs/requests/cars.md`): the Spark so far.
+- The page shows bent and broken parts on every chassis that has a `-parts.glb` (`docs/requests/cars.md`): all three do.
 - Form on the day: each car is a little easier or harder on the battery, so a car from the back half of the grid can win. Measured: 1 in 15 over 1,700 races (115 wins), and only 1 in 27 at Monaco on the reviewer's seeds. Luke first chose about 1 in 10, then said 1 in 15 is fine for now. Before it was 4 in 320. `npm run drama` shows the share, without a target.
+- `shared/street.ts`: the types between the lanes (frames' channels, events, live calls, results, qualifying). Each frame now also carries the team's call.
 
 ## Next
 - A car that breaks something in the last laps only loses speed. A stop is seldom worth it in five laps.
