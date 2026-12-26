@@ -4,9 +4,9 @@
  * Built as its left half. The numbers are `[z, value]` along the car, front to rear.
  */
 import { aroundWheel, cockpit, engineCover, floor, liner, lines, mirror, openTail, screen } from './bodywork.ts';
-import { ARCH, assemble, type Detail, FRONT, frontArms, REAR } from './chassis.ts';
+import { ARCH, assemble, type Detail, FRONT, frontArms, RADIUS, REAR } from './chassis.ts';
 import { driver } from './driver.ts';
-import { type CarNode, Part, type Vec3 } from './mesh.ts';
+import { type CarNode, middle, Part, type Vec3 } from './mesh.ts';
 
 /** The nose and the tub: the underside, the widest place and the flat top. */
 const TUB = lines({
@@ -15,6 +15,7 @@ const TUB = lines({
   topX: [[2.4, 0.135], [2.1, 0.15], [1.5, 0.175], [0.9, 0.225], [0.5, 0.255], [-0.24, 0.26]],
   top: [[2.4, 0.185], [2.1, 0.262], [1.5, 0.405], [0.9, 0.545], [0.5, 0.63], [-0.24, 0.67]],
 });
+const DRIVER = { x: 0, y: 0.81, z: 0.05 };
 const COCKPIT = { front: 1.1, rear: -0.24 };
 
 /** The front wheel covers. */
@@ -45,6 +46,8 @@ const SPINE = lines({
   crownX: [[-0.24, 0.075], [-0.45, 0.035], [-0.9, 0.018], [-2.34, 0.01]],
   crown: [[-0.24, 1.03], [-0.45, 0.975], [-0.9, 0.84], [-1.5, 0.665], [-2.34, 0.485]],
 });
+
+const SPINE_ROWS = [-0.24, -0.34, -0.5, -0.75, -1.05, -1.4, -1.8, -2.24];
 
 function tub(part: Part, near: boolean): void {
   const at = near ? [2.4, 2.1, 1.75, 1.35, COCKPIT.front, 0.85, 0.6, 0.34, 0.05, COCKPIT.rear] : [2.4, 2.1, COCKPIT.front, COCKPIT.rear];
@@ -97,7 +100,9 @@ function frontWing(part: Part, near: boolean): void {
   if (near) part.cap('Trim', section[0]!, [-1, 0, 0]);
 }
 
-function pods(part: Part, near: boolean): void {
+/** The points of the pods' skin, by row. Across a near row, point INNER is where the rear wheel cover meets the deck. */
+const INNER = 4;
+function podSkin(near: boolean) {
   const before = near ? [0.44, 0.32, 0.2, -0.45, -0.62, -0.78, -0.94, -1.08] : [0.44, -0.45, -0.85];
   const { arch, rows } = aroundWheel(before, REAR.z, near ? [-2.02, -2.12, -2.23, -2.34] : [-2.34], POD.hem, near);
   /** The ends of the covers reach further back than the middle. */
@@ -116,8 +121,17 @@ function pods(part: Part, near: boolean): void {
     ];
     return across.filter((_, k) => near || k !== 1).map(([x, y]): Vec3 => [x, y, sweep(x, z)]);
   });
+  return { arch, rows, skin };
+}
+
+function podOutside(part: Part, near: boolean, only: (side: number) => boolean = () => true): void {
+  const { rows, skin } = podSkin(near);
   // The openings in the deck beside the spine, behind the wheels.
-  part.skin((row, side) => (near && side === 4 && rows[row]![0] <= -1.7 && rows[row + 1]![0] >= -2.3 ? 'Trim' : 'Paint'), skin);
+  part.skin((row, side) => (!only(side) ? null : near && side === INNER && rows[row]![0] <= -1.7 && rows[row + 1]![0] >= -2.3 ? 'Trim' : 'Paint'), skin);
+}
+
+function podInside(part: Part, near: boolean): void {
+  const { arch, rows, skin } = podSkin(near);
   liner(part, arch, () => 0.525, POD.side, POD.hem);
   // Seen from behind, under the hem: the back of the arch.
   const back = arch.at(-1)![0] - 0.004;
@@ -136,8 +150,12 @@ function pods(part: Part, near: boolean): void {
     part.band('Trim', inner, end, true);
     part.cap('Trim', end, [0, 0, 1]);
   } else part.cap('Trim', mouth, [0, 0, 1]);
+}
 
-  openTail(part, skin.at(-1)!, near);
+function pods(part: Part, near: boolean): void {
+  podOutside(part, near);
+  podInside(part, near);
+  openTail(part, podSkin(near).skin.at(-1)!, near);
 }
 
 function body(detail: Detail): Part {
@@ -147,15 +165,143 @@ function body(detail: Detail): Part {
   frontCover(half, near);
   frontWing(half, near);
   pods(half, near);
-  engineCover(half, SPINE, near, near ? [-0.24, -0.34, -0.5, -0.75, -1.05, -1.4, -1.8, -2.24] : [-0.24, -1.1, -2.24]);
+  engineCover(half, SPINE, near, near ? SPINE_ROWS : [-0.24, -1.1, -2.24]);
   floor(half, near);
   if (near) {
     frontArms(half, 0.13);
     mirror(half);
   }
   const whole = half.mirrored();
-  driver(whole, detail, { x: 0, y: 0.81, z: 0.05 });
+  driver(whole, detail, DRIVER);
   return whole;
 }
 
 export const arrow = (detail: Detail): CarNode[] => assemble(body(detail), detail);
+
+/** Where the car comes apart: behind the nose, ahead of the rear wheel covers, and ahead of the tail, whose fins start a little further forward. */
+const CUT = { nose: 1.86, cover: -0.94, tail: -1.95, floor: -1.9 };
+/** The dark walls stand this far inside their piece and are a little smaller than it, so that they don't show through the seams. */
+const INSET = 0.002;
+
+/**
+ * The same near car in pieces, for when it is damaged. `Core` never breaks; the names of the others are in damage.ts.
+ * Every piece stays in its place and has the paint it has on the whole car. What a missing piece leaves open
+ * is closed with dark walls. `under_nose` and `under_tail` are the metal parts those were fixed to, only there when they are damaged.
+ */
+export function arrowParts(): CarNode[] {
+  const make = (...builders: ((part: Part) => void)[]) => {
+    const part = new Part();
+    for (const build of builders) build(part);
+    return part;
+  };
+  const [tip, cabin] = make((p) => tub(p, true)).cut(2, CUT.nose);
+  const [coverSkinFront, coverSkin] = make((p) => podOutside(p, true, (side) => side < INNER)).cut(2, CUT.cover);
+  const [deckFront, deckTail] = make((p) => podOutside(p, true, (side) => side >= INNER)).cut(2, CUT.tail);
+  const [insideFront, insideRear] = make((p) => podInside(p, true)).cut(2, CUT.cover);
+  const [archCover, archCore] = insideRear.cut(0, 0.53);
+  const { skin } = podSkin(true);
+  /** Where the cover meets the deck, front to rear. */
+  const seam = skin.map((row) => row[INNER]!);
+  const end = seam.at(-1)!;
+  const [endCover, endTail] = make((p) => openTail(p, skin.at(-1)!, true)).cut(0, end[0]);
+  const [spineFront, spineTail] = make((p) => engineCover(p, SPINE, true, SPINE_ROWS)).cut(2, CUT.tail);
+  const [floorFront, floorTail] = make((p) => floor(p, true)).cut(2, CUT.floor);
+
+  /** Close a convex cut across the car. */
+  const close = (part: Part, corners: Vec3[], out: 1 | -1) => {
+    const [cx, cy] = middle(corners);
+    const angle = ([x, y]: Vec3) => Math.atan2(y - cy, x - cx);
+    part.cap('Trim', corners.toSorted((a, b) => angle(a) - angle(b)).map(([x, y, z]): Vec3 => [cx + (x - cx) * 0.99, cy + (y - cy) * 0.99, z - out * INSET]), [0, 0, out]);
+  };
+
+  // The nose, with the whole front wing.
+  const noseCut = tip.cornersAt(2, CUT.nose);
+  const nose = make((p) => frontWing(p, true)).add(tip);
+  close(nose, noseCut, -1);
+  // The wing's end, which hides in the wheel cover.
+  nose.cap('Trim', [[0.78, 0.1, 2.17], [0.78, 0.13, 2.158], [0.78, 0.44, 1.9], [0.78, 0.39, 1.92]], [1, 0, 0]);
+
+  // The front wheel cover, and the end of its shoulder, which hides in the tub.
+  const coverFront = make((p) => frontCover(p, true));
+  coverFront.cap('Trim', [[0.17, 0.38, 1.47], [0.186, 0.434, 1.282], [0.235, 0.53, 0.72], [0.186, 0.388, 1.282]], [-1, 0, 0]);
+
+  // The rear wheel cover. The dark end wall of the car runs on behind it, down to the diffuser. That goes with the tail, or it would hang in the air.
+  const [endUpper, endWall] = endCover.cut(1, 0.29);
+  const coverRear = make().add(coverSkin).add(archCover).add(endUpper);
+  // Its front, and its inside above the wheel arch.
+  const coverCut = coverSkin.cornersAt(2, CUT.cover);
+  const inner = Math.min(...coverCut.map(([x]) => x));
+  coverCut.push([inner, POD.hem(CUT.cover), CUT.cover]);
+  close(coverRear, coverCut, 1);
+  /** The foot of the walls along the seam: the wheel arch, or the hem. */
+  const arch = (z: number) => (Math.abs(z - REAR.z) < ARCH ? RADIUS + Math.sqrt(ARCH ** 2 - (z - REAR.z) ** 2) : POD.hem(z));
+  const seamAt = (z: number): Vec3 => {
+    const i = Math.max(1, seam.findIndex((p) => p[2] <= z));
+    const [a, b] = [seam[i - 1]!, seam[i]!];
+    const t = (z - a[2]) / (b[2] - a[2]);
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, z];
+  };
+  /** A wall under the seam, from the front to the rear. `out`: whether it is seen from the wheel's side or from the middle. */
+  const wall = (part: Part, from: number, to: number, foot: (z: number) => number, out: 1 | -1) => {
+    const top = [seamAt(from), ...seam.filter(([, , z]) => z < from && z > to), seamAt(to)];
+    for (let i = 1; i < top.length; i++) {
+      const [a, b] = [top[i - 1]!, top[i]!].map(([x, y, z]): Vec3 => [x, y - INSET, z]) as [Vec3, Vec3];
+      part.cap('Trim', [[a[0], foot(a[2]), a[2]], a, b, [b[0], foot(b[2]), b[2]]], [out, 0, 0]);
+    }
+  };
+  /** Behind here the tail is open, so the wall shows from both sides. */
+  const open = end[2] + 0.13;
+  const lip = () => 0.29;
+  wall(coverRear, CUT.cover, open, arch, -1);
+  for (const out of [1, -1] as const) wall(coverRear, open, end[2], lip, out);
+  // The seam leans outwards here: close the gap between that wall and the dark end.
+  const [gap, high] = seamAt(open);
+  coverRear.cap('Trim', [[gap, lip(), open], [gap, high - INSET, open], [end[0] + INSET, high - INSET, open], [end[0] + INSET, lip(), open]], [0, 0, -1]);
+
+  // The tail: everything behind the rear wheels but the covers.
+  /** The top of the car at the cut, from the seam to the middle. The spine's foot is sunk into the deck: leave that out. */
+  const tops = [...deckTail.cornersAt(2, CUT.tail), ...spineTail.cornersAt(2, CUT.tail)].filter(([, y]) => y >= POD.valley(CUT.tail) - 1e-3).toSorted((a, b) => b[0] - a[0] || a[1] - b[1]);
+  const crossSection = (part: Part, out: 1 | -1) => {
+    for (let i = 1; i < tops.length; i++) {
+      const [a, b] = [tops[i - 1]!, tops[i]!].map(([x, y, z]): Vec3 => [x, y - 2 * INSET, z - out * INSET]) as [Vec3, Vec3];
+      part.cap('Trim', [[a[0], 0.08, a[2]], a, b, [b[0], 0.08, b[2]]], [0, 0, out]);
+    }
+  };
+  const tail = make().add(deckTail).add(endTail).add(endWall).add(spineTail).add(floorTail);
+  crossSection(tail, 1);
+  wall(tail, CUT.tail, open, () => 0.1, 1);
+  for (const out of [1, -1] as const) wall(tail, open, end[2], lip, out);
+
+  const core = make(mirror, (p) => frontArms(p, 0.13)).add(cabin).add(coverSkinFront).add(insideFront).add(archCore).add(deckFront).add(spineFront).add(floorFront);
+  // Without the nose: the bulkhead.
+  close(core, noseCut, 1);
+  // Without a rear cover: the end of the side pod, and the side of the car beside the wheel.
+  close(core, coverCut, -1);
+  wall(core, CUT.cover + 0.02, CUT.tail, () => 0.1, 1); // From inside the pod, so that no gap is left at its end.
+  // Without the tail: the bulkhead.
+  crossSection(core, -1);
+  core.cap('Trim', [[0, 0.045, CUT.floor], [0.5, 0.045, CUT.floor], [0.5, 0.08, CUT.floor], [0, 0.08, CUT.floor]], [0, 0, -1]);
+
+  const underNose = make((p) => p.slab('Metal', [[0, 0.17, CUT.nose], [0.09, 0.17, CUT.nose], [0.09, 0.28, CUT.nose], [0, 0.28, CUT.nose]], [[0, 0.18, 2.02], [0.06, 0.18, 2.02], [0.06, 0.25, 2.02], [0, 0.25, 2.02]]));
+  // The gearbox with its struts, and a rain light on its end.
+  const underTail = make((p) => {
+    p.slab('Metal', [[0, 0.15, CUT.tail], [0.15, 0.15, CUT.tail], [0.15, 0.36, CUT.tail], [0, 0.36, CUT.tail]], [[0, 0.17, -2.15], [0.09, 0.17, -2.15], [0.09, 0.31, -2.15], [0, 0.31, -2.15]]);
+    p.bar('Metal', [0.4, 0.4, CUT.tail], [0.07, 0.28, -2.12], 0.035, 0.03);
+    p.bar('Metal', [0.4, 0.14, CUT.tail], [0.07, 0.2, -2.12], 0.035, 0.03);
+    p.cap('Taillight', [[0, 0.2, -2.153], [0.045, 0.2, -2.153], [0.045, 0.28, -2.153], [0, 0.28, -2.153]], [0, 0, -1]);
+  });
+
+  const whole = core.mirrored();
+  driver(whole, 'near', DRIVER);
+  return [
+    { name: 'Core', part: whole },
+    { name: 'nose', part: nose.mirrored() },
+    { name: 'coverFL', part: coverFront },
+    { name: 'coverFR', part: coverFront.flipped() },
+    { name: 'coverRL', part: coverRear },
+    { name: 'coverRR', part: coverRear.flipped() },
+    { name: 'tail', part: tail.mirrored() },
+    { name: 'under_nose', part: underNose.mirrored() },
+    { name: 'under_tail', part: underTail.mirrored() },
+  ];
+}

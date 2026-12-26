@@ -105,6 +105,52 @@ export class Part {
     this.band(material, ring(from), ring(to));
   }
 
+  /** The same part on the other side of the car. */
+  flipped(): Part {
+    const other = new Part();
+    const flip = ([x, y, z]: Vec3): Vec3 => [-x, y, z];
+    for (const [material, points] of this.faces) for (let i = 0; i < points.length; i += 3) other.wound(material, flip(points[i]!), flip(points[i + 2]!), flip(points[i + 1]!));
+    return other;
+  }
+
+  add(other: Part): this {
+    for (const [material, points] of other.faces) for (let i = 0; i < points.length; i += 3) this.wound(material, points[i]!, points[i + 1]!, points[i + 2]!);
+    return this;
+  }
+
+  /** Cut straight through, across x (0), y (1) or z (2): what lies beyond `at`, and what lies before it. The cut stays open. */
+  cut(axis: 0 | 1 | 2, at: number): [beyond: Part, before: Part] {
+    const sides = [new Part(), new Part()] as const;
+    for (const [material, points] of this.faces) {
+      for (let i = 0; i < points.length; i += 3) {
+        const corners = points.slice(i, i + 3);
+        sides.forEach((side, k) => {
+          const inside = (p: Vec3) => (k ? at - p[axis] : p[axis] - at);
+          // A triangle lying in the cut itself belongs to the side it is the end of: the one it faces away from.
+          if (corners.every((p) => Math.abs(inside(p)) < 1e-9)) {
+            const facing = cross(sub(corners[1]!, corners[0]!), sub(corners[2]!, corners[0]!))[axis];
+            if (facing < 0 !== (k === 1)) side.wound(material, corners[0]!, corners[1]!, corners[2]!);
+            return;
+          }
+          const kept: Vec3[] = [];
+          corners.forEach((p, j) => {
+            const q = corners[(j + 1) % 3]!;
+            const [a, b] = [inside(p), inside(q)];
+            if (a >= 0) kept.push(p);
+            if (a * b < 0) kept.push(p.map((v, n) => (n === axis ? at : v + ((q[n]! - v) * a) / (a - b))) as unknown as Vec3);
+          });
+          for (let j = 2; j < kept.length; j++) side.wound(material, kept[0]!, kept[j - 1]!, kept[j]!);
+        });
+      }
+    }
+    return [sides[0], sides[1]];
+  }
+
+  /** The corners that lie in the plane `at`: the outline a cut left, in no order. */
+  cornersAt(axis: 0 | 1 | 2, at: number): Vec3[] {
+    return [...this.faces.values()].flat().filter((p) => Math.abs(p[axis] - at) < 1e-6);
+  }
+
   /** Both halves of a part built as its left half. */
   mirrored(): Part {
     const whole = new Part();
