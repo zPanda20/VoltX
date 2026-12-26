@@ -115,6 +115,45 @@ swissALTI3D, by way of Mapterhorn. The game has to show `BERN_CREDITS` wherever 
 walls and the pit boxes are estimates, as are almost all building heights. Where the walls stand far out at the Bear Pit,
 the ground of the survey rises through the tarmac in places, as in Parc Fermé.
 
+## Parc Fermé's other E-Prix circuits
+
+Eleven more, copied from Parc Fermé at the commit in `tracks/parc/COMMIT`. All have 24 grid slots, a pit lane and 12 boxes.
+
+| Id | Circuit | Lap |
+|---|---|---|
+| `hong-kong` | Central Harbourfront, 2016-19 | 1,876 m |
+| `london` | ExCeL, 2023 on, partly indoors | 2,076 m |
+| `marrakesh` | Moulay El Hassan, 2016-22 | 2,964 m |
+| `montreal-street` | Maison de Radio-Canada, 2017 | 2,711 m |
+| `new-york` | Red Hook, 2021-22 | 2,269 m |
+| `paris` | Les Invalides, 2016-19 | 1,913 m |
+| `punta-del-este` | Punta del Este | 2,706 m |
+| `rome` | EUR, 2018-19 | 2,839 m |
+| `santiago` | Parque O'Higgins, 2019 | 2,422 m |
+| `sao-paulo` | Anhembi, 2023 on | 2,916 m |
+| `seoul` | Jamsil, as first announced | 2,815 m |
+
+| Path | What |
+|---|---|
+| `tracks/parc/` | A copy of Parc Fermé's track data, TV cameras and drawing code, in its own folder layout. Never edit it by hand |
+| `tracks/parc/sync.ts` | Makes that copy: `npx tsx tracks/parc/sync.ts ../parc-ferme` |
+| `tracks/parc.ts` | `PARC`: each circuit with its cameras and credits |
+| `tracks/scenery/parc.ts` | `buildParc(def)`, which draws any of them |
+
+Unlike Monaco, Bern and Tempelhof, the drawing code is not rewritten for VoltX: it is Parc Fermé's, so a fix or a new
+decoration there arrives by running the script again. To add another of its circuits, add its id to `IDS` in the script
+and a line to `tracks/parc.ts`.
+
+**Where they differ from Parc Fermé:**
+
+- No run-off yet: cars stop at the road's edge, and the walls are drawn where Parc Fermé has them.
+- Some of its saved TV cameras stand inside the pit garages. `tracks/parc.ts` leaves them out, moves two at London that
+  stood behind a wall, and `buildParc` keeps the engine from putting its own cameras in the garages.
+- No rain.
+
+**Sources and credits.** Each entry in `PARC` has `credits`, which the game has to show with the circuit. How far to
+trust each one: `docs/tracks.md` in Parc Fermé. Santiago's, Marrakesh's and Punta del Este's heights are approximate there.
+
 ## Still to do
 
 - Pitching the three invented circuits.
