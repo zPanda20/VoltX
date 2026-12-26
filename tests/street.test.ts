@@ -71,3 +71,11 @@ test('the rules import only the engine, themselves and their config, and stay de
     assert.doesNotMatch(code, /Math\.(random|sin|cos|tan|a?sinh?|acos|atan2?|exp|log\w*|pow|hypot)\b|\*\*|Date\.now|new Date|performance\./, file);
   }
 });
+
+test('the shared types match what the rules send', async () => {
+  const { CHANNELS, unpackParts } = await import('../shared/street.ts');
+  const { packParts, PARTS } = await import('../rules/street/damage.ts');
+  assert.deepEqual(street.channels, [...CHANNELS]);
+  const parts = Object.fromEntries(PARTS.map((part, i) => [part, i % 3])) as ReturnType<typeof unpackParts>;
+  assert.deepEqual(unpackParts(packParts(parts)), parts);
+});

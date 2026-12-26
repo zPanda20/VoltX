@@ -77,7 +77,7 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
   slopes: true,
 
   branches: { pit: { decideAt: config.pit.decideAt, lineUpAt: config.pit.lineUpAt, catches: false } },
-  channels: ['energy', 'damage'],
+  channels: ['energy', 'damage', 'call'],
   lapSeconds: 105,
   maxLapSeconds: 240,
 
@@ -179,7 +179,7 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
    * driver with energy to spare over the other one does it.
    */
   mayPass: (race, car, other) => other.state !== 'drive' || other.ext.empty || slowed(other) > slowed(car) + config.damage.lame || attacks(race, car, other),
-  channelValues: (_race, car) => [car.ext.energy, packParts(car.ext.parts)],
+  channelValues: (_race, car) => [car.ext.energy, packParts(car.ext.parts), CALLS.indexOf(car.ext.call)],
   result: (_race, car) => ({ energy: car.ext.energy, plan: car.ext.plan, call: car.ext.call, parts: car.ext.parts, stops: car.ext.stops }),
 
   /** Once the winner is home, everyone finishes at the line. */
