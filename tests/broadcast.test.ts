@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import { createRace, createRaceContext, initPhysics, raceChecksum, standingsAt, step, Track, type DriverDef, type RaceContext, type RaceEvent } from 'race-manager-3d-engine';
 import { street } from '../rules/street/index.ts';
+import { lapsOf, nextSession, qualifying, type EventSetup, type QualifyingLap } from '../shared/street.ts';
 import { LiveRace } from '../src/race/live.ts';
-import { COAST_SHOWN, doingWords, holdCoast, resultRows, towerRows } from '../src/race/rows.ts';
-import { CAPTION, CaptionQueue, captionFor, gapWords, lapWords, raceWords } from '../src/race/story.ts';
+import { COAST_SHOWN, doingWords, holdCoast, resultRows, timedResultRows, timedRows, towerRows } from '../src/race/rows.ts';
+import { CAPTION, CaptionQueue, captionFor, gapWords, lapWords, raceWords, timedCaptionFor } from '../src/race/story.ts';
 import { standInSetup, standInTrack } from '../src/viewer/standIn.ts';
 
 let ctx: RaceContext;
@@ -54,7 +55,7 @@ test('the events that matter get a caption, and everyday ones none', () => {
 });
 
 test('captions come one at a time, the bigger first, and a late event still gets its turn', () => {
-  const queue = new CaptionQueue(drivers, 5);
+  const queue = new CaptionQueue((e) => captionFor(e, drivers, 5));
   const events: RaceEvent[] = [event('pit-in', [1], 2, undefined, 10), event('lead', [3, 0], 2, undefined, 10.2)];
   assert.equal(queue.update(events, 9.9, 0.1), null, 'nothing before it happens');
   assert.equal(queue.update(events, 10.1, 0.2)?.label, 'In the pits');
@@ -78,7 +79,7 @@ test('captions come one at a time, the bigger first, and a late event still gets
 test('in a live race every event is read once, also one that is sorted in late', () => {
   const live = new LiveRace(ctx, standInSetup(6, 3));
   const view = live.buffer;
-  const queue = new CaptionQueue(drivers, 3);
+  const queue = new CaptionQueue((e) => captionFor(e, drivers, 3));
   const shown: string[] = [];
   let last: unknown = null;
   let late = 0;
@@ -163,4 +164,77 @@ test('watching a race live, at any speed, is the same race, and its tower and re
   }
   // Every car is in the table once.
   assert.equal(new Set(table.map((row) => row.car)).size, setup.entries.length);
+});
+
+test('a whole event runs through the screens: groups, shootout, then the race on that grid', () => {
+  const track = new Track(standInTrack);
+  const timedCtx = createRaceContext(track, qualifying);
+  const event: EventSetup = { seed: 4, laps: 2, entries: standInSetup(0, 1).entries };
+  const done: QualifyingLap[][] = [];
+  const kinds: string[] = [];
+  for (let session = nextSession(event, done); session; session = nextSession(event, done)) {
+    kinds.push(session.kind);
+    if (session.kind === 'race') {
+      // The grid is the shootout's order, then the rest by their laps.
+      const shootout = done.at(-1)!;
+      assert.deepEqual(session.entries.slice(0, shootout.length), shootout.map((lap) => lap.entry));
+      assert.equal(session.entries.length, event.entries.length);
+      break;
+    }
+    const live = new LiveRace(timedCtx, session.setup);
+    const view = live.buffer;
+    const names = session.setup.entries.map((entry) => entry.driver);
+    const queue = new CaptionQueue((e) => timedCaptionFor(e, names, view.events, session.kind === 'shootout'));
+    const labels = new Set<string>();
+    let sawWaiting = false;
+    let sawRunning = false;
+    for (let t = 0; !live.finished || t < view.endTime; t += 0.5) {
+      live.runTo(t + 1.5);
+      const rows = timedRows(view, t, track.lapLength);
+      assert.deepEqual(rows.map((row) => row.position), rows.map((_, i) => i + 1));
+      // Cars with a lap stand first, quickest first, and only the quickest shows its lap.
+      const laps = rows.map((row) => row.timed!.lap);
+      const timed = laps.filter((lap) => lap !== null);
+      assert.deepEqual(laps.slice(0, timed.length), [...timed].sort((a, b) => a - b), `order at ${t}`);
+      if (timed.length > 1) assert.match(rows[1]!.gap, /^\+\d+\.\d{3}$/);
+      if (timed.length) assert.equal(rows[0]!.gap, lapWords(timed[0]!));
+      sawWaiting ||= rows.some((row) => row.timed!.state === 'waiting' && doingWords(row) === 'Waiting');
+      sawRunning ||= rows.some((row) => row.timed!.state === 'timed');
+      const caption = queue.update(view.events, t, 5);
+      if (caption) labels.add(caption.label);
+    }
+    assert.ok(sawRunning, 'cars were seen on their timed lap');
+    assert.ok(sawWaiting, 'cars wait for their turn');
+    assert.ok(labels.has(session.kind === 'shootout' ? 'Provisional pole' : 'Quickest'), [...labels].join());
+    if (session.kind === 'shootout') assert.ok(labels.has('On track'));
+
+    const laps = lapsOf(session, view.events);
+    // The tower at the end and the result sheet agree.
+    const end = timedRows(view, view.endTime, track.lapLength);
+    const sheet = timedResultRows(session, laps, new Set(laps.slice(0, 2).map((lap) => lap.entry)));
+    assert.deepEqual(end.map((row) => row.car), sheet.map((row) => row.car));
+    assert.equal(sheet[0]!.gap, '');
+    assert.equal(sheet[0]!.lap, lapWords(laps[0]!.time!));
+    assert.deepEqual(sheet.map((row) => row.through), sheet.map((row, i) => i < 2 && row.lap !== 'No time'));
+    if (session.kind === 'shootout') for (const row of sheet) assert.match(row.before, /^\d:\d\d\.\d{3}$/, 'the lap that got it there');
+    else assert.ok(sheet.every((row) => row.before === ''));
+    done.push(laps);
+  }
+  assert.deepEqual([...new Set(kinds)], ['group', 'shootout', 'race']);
+});
+
+test('a lap in qualifying is announced by its place at that moment', () => {
+  const lap = (car: number, value: number, t: number) => event('lap-time', [car], value, undefined, t);
+  const events = [lap(0, 80, 100), lap(1, 79, 110), lap(2, 79.5, 120)];
+  const words = (e: RaceEvent, shootout = false) => {
+    const caption = timedCaptionFor(e, drivers, events, shootout);
+    return caption && `${caption.label}: ${caption.text}`;
+  };
+  assert.equal(words(events[0]!), 'Quickest: Car 1, 1:20.000');
+  assert.equal(words(events[1]!), 'Quickest: Car 2, 1:19.000');
+  assert.equal(words(events[2]!), 'P2: Car 3, 1:19.500');
+  assert.equal(words(events[1]!, true), 'Provisional pole: Car 2, 1:19.000');
+  assert.equal(words(event('out', [3])), null, 'in a group cars leave all the time');
+  assert.equal(words(event('out', [3]), true), 'On track: Car 4');
+  assert.equal(words(event('pit-in', [3])), null);
 });

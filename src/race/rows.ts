@@ -1,7 +1,7 @@
 /** The numbers behind the timing tower and the results, without the page. */
 import type { CarResult, Standing, TimelineView } from 'race-manager-3d-engine';
-import { sampleChannel } from 'race-manager-3d-engine';
-import { CALLS, PARTS, unpackDoing, unpackParts, type Doing, type EnergyCall, type Parts, type StreetResult } from '../../shared/street.ts';
+import { blankSample, sampleCar, sampleChannel } from 'race-manager-3d-engine';
+import { CALLS, PARTS, timedStandings, unpackDoing, unpackParts, type Doing, type EnergyCall, type Parts, type QualifyingLap, type Session, type StreetResult, type TimedStanding } from '../../shared/street.ts';
 import { gapWords, lapWords, raceWords } from './story.ts';
 
 export interface TowerRow {
@@ -23,6 +23,8 @@ export interface TowerRow {
   inPit: boolean;
   out: boolean;
   finished: boolean;
+  /** In a timed session: its lap, and whether it waits, is on its out lap, on its timed lap, or is done. */
+  timed?: Pick<TimedStanding, 'lap' | 'state'>;
 }
 
 export const hurtOf = (parts: Parts): 0 | 1 | 2 => Math.max(0, ...PARTS.map((part) => parts[part] ?? 0)) as 0 | 1 | 2;
@@ -65,6 +67,40 @@ export function towerRows(view: TimelineView, t: number, order: readonly Standin
   });
 }
 
+/** Short enough for the tower of a phone. */
+const TIMED_WORDS: Record<TimedStanding['state'], string> = { waiting: '', out: 'Out lap', timed: 'Flying', done: '', stopped: 'Out' };
+const TIMED_CARD: Record<TimedStanding['state'], string> = { waiting: 'Waiting', out: 'Out lap', timed: 'Flying lap', done: 'No time', stopped: 'Out' };
+const sample = blankSample();
+
+/**
+ * The tower of a timed session: quickest lap first, then the cars still without one in the order they go out.
+ * The quickest shows its lap, the others what they are short of it.
+ * @param lapLength of the track (m)
+ */
+export function timedRows(view: TimelineView, t: number, lapLength: number): TowerRow[] {
+  const lines = timedStandings(view.events, view.carCount, t, lapLength, (car) => sampleCar(view, t, car, sample).progress);
+  return lines.map((line) => {
+    const damage = unpackParts(sampleChannel(view, t, line.car, 'damage'));
+    const out = line.state === 'stopped';
+    return {
+      car: line.car,
+      position: line.position,
+      moved: 0,
+      gap: out ? 'Out' : line.lap === null ? TIMED_WORDS[line.state] : line.position === 1 ? lapWords(line.lap) : `+${(line.gap ?? 0).toFixed(3)}`,
+      // No energy is counted in qualifying.
+      energy: 1,
+      damage,
+      hurt: hurtOf(damage),
+      doing: unpackDoing(0),
+      call: 'hold',
+      inPit: false,
+      out,
+      finished: line.state === 'done',
+      timed: { lap: line.lap, state: line.state },
+    };
+  });
+}
+
 /** Seconds the lift and coast mark stays once it is up: many spells are shorter than the eye can read. */
 export const COAST_SHOWN = 0.5;
 
@@ -85,6 +121,7 @@ export function holdCoast(rows: TowerRow[], t: number, until: number[]): void {
 /** What a car is up to, in the two or three words there is room for. */
 export function doingWords(row: TowerRow): string {
   if (row.out) return 'Out';
+  if (row.timed) return row.timed.lap !== null ? 'Lap time' : TIMED_CARD[row.timed.state];
   if (row.doing.inBox) return 'In the box';
   if (row.inPit) return 'In the pits';
   if (row.doing.leaning) return 'Hip check';
@@ -139,6 +176,40 @@ export function resultRows(results: readonly CarResult[]): ResultRow[] {
       stops: extra?.stops ?? 0,
       hurt: extra?.parts ? hurtOf(extra.parts) : 0,
       out,
+    };
+  });
+}
+
+export interface TimedResultRow {
+  /** Its place in the session's `setup.entries`. */
+  car: number;
+  position: number;
+  /** Its lap, or "No time". */
+  lap: string;
+  /** What it is short of the quickest: empty for the quickest and for a car without a lap. */
+  gap: string;
+  /** In the shootout: the lap from its group that got it there. */
+  before: string;
+  /** In a group: quick enough for the shootout as things stand. */
+  through: boolean;
+}
+
+/**
+ * @param laps lapsOf(session, events): quickest first
+ * @param through the event's entries that would be in the shootout now
+ */
+export function timedResultRows(session: Session, laps: readonly QualifyingLap[], through: ReadonlySet<number> = new Set()): TimedResultRow[] {
+  const best = laps[0]?.time ?? null;
+  return laps.map((lap, i) => {
+    const car = session.entries.indexOf(lap.entry);
+    const before = session.before?.find((earlier) => earlier.entry === lap.entry)?.time ?? null;
+    return {
+      car,
+      position: i + 1,
+      lap: lap.time === null ? 'No time' : lapWords(lap.time),
+      gap: lap.time === null || best === null || i === 0 ? '' : `+${(lap.time - best).toFixed(3)}`,
+      before: before === null ? '' : lapWords(before),
+      through: lap.time !== null && through.has(lap.entry),
     };
   });
 }

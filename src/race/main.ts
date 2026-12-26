@@ -1,26 +1,30 @@
 /**
- * The broadcast: a race in the page as television would show it. The race is simulated here while it is watched,
- * and the picture runs a moment behind, so that the director can cut to something just before it happens.
+ * The broadcast: an event in the page as television would show it. Qualifying in groups, the shootout, then the race
+ * on the grid they made. Each session is simulated here while it is watched, and the picture runs a moment behind,
+ * so that the director can cut to something just before it happens.
  *
- * ?track=bern&seed=7&laps=5 picks the race. Space pauses, 1, 2 and 4 set the speed, Escape gives the picture back to the director.
+ * ?track=bern&seed=7&laps=5 picks the event. ?from=race runs qualifying without showing it.
+ * Space pauses, 1, 2 and 4 set the speed, Escape gives the picture back to the director.
  */
 import './race.css';
-import { createRaceContext, initPhysics, leaderLap, standingsAt, Track } from 'race-manager-3d-engine';
+import { createRace, createRaceContext, initPhysics, leaderLap, standingsAt, step, Track, type RaceContext, type RaceEvent } from 'race-manager-3d-engine';
+import config from '../../config/street.json' with { type: 'json' };
 import { street } from '../../rules/street/index.ts';
+import { gridOf, lapsOf, nextSession, qualifying, type EventSetup, type QualifyingLap, type Session } from '../../shared/street.ts';
+import { TRACKS, trackId } from '../../shared/tracks.ts';
 import { standInSetup } from '../viewer/standIn.ts';
 import { Captions } from './graphics/captions.ts';
 import { el, setClass, setText } from './graphics/dom.ts';
 import { Lights } from './graphics/lights.ts';
 import { NameCard } from './graphics/nameCard.ts';
-import { showResults } from './graphics/results.ts';
+import { showResults, showTimedResults, type ResultButtons } from './graphics/results.ts';
 import { Tower } from './graphics/tower.ts';
 import { TrackMap } from './graphics/trackMap.ts';
 import { LiveRace } from './live.ts';
 import { Picture } from './picture.ts';
-import { holdCoast, towerRows } from './rows.ts';
-import { TRACKS, trackId } from '../../shared/tracks.ts';
-import { TRACK_NAMES, type Session } from './session.ts';
-import { CaptionQueue } from './story.ts';
+import { holdCoast, timedRows, towerRows } from './rows.ts';
+import { TRACK_NAMES } from './session.ts';
+import { captionFor, CaptionQueue, timedCaptionFor } from './story.ts';
 
 /** How far the picture runs behind the race (s the viewer sees). */
 const DELAY = 1.5;
@@ -38,25 +42,34 @@ function wholeNumber(name: string, fallback: number, min: number, max: number): 
   return Number.isInteger(value) && value >= min && value <= max ? value : fallback;
 }
 
-/** Another race is another page: the same address with these changed. */
+/** Another event is another page: the same address with these changed, or taken out if empty. */
 function goTo(change: Record<string, string | number>): void {
   const address = new URL(location.href);
-  for (const [name, value] of Object.entries(change)) address.searchParams.set(name, String(value));
+  for (const [name, value] of Object.entries(change)) value === '' ? address.searchParams.delete(name) : address.searchParams.set(name, String(value));
   location.href = address.href;
 }
 
-/** Until qualifying sets the grid and the season says who drives: a race on its own, from the address. */
-function sessionFromAddress(): Session {
-  return { kind: 'race', label: 'Race', track: trackId(params.get('track')), setup: standInSetup(wholeNumber('seed', 7, 0, 2 ** 31 - 1), wholeNumber('laps', 5, 1, 50)) };
+const clockWords = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+const nextFrame = () => new Promise(requestAnimationFrame);
+
+/** A session on screen: what the page's clock, its buttons and the checks in the console talk to. */
+interface Show {
+  frame(real: number, draw?: boolean): void;
+  /** Go straight to its result, or bring the results back after a look around. */
+  skip(): void;
+  /** Stay with a car, or with none. */
+  pick(car: number | null): void;
+  toggleGaps(): void;
+  /** Simulate to the end at once: for the checks. */
+  finishNow(): void;
+  info(): Record<string, unknown>;
 }
 
-const clockWords = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
-
 async function start(loading: HTMLElement, note: HTMLElement) {
-  const session = sessionFromAddress();
-  const entry = { ...TRACKS[session.track], name: TRACK_NAMES[session.track] };
-  const { setup } = session;
-  const entries = setup.entries;
+  const track = trackId(params.get('track'));
+  const entry = { ...TRACKS[track], name: TRACK_NAMES[track] };
+  // Until the season says who drives: the stand-in field, in any order. Qualifying sets the grid.
+  const event: EventSetup = { seed: wholeNumber('seed', 7, 0, 2 ** 27), laps: wholeNumber('laps', 5, 1, 50), entries: standInSetup(0, 1).entries };
   setText(note, `Loading ${entry.name}`);
 
   const body = document.body;
@@ -72,38 +85,14 @@ async function start(loading: HTMLElement, note: HTMLElement) {
   setText(el(body, 'p', 'credits'), entry.credits.join(' '));
   timing.hidden = mapBox.hidden = controls.hidden = true;
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-  setText($('session'), session.label);
   setText($('track-name'), entry.name);
 
-  await initPhysics();
-  // Working out the racing lines takes a second or two: let the page say so first.
-  await new Promise(requestAnimationFrame);
-  const live = new LiveRace(createRaceContext(new Track(entry.def), street), setup);
-  const view = live.buffer;
-  const picture = await Picture.create(canvas, session.track, setup, view);
-
-  let picked: number | null = null;
-  const pick = (car: number | null) => {
-    picked = car === picked ? null : car;
-    setClass($('director'), 'active', picked === null);
-  };
-  const tower = new Tower($('tower'), entries, pick);
-  const map = new TrackMap(mapBox, new Track(entry.def), entries);
-  const captions = new Captions(captionBox, entries);
-  const queue = new CaptionQueue(entries.map((e) => e.driver), setup.laps);
-  const card = new NameCard(cardBox, entries);
-  const lights = new Lights(lightsBox);
-
-  let time = 0;
+  // What stays from one session to the next: the speed, the pause, and the session that is on.
+  let show: Show | null = null;
   let speed = 1;
   let paused = false;
-  let skipping = false;
-  /** Seconds seen since the last car was home. */
-  let over = 0;
+  let idleFor = 0;
   let resultsUp = false;
-  /** Until when each car's lift and coast mark stays up. */
-  const coasting: number[] = [];
-
   const setSpeed = (next: number) => {
     speed = next;
     for (const button of controls.querySelectorAll<HTMLElement>('[data-speed]')) setClass(button, 'active', Number(button.dataset.speed) === speed);
@@ -114,115 +103,234 @@ async function start(loading: HTMLElement, note: HTMLElement) {
     setClass($('pause'), 'active', paused);
   };
   setSpeed(1);
-  pick(null);
   $('pause').onclick = () => setPaused(!paused);
   for (const button of controls.querySelectorAll<HTMLElement>('[data-speed]')) button.onclick = () => setSpeed(Number(button.dataset.speed));
-  $('skip').onclick = () => {
-    // After a look around, the same button brings the results back.
-    if (resultsUp) return void (resultsBox.hidden = false);
-    skipping = true;
-    setPaused(false);
-  };
-  $('director').onclick = () => {
-    if (picked !== null) pick(picked);
-  };
-  $('gap-mode').onclick = () => {
-    tower.interval = !tower.interval;
-    setText($('gap-mode'), tower.interval ? 'Interval' : 'Gap');
-  };
+  $('skip').onclick = () => show?.skip();
+  $('director').onclick = () => show?.pick(null);
+  $('gap-mode').onclick = () => show?.toggleGaps();
   const menu = $<HTMLSelectElement>('track');
-  menu.append(...Object.entries(TRACKS).map(([id, { label }]) => new Option(label, id, id === session.track, id === session.track)));
+  menu.append(...Object.entries(TRACKS).map(([id, { label }]) => new Option(label, id, id === track, id === track)));
   menu.onchange = () => goTo({ track: menu.value });
   const full = $('full');
   full.hidden = !document.fullscreenEnabled;
   full.onclick = () => void (document.fullscreenElement ? document.exitFullscreen() : body.requestFullscreen());
-  addEventListener('keydown', (event) => {
-    if (event.target instanceof HTMLSelectElement || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.key === ' ') {
-      event.preventDefault();
+  addEventListener('keydown', (pressed) => {
+    if (pressed.target instanceof HTMLSelectElement || pressed.ctrlKey || pressed.metaKey || pressed.altKey) return;
+    if (pressed.key === ' ') {
+      pressed.preventDefault();
       setPaused(!paused);
-    } else if (SPEEDS.includes(Number(event.key))) setSpeed(Number(event.key));
-    else if (event.key === 'Escape' && picked !== null) pick(picked);
+    } else if (SPEEDS.includes(Number(pressed.key))) setSpeed(Number(pressed.key));
+    else if (pressed.key === 'Escape') show?.pick(null);
   });
-  let idleFor = 0;
   for (const type of ['pointermove', 'pointerdown', 'keydown'] as const) addEventListener(type, () => (idleFor = 0));
 
-  function results() {
-    resultsUp = true;
-    setText($('skip'), 'Results');
-    card.hide();
-    const winner = entries[view.results[0]!.car]!.driver.name;
-    showResults(resultsBox, `${winner} wins at ${entry.name}`, `${session.label}, ${setup.laps} laps`, entries, view.results, {
-      'Next race': () => goTo({ seed: setup.seed + 1, track: session.track }),
-      'Watch it again': () => goTo({ seed: setup.seed, track: session.track }),
-      'Look around': () => {
+  await initPhysics();
+  // Building the town and working out the racing lines take a few seconds: let the page say so first.
+  await nextFrame();
+  const road = new Track(entry.def);
+  const picture = new Picture(canvas, track);
+  const contexts: Partial<Record<Session['rules'], RaceContext>> = {};
+  const contextFor = (rules: Session['rules']) => (contexts[rules] ??= createRaceContext(road, rules === 'street' ? street : qualifying));
+
+  const waiting = (words: string, over: boolean) => {
+    loading.hidden = false;
+    loading.className = over ? 'over' : '';
+    setText(note, words);
+  };
+
+  /** A session without a picture, in slices, so that the page stays alive. */
+  async function runQuietly(session: Session): Promise<QualifyingLap[]> {
+    waiting(`${session.label}: on track`, true);
+    await nextFrame();
+    const race = createRace(contextFor(session.rules), session.setup, { frames: 'none' });
+    const events: RaceEvent[] = [];
+    while (!race.finished) {
+      const until = performance.now() + BUDGET.skip;
+      while (!race.finished && performance.now() < until) for (let i = 0; i < 32 && !race.finished; i++) events.push(...step(race).events);
+      await nextFrame();
+    }
+    race.dispose();
+    return lapsOf(session, events);
+  }
+
+  /**
+   * Show one session. Comes back with its laps when the viewer moves on, and with `quiet` if the rest of qualifying
+   * should be run without a picture. The race never comes back: its buttons load another page.
+   */
+  async function play(session: Session, done: QualifyingLap[][]): Promise<{ laps: QualifyingLap[]; quiet: boolean }> {
+    waiting(session.label, show !== null);
+    await nextFrame();
+    const { setup } = session;
+    const entries = setup.entries;
+    const timed = session.rules === 'qualifying';
+    const live = new LiveRace(contextFor(session.rules), setup);
+    const view = live.buffer;
+    await picture.show(setup, view);
+    // "Shootout" stands right below it, in the status line.
+    setText($('session'), session.kind === 'shootout' ? 'Qualifying' : session.label);
+    setText($('skip'), 'Skip');
+    $('gap-mode').hidden = timed;
+
+    let picked: number | null = null;
+    const pick = (car: number | null) => {
+      picked = car === picked ? null : car;
+      setClass($('director'), 'active', picked === null);
+    };
+    pick(null);
+    const tower = new Tower($('tower'), entries, pick);
+    setText($('gap-mode'), 'Gap');
+    const map = new TrackMap(mapBox, road, entries);
+    const captions = new Captions(captionBox, entries);
+    const drivers = entries.map((e) => e.driver);
+    const queue = new CaptionQueue(timed ? (e) => timedCaptionFor(e, drivers, view.events, session.kind === 'shootout') : (e) => captionFor(e, drivers, setup.laps));
+    const card = new NameCard(cardBox, entries);
+    const lights = new Lights(lightsBox);
+    lights.hide();
+    captions.show(null);
+
+    let time = 0;
+    let skipping = false;
+    /** Seconds seen since the last car was home. */
+    let over = 0;
+    /** Until when each car's lift and coast mark stays up. */
+    const coasting: number[] = [];
+    resultsUp = false;
+
+    return new Promise((resolve) => {
+      const leave = (quiet: boolean) => {
         resultsBox.hidden = true;
-      },
+        resolve({ laps: timed ? lapsOf(session, view.events) : [], quiet });
+      };
+      const look: ResultButtons = { 'Look around': () => void (resultsBox.hidden = true) };
+
+      function results() {
+        resultsUp = true;
+        setText($('skip'), 'Results');
+        card.hide();
+        if (!timed) {
+          const winner = entries[view.results[0]!.car]!.driver.name;
+          return showResults(resultsBox, `${winner} wins at ${entry.name}`, `${session.label}, ${setup.laps} laps`, entries, view.results, {
+            // The next one starts with its qualifying again.
+            'Next event': () => goTo({ seed: event.seed + 1, from: '' }),
+            'Race again': () => goTo({ from: 'race' }),
+            ...look,
+          });
+        }
+        const laps = lapsOf(session, view.events);
+        const soFar = [...done, laps];
+        const after = nextSession(event, soFar)!;
+        const quickest = laps[0]?.time == null ? null : event.entries[laps[0].entry]!.driver.name;
+        const shootout = session.kind === 'shootout';
+        const title = quickest === null ? 'Nobody set a time' : shootout ? `${quickest} takes pole at ${entry.name}` : `${quickest} is quickest in group ${session.number}`;
+        // From the second group on: who would be in the shootout if it started now. After the first it is everyone.
+        const through = new Set(shootout || soFar.length < 2 ? [] : gridOf(soFar, null).slice(0, config.qualifying.shootout).map((lap) => lap.entry));
+        showTimedResults(resultsBox, title, `${session.label}, ${entry.name}`, session, laps, through, after.kind !== 'group', {
+          [`Next: ${after.label.toLowerCase()}`]: () => leave(false),
+          ...(after.kind === 'race' ? {} : { 'Skip to the race': () => leave(true) }),
+          ...look,
+        });
+      }
+
+      /** Move the session and the picture on by `real` seconds of the viewer's time, and draw. */
+      function frame(real: number, draw = true) {
+        const before = time;
+        if (skipping) {
+          // Simulate to the flag in slices, so the page stays alive, then show the finish.
+          if (live.runTo(Infinity, BUDGET.skip)) {
+            skipping = false;
+            loading.hidden = true;
+            time = view.endTime;
+            picture.jumped(view, time);
+            queue.skip(view.events);
+            tower.settle();
+            over = LINGER;
+          } else {
+            const leader = live.race.cars[live.race.order[0]!]!;
+            return waiting(timed ? `${session.label}: on track` : `Racing to the flag: lap ${Math.min(setup.laps, Math.max(1, leader.lap))} of ${setup.laps}`, true);
+          }
+        } else if (!paused) {
+          const target = time + real * speed;
+          live.runTo(target + DELAY * speed, BUDGET.live);
+          // A slow machine falls behind the race rather than ahead of what is simulated.
+          time = Math.max(time, Math.min(target, live.finished ? view.endTime : view.newest - 0.25));
+        }
+        const shot = picture.frame(view, time, time - before, real, picked, draw);
+        const ended = live.finished && time >= view.endTime - 1e-6;
+        let rows;
+        if (timed) {
+          rows = timedRows(view, time, road.lapLength);
+          setText($('lap'), ended ? 'Finish' : session.kind === 'shootout' ? 'Shootout' : `Group ${session.number}`);
+          setClass($('lap'), 'final', false);
+          setClass($('lap'), 'flag', ended);
+          setText($('clock'), clockWords(time));
+          captions.show(queue.update(view.events, time, paused ? 0 : real, speed));
+        } else {
+          const order = standingsAt(view, time);
+          rows = towerRows(view, time, order, tower.interval);
+          holdCoast(rows, time, coasting);
+          const lap = leaderLap(view, time);
+          const flag = order[0]!.finished;
+          setText($('lap'), time < view.startTime ? 'Grid' : flag ? 'Finish' : `Lap ${lap}/${view.laps}`);
+          setClass($('lap'), 'final', !flag && lap === view.laps && view.laps > 1);
+          setClass($('lap'), 'flag', flag);
+          setText($('clock'), clockWords(Math.max(0, time - view.startTime)));
+          lights.update(time, view.startTime);
+          // The start lights have that place until they are gone.
+          captions.show(time < view.startTime + 0.6 ? null : queue.update(view.events, time, paused ? 0 : real, speed));
+        }
+        tower.update(rows, time > view.startTime, shot.car, picked);
+        map.update(view, time, shot.car);
+
+        const onAir = rows.find((row) => row.car === shot.car);
+        // A moment about two cars names both: the rival is the one the picture is not on.
+        const other = shot.moment.rival === undefined ? -1 : shot.moment.rival === shot.car ? shot.moment.car : shot.moment.rival;
+        const rival = rows.find((row) => row.car === other && row.car !== shot.car) ?? null;
+        // In qualifying a car that still waits for its turn is no news.
+        if (onAir && time > view.startTime && !resultsUp && onAir.timed?.state !== 'waiting') card.update(onAir, rival, real, picked !== null);
+
+        if (ended && !resultsUp) {
+          over += real;
+          if (over >= LINGER) results();
+        }
+        idleFor += real;
+        setClass(body, 'idle', idleFor > IDLE && !paused && !resultsUp);
+      }
+
+      // The first frame builds the shaders, which can take a moment. Then the graphics come in.
+      frame(0);
+      loading.hidden = true;
+      timing.hidden = mapBox.hidden = controls.hidden = false;
+      show = {
+        frame,
+        pick: (car) => {
+          if (car !== picked && (car !== null || picked !== null)) pick(car ?? picked);
+        },
+        skip() {
+          // After a look around, the same button brings the results back.
+          if (resultsUp) return void (resultsBox.hidden = false);
+          skipping = true;
+          setPaused(false);
+        },
+        toggleGaps() {
+          tower.interval = !tower.interval;
+          setText($('gap-mode'), tower.interval ? 'Interval' : 'Gap');
+        },
+        finishNow() {
+          live.runTo(Infinity);
+          skipping = true;
+        },
+        info: () => ({
+          session: session.label,
+          time,
+          finished: live.finished,
+          results: resultsUp && !resultsBox.hidden,
+          caption: captionBox.classList.contains('show') ? captionBox.textContent : '',
+          first: $('tower').querySelector('li:not(.hidden)') && [...$('tower').querySelectorAll<HTMLElement>('li')].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)[0]!.textContent,
+          ...picture.info(),
+        }),
+      };
     });
   }
-
-  /** Move the race and the picture on by `real` seconds of the viewer's time, and draw. */
-  function frame(real: number, draw = true) {
-    const before = time;
-    if (skipping) {
-      // Simulate to the flag in slices, so the page stays alive, then show the finish.
-      if (live.runTo(Infinity, BUDGET.skip)) {
-        skipping = false;
-        loading.hidden = true;
-        time = view.endTime;
-        picture.jumped(view, time);
-        queue.skip(view.events);
-        tower.settle();
-        over = LINGER;
-      } else {
-        loading.hidden = false;
-        loading.className = 'over';
-        // A lap takes about as long as the first one did; before that, guess.
-        setText(note, `Racing to the flag: lap ${Math.min(setup.laps, Math.max(1, live.race.cars[live.race.order[0]!]!.lap))} of ${setup.laps}`);
-        return;
-      }
-    } else if (!paused) {
-      const target = time + real * speed;
-      live.runTo(target + DELAY * speed, BUDGET.live);
-      // A slow machine falls behind the race rather than ahead of what is simulated.
-      time = Math.max(time, Math.min(target, live.finished ? view.endTime : view.newest - 0.25));
-    }
-    const passed = time - before;
-    const shot = picture.frame(view, time, passed, real, picked, draw);
-    const order = standingsAt(view, time);
-    const rows = towerRows(view, time, order, tower.interval);
-    holdCoast(rows, time, coasting);
-    tower.update(rows, time > view.startTime, shot.car, picked);
-    map.update(view, time, shot.car);
-    lights.update(time, view.startTime);
-    // The start lights have that place until they are gone.
-    captions.show(time < view.startTime + 0.6 ? null : queue.update(view.events, time, paused ? 0 : real, speed));
-
-    const onAir = rows.find((row) => row.car === shot.car);
-    // A moment about two cars names both: the rival is the one the picture is not on.
-    const other = shot.moment.rival === undefined ? -1 : shot.moment.rival === shot.car ? shot.moment.car : shot.moment.rival;
-    const rival = rows.find((row) => row.car === other && row.car !== shot.car) ?? null;
-    if (onAir && time > view.startTime && !resultsUp) card.update(onAir, rival, real, picked !== null);
-
-    const lap = leaderLap(view, time);
-    const flag = order[0]!.finished;
-    setText($('lap'), time < view.startTime ? 'Grid' : flag ? 'Finish' : `Lap ${lap}/${view.laps}`);
-    setClass($('lap'), 'final', !flag && lap === view.laps && view.laps > 1);
-    setClass($('lap'), 'flag', flag);
-    setText($('clock'), clockWords(Math.max(0, time - view.startTime)));
-
-    if (live.finished && time >= view.endTime - 1e-6 && !resultsUp) {
-      over += real;
-      if (over >= LINGER) results();
-    }
-    idleFor += real;
-    setClass(body, 'idle', idleFor > IDLE && !paused && !resultsUp);
-  }
-
-  // The first frame builds the shaders, which can take a moment. Then the graphics come in.
-  frame(0);
-  loading.hidden = true;
-  timing.hidden = mapBox.hidden = controls.hidden = false;
 
   let frozen = false;
   let last = performance.now();
@@ -230,43 +338,62 @@ async function start(loading: HTMLElement, note: HTMLElement) {
     requestAnimationFrame(tick);
     const real = Math.min(0.1, (now - last) / 1000);
     last = now;
-    if (!frozen) frame(real);
+    if (!frozen) show?.frame(real);
   });
 
   // For checks and screenshots: stop the page's own clock and move on to a time, and stay with one car if asked.
+  // They draw only the last frame: a machine without a graphics card would take minutes otherwise.
   Object.assign(window, {
     voltx: {
       goTo(t: number, car?: number) {
         frozen = true;
-        if (car !== undefined && car !== picked) pick(car);
-        const step = (1 / 30) * speed;
-        while (time < Math.min(t, live.finished ? view.endTime : Infinity) - 1e-6) {
-          const was = time;
-          live.runTo(time + step + DELAY * speed);
-          frame(Math.min(1 / 30, (t - time) / speed), false);
-          if (time === was) break;
-        }
-        // Rows that are still sliding to their places would be in the picture.
-        tower.settle();
-        frame(0);
-        return { time, finished: live.finished, caption: captionBox.classList.contains('show') ? captionBox.textContent : '', ...picture.info() };
+        if (!show) return null;
+        if (car !== undefined) show.pick(car);
+        for (let was = -1, now = show.info().time as number; now < t - 1e-6 && now !== was && !show.info().finished; was = now, now = show.info().time as number) show.frame(Math.min(1 / 30, (t - now) / speed), false);
+        // The last stretch of a session that ended on the way.
+        for (let was = -1, now = show.info().time as number; now < t - 1e-6 && now !== was; was = now, now = show.info().time as number) show.frame(Math.min(1 / 30, (t - now) / speed), false);
+        $('tower').classList.add('still');
+        show.frame(0);
+        requestAnimationFrame(() => $('tower').classList.remove('still'));
+        return show.info();
       },
       /** Let `seconds` of the viewer's time pass, in frames of 1/30 s. */
       run(seconds: number) {
         frozen = true;
-        for (let left = seconds; left > 1e-6; left -= 1 / 30) frame(Math.min(1 / 30, left), left <= 1 / 30);
-        return { time, finished: live.finished, results: resultsUp, ...picture.info() };
+        for (let left = seconds; left > 1e-6; left -= 1 / 30) show?.frame(Math.min(1 / 30, left), left <= 1 / 30);
+        return show?.info();
       },
       skip() {
         frozen = true;
-        live.runTo(Infinity);
-        skipping = true;
-        frame(0);
-        frame(0);
-        return { time, finished: live.finished, results: resultsUp };
+        show?.finishNow();
+        show?.frame(0);
+        show?.frame(0);
+        return show?.info();
       },
+      /** Press a button of the results by its place, 0 the main one. Wait for `voltx.ready()` after it. */
+      press(button = 0) {
+        resultsBox.querySelectorAll<HTMLElement>('footer button')[button]?.click();
+      },
+      /** True when a session is on and nothing is loading. */
+      ready: () => show !== null && loading.hidden,
     },
   });
+
+  // The event: qualifying session after session, then the race.
+  const done: QualifyingLap[][] = [];
+  let quiet = params.get('from') === 'race';
+  for (;;) {
+    const session = nextSession(event, done);
+    if (!session) break;
+    if (quiet && session.kind !== 'race') {
+      done.push(await runQuietly(session));
+      continue;
+    }
+    const played = await play(session, done);
+    loading.hidden = false;
+    done.push(played.laps);
+    quiet = played.quiet;
+  }
 }
 
 const loading = el(document.body, 'div', 'loading');

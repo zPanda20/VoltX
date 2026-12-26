@@ -1,10 +1,11 @@
 /** The 3D picture: the track's world, the cars with their damage, and the cameras the director chooses. */
 import { sampleCar, sampleChannel, type RaceSetup, type TimelineView } from 'race-manager-3d-engine';
-import { DIRECTOR, LiveDirector, type DirectorConfig, type Shot } from 'race-manager-3d-engine/director';
-import { AdaptiveResolution, CameraRig, CarField, createStage, Effects, RaceCar, type Stage } from 'race-manager-3d-engine/render';
-import { DamageView } from '../../assets/cars/damage.ts';
+import { DIRECTOR, LiveDirector, type CameraSpot, type DirectorConfig, type Shot } from 'race-manager-3d-engine/director';
+import { AdaptiveResolution, CameraRig, CarField, createStage, Effects, RaceCar, type CarTemplate, type Stage } from 'race-manager-3d-engine/render';
+import { DamageView, type CarParts } from '../../assets/cars/damage.ts';
 import { makeOf } from '../../data/makes.ts';
 import type { Scene } from '../../tracks/scenery/monaco.ts';
+import type { Chassis } from '../../assets/cars/cars.ts';
 import { loadChassis, loadPieces } from '../../shared/cars.ts';
 import { unpackParts } from '../../shared/street.ts';
 import { TRACKS, type TrackId } from '../../shared/tracks.ts';
@@ -20,6 +21,7 @@ export const STREET_DIRECTOR: DirectorConfig = {
     'hip-check': { score: 7, lead: 1.6, tail: 2.6, cams: { trackside: 1, heli: 0.9, rear: 0.85, chase: 0.8 } },
     damage: { score: 8, lead: 1.2, tail: 2.8, cams: { trackside: 1, chase: 0.85, heli: 0.7 } },
     'pit-stop': { score: 4.5, lead: 0.5, tail: 4, cams: { pit: 1, heli: 0.6, chase: 0.5 } },
+    'timed-lap': { score: 9, lead: 4, tail: 1.5, cams: { trackside: 1, heli: 0.7, chase: 0.6 } },
     empty: { score: 6, lead: 0.5, tail: 3, cams: { trackside: 1, chase: 0.8, heli: 0.6 } },
   },
   samePlace: ['pit-stop'],
@@ -30,6 +32,8 @@ export const STREET_DIRECTOR: DirectorConfig = {
     },
     'pit-in': (event, add) => add('pit-stop', event.t, event.cars[0]!),
     empty: (event, add) => add('empty', event.t, event.cars[0]!),
+    // Qualifying: a car crossing the line at the end of its timed lap.
+    'lap-time': (event, add) => add('timed-lap', event.t, event.cars[0]!),
   },
 };
 
@@ -38,53 +42,64 @@ const STILL = 1 / 240;
 
 export class Picture {
   /** The shot on air. */
-  shot: Shot;
+  shot!: Shot;
   private readonly resolution: AdaptiveResolution;
+  private readonly field: CarField;
+  private readonly spots: CameraSpot[];
+  /** Each chassis is loaded once, for every session. */
+  private readonly templates = new Map<Chassis, CarTemplate>();
+  private readonly pieces = new Map<Chassis, CarParts | null>();
+  private damage: (DamageView | null)[] = [];
+  private rig!: CameraRig;
+  private director!: LiveDirector;
 
-  private constructor(
-    private readonly world: Scene,
-    private readonly stage: Stage,
-    private readonly field: CarField,
-    private readonly damage: (DamageView | null)[],
-    private readonly rig: CameraRig,
-    private readonly director: LiveDirector,
-  ) {
-    this.resolution = new AdaptiveResolution(stage.renderer);
-    this.shot = director.shot;
-    rig.cutTo(this.shot.cam, this.shot.spot);
+  /** The track's world, without cars: `show` brings a session's. */
+  constructor(canvas: HTMLCanvasElement, id: TrackId) {
+    this.world = TRACKS[id].build();
+    const track = this.world.track;
+    this.stage = createStage(canvas, track, this.world.stage);
+    this.world.setUp(this.stage);
+    this.stage.scene.add(this.world.group);
+    this.stage.scene.add(this.effects.object);
+    this.field = new CarField(this.stage.scene, this.effects, track);
+    this.spots = TRACKS[id].spots(this.world);
+    this.resolution = new AdaptiveResolution(this.stage.renderer);
   }
+  private readonly world: Scene;
+  private readonly stage: Stage;
+  private readonly effects = new Effects();
 
-  /** @param view needs its first frame */
-  static async create(canvas: HTMLCanvasElement, id: TrackId, setup: RaceSetup, view: TimelineView): Promise<Picture> {
-    const world = TRACKS[id].build();
-    const track = world.track;
-    const stage = createStage(canvas, track, world.stage);
-    world.setUp(stage);
-    stage.scene.add(world.group);
-    const effects = new Effects();
-    stage.scene.add(effects.object);
-    // Each chassis in the race is loaded once and shared by its teams.
-    const chassis = [...new Set(setup.entries.map(({ driver }) => makeOf(driver.team).chassis))];
-    const templates = new Map(await Promise.all(chassis.map(loadChassis)));
-    const pieces = new Map(await Promise.all(chassis.map(loadPieces)));
-    const field = new CarField(stage.scene, effects, track);
+  /**
+   * The cars of a session, and a director for it. The cars of the session before are thrown away.
+   * @param view needs its first frame
+   */
+  async show(setup: RaceSetup, view: TimelineView): Promise<void> {
+    const chassisOf = (i: number) => makeOf(setup.entries[i]!.driver.team).chassis;
+    for (const chassis of new Set(setup.entries.map((_, i) => chassisOf(i)))) {
+      if (this.templates.has(chassis)) continue;
+      this.templates.set(chassis, (await loadChassis(chassis))[1]);
+      this.pieces.set(chassis, (await loadPieces(chassis))[1]);
+    }
     const cars = await Promise.all(
-      setup.entries.map(async ({ driver }) => {
-        const { chassis, colors } = makeOf(driver.team);
-        const car = new RaceCar(templates.get(chassis)!);
-        await car.applyLivery({ paint: colors[0], paint2: colors[1] });
+      setup.entries.map(async ({ driver }, i) => {
+        const car = new RaceCar(this.templates.get(chassisOf(i))!);
+        const [paint, paint2] = makeOf(driver.team).colors;
+        await car.applyLivery({ paint, paint2 });
         car.setNumber(driver.number);
         return car;
       }),
     );
-    field.setCars(cars);
-    const damage = cars.map((car, i) => {
-      const parts = pieces.get(makeOf(setup.entries[i]!.driver.team).chassis);
+    this.field.setCars(cars);
+    this.damage = cars.map((car, i) => {
+      const parts = this.pieces.get(chassisOf(i));
       return parts ? new DamageView(car, parts) : null;
     });
-    const spots = TRACKS[id].spots(world);
-    const rig = new CameraRig(stage, track, spots, effects);
-    return new Picture(world, stage, field, damage, rig, new LiveDirector(view, track, spots, [], STREET_DIRECTOR));
+    const track = this.world.track;
+    this.rig = new CameraRig(this.stage, track, this.spots, this.effects);
+    this.director = new LiveDirector(view, track, this.spots, [], STREET_DIRECTOR);
+    this.shot = this.director.shot;
+    this.rig.cutTo(this.shot.cam, this.shot.spot);
+    this.rig.snap();
   }
 
   /**

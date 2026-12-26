@@ -83,6 +83,24 @@ export function captionFor(event: RaceEvent, drivers: readonly DriverDef[], laps
   }
 }
 
+/**
+ * The same for a timed session: a lap time and where it puts the car, and the trouble a car can get into. Nobody
+ * leads and nobody wins, so the race's other captions stay away.
+ * @param events the session's events so far, to rank a lap among the ones before it
+ * @param shootout the quickest lap there is pole for now
+ */
+export function timedCaptionFor(event: RaceEvent, drivers: readonly DriverDef[], events: readonly RaceEvent[], shootout: boolean): Caption | null {
+  const name = drivers[event.cars[0]!]?.name ?? '';
+  if (event.type === 'lap-time') {
+    const time = event.value ?? 0;
+    const place = 1 + events.filter((other) => other.type === 'lap-time' && other !== event && other.t <= event.t && (other.value ?? Infinity) < time).length;
+    if (place === 1) return { rank: 8, tone: 'good', label: shootout ? 'Provisional pole' : 'Quickest', text: `${name}, ${lapWords(time)}`, cars: event.cars.slice(0, 1) };
+    return { rank: 6, tone: 'info', label: `P${place}`, text: `${name}, ${lapWords(time)}`, cars: event.cars.slice(0, 1) };
+  }
+  if (event.type === 'out') return shootout ? { rank: 3, tone: 'info', label: 'On track', text: name, cars: event.cars.slice(0, 1) } : null;
+  return ['spin', 'failure', 'damage', 'contact'].includes(event.type) ? captionFor(event, drivers, 0) : null;
+}
+
 /** How long a caption stays (s the viewer sees), and how late one may still come up. */
 export const CAPTION = { show: 3.2, least: 1.4, stale: 6 };
 
@@ -92,6 +110,7 @@ export const CAPTION = { show: 3.2, least: 1.4, stale: 6 };
  */
 export class CaptionQueue {
   /** A live race sorts a late event in among the ones before it, so they are known by themselves, not by their place. */
+  private readonly words: (event: RaceEvent) => Caption | null;
   private readonly read = new Set<RaceEvent>();
   private count = -1;
   private waiting: { caption: Caption; t: number }[] = [];
@@ -99,10 +118,10 @@ export class CaptionQueue {
   shown: Caption | null = null;
   private shownFor = 0;
 
-  constructor(
-    private readonly drivers: readonly DriverDef[],
-    private readonly laps: number,
-  ) {}
+  /** @param words the caption an event gets, or null: `captionFor` for a race, `timedCaptionFor` for qualifying */
+  constructor(words: (event: RaceEvent) => Caption | null) {
+    this.words = words;
+  }
 
   /** Forget everything up to now: after a jump in playback. */
   skip(events: readonly RaceEvent[]): void {
@@ -122,7 +141,7 @@ export class CaptionQueue {
     for (const event of events.length === this.count ? [] : events) {
       if (this.read.has(event)) continue;
       this.read.add(event);
-      const caption = captionFor(event, this.drivers, this.laps);
+      const caption = this.words(event);
       if (!caption) continue;
       // The best lap falls many times as the field ends its second lap: only the last one is news.
       if (event.type === 'fastest-lap') this.waiting = this.waiting.filter((w) => w.caption.label !== caption.label);

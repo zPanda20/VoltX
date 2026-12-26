@@ -9,6 +9,10 @@ export class Lights {
     this.lamps = [...box.children] as HTMLElement[];
   }
 
+  hide(): void {
+    this.box.classList.remove('show');
+  }
+
   /** @param startTime when the lights go out (s) */
   update(t: number, startTime: number): void {
     // They stay dark for a blink after going out, then leave.

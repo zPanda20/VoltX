@@ -66,6 +66,11 @@ body.race [hidden] { display: none !important; }
 #tower .pct { font-size: 0.72rem; color: var(--dim); text-align: right; }
 #tower .gap { text-align: right; padding-right: 8px; font-size: 0.8rem; white-space: nowrap; }
 #tower .gap.pit { color: var(--warn); font-weight: 700; text-transform: uppercase; }
+/* Qualifying: no battery and no places won, and room for a lap time. */
+#tower.timed li { grid-template-columns: 26px 5px 30px 1fr 12px 88px; }
+#tower.timed :is(.moved, .cell, .pct) { display: none; }
+#tower .gap.run { color: var(--volt); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.03em; }
+#tower li.onair .gap.run { color: #087a96; }
 #tower li.onair { background: #fff; color: #0b0f16; }
 #tower li.onair .pct { color: #45505c; }
 #tower li.onair .cell { border-color: rgba(0, 0, 0, 0.5); }
@@ -106,6 +111,7 @@ body.race [hidden] { display: none !important; }
   clip-path: inset(0 100% 0 0); transition: clip-path 0.28s ease-out; }
 #card.show { clip-path: inset(0); }
 #card .place { width: 58px; display: grid; place-items: center; font-size: 1.35rem; font-weight: 800; background: #fff; color: #0b0f16; }
+#card .place:empty { display: none; }
 #card .bar { width: 7px; height: auto; }
 #card .who { display: flex; flex-direction: column; justify-content: center; padding: 0 18px 0 12px; }
 #card strong { display: flex; align-items: center; gap: 8px; font-size: 1.22rem; white-space: nowrap; }
@@ -114,6 +120,7 @@ body.race [hidden] { display: none !important; }
 #card .versus:not(:empty) + * , #card .team:has(+ .versus:not(:empty)) { display: none; }
 #card .battery { display: grid; grid-template-columns: auto; align-content: center; justify-items: end; gap: 3px; padding: 0 14px; background: var(--panel-2); min-width: 96px; }
 #card .battery b { font-size: 1.2rem; }
+#card.timed .cell { display: none; }
 #card .battery .cell { width: 60px; height: 10px; }
 #card .battery small { color: var(--dim); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap; }
 
@@ -159,6 +166,8 @@ body.idle { cursor: none; }
 #results .best.fastest { color: var(--best); font-weight: 700; }
 #results .moved { margin-left: 6px; font-size: 0.76rem; color: var(--good); }
 #results .moved.lost { color: var(--bad); }
+#results .through { color: var(--good); font-size: 0.8rem; }
+#results tr.win .through { color: #0a7d3e; }
 #results .hurt.h1 { color: var(--warn); }
 #results .hurt.h2 { color: var(--bad); }
 #results tr.win td { background: #fff; color: #0b0f16; }
@@ -181,6 +190,7 @@ body.idle { cursor: none; }
   body.race { --row: 21px; font-size: 13.5px; }
   #timing { width: 262px; left: 10px; top: 10px; }
   #tower li { grid-template-columns: 24px 5px 28px 1fr 26px 12px 32px 50px; }
+  #tower.timed li { grid-template-columns: 24px 5px 28px 1fr 12px 84px; }
   #tower .pct { display: none; }
   #map { width: 160px; right: 10px; }
   #card { left: 282px; bottom: 56px; }
@@ -189,6 +199,8 @@ body.idle { cursor: none; }
   body.race { --row: 19px; font-size: 12.5px; }
   #timing { width: 168px; left: 6px; top: 6px; }
   #tower li { grid-template-columns: 20px 4px 26px 1fr 20px 48px; column-gap: 3px; }
+  #tower.timed li { grid-template-columns: 20px 4px 26px 1fr 64px; }
+  #results .through { display: none; }
   #tower .cell { width: 20px; }
   #tower .gap { padding-right: 5px; }
   #tower :is(.moved, .hurt, .pct) { display: none; }
