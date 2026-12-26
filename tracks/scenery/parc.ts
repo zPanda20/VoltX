@@ -6,7 +6,7 @@
  * (docs/requests/tracks.md).
  */
 import { Track, type TrackDef } from 'race-manager-3d-engine';
-import type { Solid } from 'race-manager-3d-engine/director';
+import { buildCameraSpots, trackWorld, type CameraSpot, type Solid } from 'race-manager-3d-engine/director';
 import { buildTrackModel, type Stage } from 'race-manager-3d-engine/render';
 import * as THREE from 'three';
 import { buildGround } from '../parc/client/src/race/ground.ts';
@@ -18,6 +18,8 @@ import { lookOf } from '../parc/client/src/race/trackside/looks.ts';
 import { OWN_PITS } from '../parc/client/src/race/trackside/ownPits.ts';
 import type { Scene } from './monaco.ts';
 
+/** No debris fence this near a TV camera (m), or its posts and wires would be in the picture. As at Bern. */
+const LENS = 9;
 /** Seconds in which a roof over the lap fades, and how much of it is left then. */
 const ROOF_FADE = 0.35;
 const ROOF_LEFT = 0.12;
@@ -49,6 +51,9 @@ export function buildParc(def: TrackDef): Scene {
   group.name = def.id;
   group.add(...(land ? [land.ground, ...(land.roof ? [land.roof] : [])] : [buildGround(track, palette.grass, scenery.ground)]), roads, scenery.group, horizon);
   const solids = [...scenery.solids, ...(land?.solids ?? []), ...(look.garages !== false && !OWN_PITS[def.id] ? inGarages(track) : [])];
+  // The director will find the cameras in the same places: the fence is not among the solids.
+  clearFence(group, buildCameraSpots(track, trackWorld(track, solids)));
+
   const roof = land ? { over: land.over, covers: land.inTunnel, indoors: undefined } : scenery.roof;
   const heightAt = track.heightAt.bind(track);
   const floors = land ?? (look.over ? { floorAt: heightAt, floorUnderHelicopter: (x: number, z: number, y: number) => Math.max(heightAt(x, z), y + OVER_TOWN) } : null);
@@ -90,6 +95,32 @@ export function buildParc(def: TrackDef): Scene {
       }
     },
   };
+}
+
+/** Takes out every piece of the fence, posts and wire, that comes within LENS of a camera. */
+function clearFence(group: THREE.Group, cameras: readonly CameraSpot[]): void {
+  group.traverse((o) => {
+    if (o.name !== 'Fence' || !(o instanceof THREE.Mesh)) return;
+    const geometry = o.geometry as THREE.BufferGeometry;
+    const at = geometry.attributes.position!;
+    const index = geometry.index ? Array.from(geometry.index.array) : Array.from({ length: at.count }, (_, i) => i);
+    const kept: number[] = [];
+    for (let i = 0; i < index.length; i += 3) {
+      const corners = [index[i]!, index[i + 1]!, index[i + 2]!];
+      const near = cameras.some((camera) =>
+        corners.some((from, k) => {
+          // How far the camera is from this edge, seen from above.
+          const to = corners[(k + 1) % 3]!;
+          const [ax, az] = [at.getX(from), at.getZ(from)];
+          const [dx, dz] = [at.getX(to) - ax, at.getZ(to) - az];
+          const t = Math.min(1, Math.max(0, ((camera.x - ax) * dx + (camera.z - az) * dz) / (dx * dx + dz * dz || 1)));
+          return Math.hypot(ax + dx * t - camera.x, az + dz * t - camera.z) < LENS;
+        }),
+      );
+      if (!near) kept.push(...corners);
+    }
+    geometry.setIndex(kept);
+  });
 }
 
 /**

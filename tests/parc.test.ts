@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import * as THREE from 'three';
 import { createRace, createRaceContext, initPhysics, step, Track } from 'race-manager-3d-engine';
-import { buildCameraSpots, trackWorld } from 'race-manager-3d-engine/director';
+import { buildCameraSpots, REACH, trackWorld } from 'race-manager-3d-engine/director';
 import { street } from '../rules/street/index.ts';
 import { standInSetup } from '../src/viewer/standIn.ts';
 import { PARC } from '../tracks/parc.ts';
@@ -48,4 +48,29 @@ test('no TV camera at Parc Fermé\'s circuits stands inside a wall or a building
     }
   }
   assert.deepEqual(blind, []);
+});
+
+test('no TV camera at Parc Fermé\'s circuits films through the debris fence right in front of its lens', () => {
+  const blocked: string[] = [];
+  for (const [id, { def }] of Object.entries(PARC)) {
+    const scene = buildParc(def);
+    scene.group.updateMatrixWorld(true);
+    const fences: THREE.Object3D[] = [];
+    scene.group.traverse((o) => void (o.name === 'Fence' && fences.push(o)));
+    const { main } = scene.track.paths;
+    for (const spot of buildCameraSpots(scene.track, trackWorld(scene.track, scene.solids))) {
+      const eye = new THREE.Vector3(spot.x, spot.y, spot.z);
+      // Towards cars anywhere within reach of it.
+      for (let s = 0; s < main.length; s += 5) {
+        const [x, z] = main.pointAt(s);
+        const car = new THREE.Vector3(x, scene.track.heightAt(x, z) + 0.6, z);
+        if (car.distanceTo(eye) > REACH) continue;
+        const ray = new THREE.Raycaster(eye, car.sub(eye).normalize(), 0, 5);
+        if (ray.intersectObjects(fences).length === 0) continue;
+        blocked.push(`${id} ${spot.id}: filming ${s} m`);
+        break;
+      }
+    }
+  }
+  assert.deepEqual(blocked, []);
 });
