@@ -17,8 +17,7 @@ export { PARTS, type Level, type Part, type Parts } from '../rules/street/damage
  * - `call`: the team's live call, as its place in `CALLS` (0 save, 1 hold, 2 attack).
  * - `doing`: what the car is doing, packed. Read it with `unpackDoing`.
  *
- * The engine blends a channel between two frames. `damage`, `call` and `doing` are whole numbers: read them from one
- * frame (`Math.round` of a blend is wrong for packed bits), or take the earlier frame's value.
+ * `sampleChannel` gives the nearest frame's number, so the packed ones come out whole.
  */
 export const CHANNELS = ['energy', 'damage', 'call', 'doing'] as const;
 export type Channel = (typeof CHANNELS)[number];
@@ -32,7 +31,7 @@ export function unpackParts(packed: number): Parts {
 
 /** What a car is doing in a frame. */
 export interface Doing {
-  /** Off the power, rolling into a corner: lift and coast. */
+  /** Off the power, rolling into a corner: lift and coast. Only after a quarter of a second of it, so that an icon doesn't flicker. */
   rolling: boolean;
   /** Going for the car ahead. */
   attacking: boolean;
@@ -45,19 +44,19 @@ export const unpackDoing = (packed: number): Doing => ({ rolling: (packed & 1) >
 
 /**
  * Events of the street rules, beside the engine's own (`overtake`, `lead`, `lap`, `spin`, `puncture`, `finish`...).
- * An engine event is `{ t, type, cars, value?, detail? }`; this says what `cars`, `value` and `detail` hold for each.
+ * An engine event is `{ t, tick, type, cars, value?, note? }`; this says what `cars`, `value` and `note` hold for each.
  */
 export interface StreetEvents {
   /** A battery is empty. `cars`: [the car]. `value`: its lap. */
   empty: { value: number };
-  /** A part bent or broke. `cars`: [the car]. `value`: its new level. `detail`: the part. */
-  damage: { value: Level; detail: Part };
-  /** A knock from the side. `cars`: [who hit, who was hit]. `value`: closing speed (m/s). */
-  contact: { value: number; detail: 'side' };
+  /** A part bent or broke. `cars`: [the car]. `value`: its new level. `note`: the part. */
+  damage: { value: Level; note: Part };
+  /** Two cars touch. `cars`: [who hit, who was hit]. `value`: closing speed (m/s). `note`: `side` is a knock door to door, the others are nose to tail. */
+  contact: { value: number; note: 'side' | 'punt' | 'front' | 'rear' };
   /** A hip check starts. `cars`: [who leans, on whom]. `value`: the lap. */
   lean: { value: number };
-  /** It is over. `value`: whether the cars touched (1 or 0). `detail`: what came of it for the car that leaned. */
-  'lean-over': { value: number; detail: 'gained' | 'cost' | 'held' };
+  /** It is over. `value`: the seconds the cars touched, 0 if they never did. `note`: what came of it for the car that leaned. */
+  'lean-over': { value: number; note: 'gained' | 'cost' | 'held' };
   /** `cars`: [the car]. `value`: its lap. */
   'pit-in': { value: number };
   /** `cars`: [the car]. `value`: the place it rejoins in, 1 the leader. */
