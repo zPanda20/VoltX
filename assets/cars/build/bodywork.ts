@@ -50,12 +50,13 @@ function rollHoop(part: Part, row: readonly Vec3[], near: boolean): void {
 }
 
 /**
- * The screen: a long bubble from the nose up to just above the helmet. It stays ahead of the driver's head,
- * and its edge sweeps back and down along the sides of the cockpit (Luke).
+ * The screen: a long bubble from the nose up to just above the helmet. Nothing goes over the driver's head:
+ * from its highest point the glass runs back on both sides, sloping gently down to the body beside the roll hoop (Luke's drawing).
  * Its foot follows the bodywork, a little sunk into it, and starts right at the opening: paint seen through it looks like a gap.
- * `rim` is the edge of the bodywork's flat top, front to rear, and `front` is where the opening starts.
+ * `rim` is the edge of the bodywork's flat top, front to rear, `front` is where the opening starts,
+ * and `end` is where the top of the glass meets the body beside the roll hoop.
  */
-export function screen(part: Part, rim: readonly Vec3[], front: number, near: boolean): void {
+export function screen(part: Part, rim: readonly Vec3[], front: number, near: boolean, end: Vec3 = [0.162, 0.835, -0.236]): void {
   const deck = (z: number): Vec3 => {
     const i = rim.findIndex((p) => p[2] <= z);
     const [a, b] = [rim[i - 1]!, rim[i]!];
@@ -72,9 +73,8 @@ export function screen(part: Part, rim: readonly Vec3[], front: number, near: bo
     [fourth, [0.165, 0.905, 0.37], [0, 0.967, 0.4]],
   ];
   part.skin('Screen', near ? bubble : [bubble[0]!, bubble[3]!]);
-  // The sides, below the driver's eyes.
-  const [middle, end] = [deck(0.08), deck(-0.2)];
-  const sides: Vec3[][] = [[middle, [0.226, 0.765, 0.12]], [end, [end[0], end[1] + 0.02, -0.2]]];
+  // The sides, past the driver.
+  const sides: Vec3[][] = [[deck(0.08), [0.19, 0.876, 0.08]], [deck(end[2]), end]];
   part.skin('Screen', [bubble[3]!.slice(0, 2), ...(near ? sides : sides.slice(1))]);
   if (near) {
     // Its dark edge, seen from both sides.
