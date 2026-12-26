@@ -1,6 +1,7 @@
 /**
  * Stand-ins, so the skeleton has something to run. None of this is game content:
- * - the loop goes when the Tracks lane delivers a test track (docs/requests/core.md);
+ * - the page races on Monaco; only the rules' tests still use the loop, because it is flat and short.
+ *   It goes when the Tracks lane delivers a test track (docs/requests/core.md);
  * - the boxes go when the Cars lane delivers a model;
  * - the field goes when data/ has teams and drivers.
  */
