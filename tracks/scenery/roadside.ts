@@ -1,0 +1,139 @@
+/**
+ * What lies along the lap: the walls, the pavement behind them, kerbs, the chequered line and the start lights.
+ * Adapted from Parc Fermé (client/src/race/scenery.ts and trackside/trackside.ts). One thing differs: VoltX has no
+ * run-off yet, so the engine stops cars at the road's edge. The walls stand there, not 1.5 m out, and the kerbs lie
+ * inside them.
+ */
+import { barriersOf, roadLift, type Track } from 'race-manager-3d-engine';
+import * as THREE from 'three';
+import { FlatBuilder, Site } from './build.ts';
+import { startGantry } from './gantry.ts';
+
+/** Metres. */
+const WALL = { gap: 0.1, thick: 0.4, height: 0.95 };
+/** The pavement reaches this far from the road's edge: the land starts about here. */
+const PAVED = 3.2;
+const KERB = { width: 0.9, length: 3 };
+/** Stretches tighter than this radius on average, over this far either way, get kerbs (m). */
+const KERB_RADIUS = 130;
+const KERB_REACH = 16;
+const KERBS = ['#c8262c', '#f4f3ee'];
+const CONCRETE = ['#b9bdc0', '#a4a9ad'];
+const PAVEMENT = '#8f8c86';
+/** A wall is drawn up to this near another road (m). */
+const WALL_CLEAR = 0.5;
+const ROAD = roadLift('main');
+
+/** An edge of a strip: metres right of the centreline, and metres above the road. */
+type Edge = [lateral: number, up: number];
+
+export function buildRoadside(track: Track): THREE.Mesh[] {
+  const { main } = track.paths;
+  const half = (s: number) => main.halfAt(main.wrap(s));
+  const others = track.routes.filter((id) => id !== 'main').map((id) => track.paths[id]!);
+  /** Does another road, such as the pit lane, run over this place, or near it? */
+  const crossed = (s: number, lateral: number, near = 1) => {
+    const [x, z] = main.pointAt(main.wrap(s), lateral);
+    return others.some((road) => road.project(x, z).dist < road.width / 2 + near);
+  };
+  // Stops short of other parts of the lap, so the pavement never lies over one.
+  const reach = barriersOf(track, () => PAVED);
+  const kerb = (s: number) => {
+    let turn = 0;
+    for (let d = -KERB_REACH; d <= KERB_REACH; d += 2) turn += main.ks[main.indexAt(main.wrap(s + d))]!;
+    if (Math.abs(turn) / (KERB_REACH + 1) < 1 / KERB_RADIUS) return null;
+    return KERBS[Math.floor(s / KERB.length) % 2]!;
+  };
+  const meshes = ([-1, 1] as const).flatMap((side) => {
+    const wall = (s: number) => half(s) + WALL.gap;
+    const paved = (s: number) => Math.max(wall(s), (side > 0 ? reach.right : reach.left)[main.indexAt(main.wrap(s))]!);
+    return [
+      band(
+        track,
+        (s) => [
+          [side * half(s), ROAD - 0.02],
+          [side * paved(s), ROAD - 0.02],
+        ],
+        (s) => (crossed(s, side * (half(s) + 1)) ? null : PAVEMENT),
+      ),
+      band(
+        track,
+        (s) => [
+          [side * (half(s) - KERB.width), ROAD + 0.03],
+          [side * half(s), ROAD + 0.03],
+        ],
+        (s) => (crossed(s, side * half(s)) ? null : kerb(s)),
+      ),
+      band(
+        track,
+        (s) => {
+          const [front, back] = [side * wall(s), side * (wall(s) + WALL.thick)];
+          return [
+            [front, -0.5],
+            [front, WALL.height],
+            [back, WALL.height],
+            [back, -0.5],
+          ];
+        },
+        (s) => (crossed(s, side * wall(s), WALL_CLEAR) ? null : CONCRETE[Math.floor(s / KERB.length) % 2]!),
+      ),
+    ];
+  });
+  return [...meshes, chequers(track), startLights(track)];
+}
+
+/** Bands along the lap, side by side: `edges` gives the lines between them, always as many. `colour` null leaves a gap. */
+function band(track: Track, edges: (s: number) => Edge[], colour: (s: number) => string | null): THREE.Mesh {
+  const { main } = track.paths;
+  const steps = Math.round(main.length / KERB.length);
+  const faces = new FlatBuilder();
+  for (let i = 0; i < steps; i++) {
+    const [a, b] = [(i * main.length) / steps, ((i + 1) * main.length) / steps];
+    const hex = colour(a);
+    if (!hex) continue;
+    const from = edges(a).map((edge) => onLap(track, a, edge));
+    const to = edges(b).map((edge) => onLap(track, b, edge));
+    for (let k = 0; k + 1 < from.length; k++) faces.quad(from[k]!, from[k + 1]!, to[k + 1]!, to[k]!, hex);
+  }
+  return meshOf(faces);
+}
+
+function onLap(track: Track, s: number, [lateral, up]: Edge): [number, number, number] {
+  const { main } = track.paths;
+  const at = main.wrap(s);
+  const [x, z] = main.pointAt(at, lateral);
+  return [x, track.heightOn('main', at, x, z) + up, z];
+}
+
+function chequers(track: Track): THREE.Mesh {
+  const squares = Math.round(track.paths.main.halfAt(0) * 2);
+  const faces = new FlatBuilder();
+  for (let row = 0; row < 2; row++)
+    for (let i = 0; i < squares; i++) {
+      const left = i - squares / 2;
+      const at = (s: number, d: number) => onLap(track, s, [d, ROAD + 0.04]);
+      faces.quad(at(row, left), at(row, left + 1), at(row + 1, left + 1), at(row + 1, left), (i + row) % 2 ? '#17181a' : '#f4f3ee');
+    }
+  return meshOf(faces);
+}
+
+/** On a beam from wall to wall, just before the line. */
+function startLights(track: Track): THREE.Mesh {
+  const { main } = track.paths;
+  const s = main.length - 1.5;
+  const reach = main.halfAt(s) + WALL.gap + 0.2;
+  const { tx, tz } = main.sample(s);
+  const [x, z] = main.pointAt(s, -reach);
+  const faces = new FlatBuilder();
+  const site = new Site({ x, z, dirX: -tz, dirZ: tx }, faces, (px, pz) => track.heightAt(px, pz));
+  startGantry(site, 2 * reach, track.heightOn('main', s, ...main.pointAt(s, 0)));
+  return meshOf(faces);
+}
+
+function meshOf(faces: FlatBuilder): THREE.Mesh {
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide, shadowSide: THREE.BackSide });
+  const mesh = new THREE.Mesh(faces.build(), material);
+  mesh.name = 'Roadside';
+  mesh.receiveShadow = true;
+  return mesh;
+}
