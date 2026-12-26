@@ -14,8 +14,8 @@ The files, nodes and code use shape names only. Makers' names, logos and badges 
 
 | File | |
 |---|---|
-| `arrow.glb` | The car, 3,492 triangles, no textures |
-| `arrow-far.glb` | The same shape for far away, 800 triangles |
+| `arrow.glb` | The car, 3,476 triangles, no textures |
+| `arrow-far.glb` | The same shape for far away, 796 triangles |
 | `cars.ts` | What the engine needs to know: `carSpec(chassis)`, the shared size and the livery box |
 | `build/chassis.ts` | What all three share: materials, wheels, front suspension |
 | `build/driver.ts` | The driver with helmet and HANS collar, the one from the garage's LMP900 cars |

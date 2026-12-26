@@ -1,6 +1,6 @@
 /**
  * The arrow: a slim flat nose on a front wing that sweeps back and up into the wheel covers, wheel covers that flow into the body,
- * and one long spine from the roll hoop to the tail. No halo and no rear wing: a long screen that rises over the helmet instead.
+ * and one long spine from the roll hoop to the tail. No halo and no rear wing: a long screen in front of the driver instead.
  * Built as its left half. The numbers are `[z, value]` along the car, front to rear.
  */
 import { ARCH, assemble, curve, type Detail, FRONT, frontArms, type Line, RADIUS, REAR } from './chassis.ts';
@@ -83,23 +83,28 @@ function tub(part: Part, near: boolean): void {
   part.cap('Trim', [last, [0, last[1], last[2]], [0, COCKPIT.floor, last[2]], floor.at(-1)!], [0, 0, 1]);
   part.skin('Trim', floor.map((p) => [p, [0, p[1], p[2]]]));
 
-  // The screen: a long bubble from the nose to just over the helmet, open above the driver's head, with a dark rim.
-  // Its foot, its shoulder and its middle, front to rear.
+  // The screen: a long bubble from the nose up to just above the helmet. It ends ahead of the driver's head (Luke).
+  // Its foot follows the bodywork, a little sunk into it, and starts right at the opening: paint seen through it looks like a gap.
+  const deck = (z: number): Vec3 => {
+    const i = at.findIndex((next) => next <= z);
+    const [a, b] = [rows[i - 1]![4]!, rows[i]![4]!];
+    const t = (a[2] - z) / (a[2] - b[2]);
+    return [a[0] + (b[0] - a[0]) * t - 0.004, a[1] + (b[1] - a[1]) * t - 0.008, z];
+  };
+  const [tip, second, third, end] = [deck(COCKPIT.front + 0.008), deck(0.62), deck(0.4), deck(0.2)];
   const bubble: Vec3[][] = [
-    [[0.205, 0.538, 0.98], [0.13, 0.545, 1], [0, 0.548, 1.01]],
-    [[0.24, 0.578, 0.74], [0.165, 0.67, 0.74], [0, 0.71, 0.75]],
-    [[0.255, 0.625, 0.48], [0.18, 0.79, 0.48], [0, 0.855, 0.49]],
-    [[0.262, 0.645, 0.24], [0.175, 0.885, 0.2], [0, 0.965, 0.24]],
+    [tip, [0.13, tip[1], tip[2] + 0.002], [0, tip[1], tip[2] + 0.004]],
+    [second, [0.165, 0.73, 0.64], [0, 0.785, 0.66]],
+    [third, [0.178, 0.86, 0.4], [0, 0.93, 0.43]],
+    [end, [0.18, 0.89, 0.285], [0, 0.97, 0.33]],
   ];
-  const sides: Vec3[][] = [[[0.262, 0.655, 0], [0.225, 0.8, -0.01]], [[0.262, 0.667, -0.235], [0.25, 0.7, -0.235]]];
-  const front = near ? bubble : [bubble[0]!, bubble[3]!];
-  part.skin('Screen', front);
-  part.skin('Screen', [front.at(-1)!.slice(0, 2), ...(near ? sides : sides.slice(1))]);
+  part.skin('Screen', near ? bubble : [bubble[0]!, bubble[3]!]);
   if (near) {
-    const edge = [...front.at(-1)!.slice(1).toReversed(), ...sides.map((s) => s[1]!)];
-    const lower = edge.map(([x, y, z]): Vec3 => [x + 0.006, y - 0.028, z + 0.022]);
-    part.skin('Trim', [edge, lower], true);
+    // Its dark rear edge, seen from both sides.
+    const edge = bubble[3]!;
+    const lower = edge.map(([x, y, z]): Vec3 => [x, y - 0.012, z + 0.026]);
     part.skin('Trim', [edge, lower]);
+    part.skin('Trim', [edge, lower], true);
   }
 }
 
