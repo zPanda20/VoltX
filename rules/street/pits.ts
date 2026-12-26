@@ -2,19 +2,19 @@
  * The pit lane: a speed limit, one box for each team, and repairs that take time. The two cars of a team share a box,
  * so the second waits behind the first. Tracks without a branch called `pit` have no stops.
  */
-import { TICK, type Car, type DriveTarget, type Race } from 'race-manager-3d-engine';
+import { TICK, type Car, type DriveTarget, type Race, type RacingLine } from 'race-manager-3d-engine';
 import config from '../../config/street.json' with { type: 'json' };
 import { repairTime, slowed, whole } from './damage.ts';
-import { losesALap } from './energy.ts';
+import { losesALap, racingOn, secondsFor } from './energy.ts';
 import type { StreetCar, StreetRace } from './index.ts';
 
-const { vehicle, pit: numbers } = config;
+const { vehicle, asphalt, pit: numbers } = config;
 
 type R = Race<StreetCar, StreetRace>;
 type C = Car<StreetCar>;
 
 interface PitLane {
-  boxes: { from: number; spacing: number; side: number };
+  boxes: { from: number; spacing: number; count: number; side: number };
   limit: { from: number; to: number };
 }
 const laneOf = (race: R): PitLane => {
@@ -29,10 +29,55 @@ function boxAt(race: R, car: C): number {
   return from + teams.indexOf(car.entry.driver.team) * spacing;
 }
 
+/**
+ * What a stop loses on this track before anyone touches the car: a drive through the pit lane on paper, to a halt at
+ * the middle box, and back up to speed, against driving past.
+ */
+export function pitLoss(race: R, car: C): number {
+  const branch = race.track.branch('pit');
+  if (!branch) return Infinity;
+  const { main, pit } = car.lines.lines as { main: RacingLine; pit: RacingLine };
+  const { zones } = race.state.energy!;
+  const speeds: number[] = [];
+  const at: number[] = [];
+  const lap = secondsFor(main, zones, 0, (i, v, seconds) => {
+    speeds[i] = v;
+    at[i] = seconds;
+  });
+  const count = main.vCap.length;
+  const h = main.path.length / count;
+  const [out, back] = [branch.out, branch.in].map(({ mainS }) => Math.round(mainS / h) % count) as [number, number];
+
+  // The pit lane, with its limit and a stop. Seen from the back, each place allows what the next one can brake from.
+  const { boxes, limit } = laneOf(race);
+  const step = pit.path.length / pit.vCap.length;
+  const box = Math.round((boxes.from + (boxes.spacing * boxes.count) / 2) / step);
+  const caps = Array.from(pit.vCap, (cap, i) => (i === box ? 0 : i * step > limit.from && i * step < limit.to ? Math.min(cap, numbers.speed) : cap));
+  for (let i = caps.length - 2; i >= 0; i--) caps[i] = Math.min(caps[i]!, Math.sqrt(caps[i + 1]! * caps[i + 1]! + 2 * asphalt.brake * 0.8 * step));
+  let v = Math.min(speeds[out]!, caps[0]!);
+  let seconds = 0;
+  for (let i = 1; i < caps.length; i++) {
+    const to = Math.min(caps[i]!, Math.sqrt(v * v + 2 * vehicle.accel * (1 - (v / vehicle.maxSpeed) * (v / vehicle.maxSpeed)) * step));
+    seconds += (2 * step) / Math.max(1, v + to);
+    v = to;
+  }
+  seconds -= (at[back]! - at[out]! + lap) % lap;
+  // And until it is as fast as the others again.
+  for (let k = 0; k < count; k++) {
+    const i = (back + k) % count;
+    const next = (i + 1) % count;
+    if (v >= speeds[i]! - 0.2) break;
+    const to = Math.min(racingOn(main, zones, i, v), main.vCap[next]!);
+    seconds += (2 * h) / (v + to) - (2 * h) / (speeds[i]! + speeds[next]!);
+    v = to;
+  }
+  return seconds;
+}
+
 /** What staying out and what stopping costs this driver by the flag, in seconds. */
 export function choice(race: R, car: C): { stay: number; stop: number } {
   const lapsLeft = race.setup.laps - car.progress / race.lapLength;
-  return { stay: losesALap(race.state.energy!, slowed(car)) * lapsLeft, stop: numbers.lane + numbers.stand + repairTime(car) };
+  return { stay: losesALap(race.state.energy!, slowed(car)) * lapsLeft, stop: race.state.pitLoss + numbers.stand + repairTime(car) };
 }
 
 /** A stop pays if what is broken would cost more until the flag. */

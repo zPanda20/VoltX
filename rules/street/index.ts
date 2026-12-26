@@ -10,7 +10,7 @@ import { drawStart, type Car, type Race, type RulesPlugin } from 'race-manager-3
 import config from '../../config/street.json' with { type: 'json' };
 import { contact, packParts, partsSlow, slowed, whole, type Parts } from './damage.ts';
 import { canLeanOn, leanings, leanInto, startLeaning, type Leaning } from './lean.ts';
-import { driveInPit, stops, wantsRepair } from './pits.ts';
+import { driveInPit, pitLoss, stops, wantsRepair } from './pits.ts';
 import { driving, inFinale, lifts, mapEnergy, powerOf, toPassing, PLANS, rolling, useEnergy, type EnergyMap, type EnergyPlan } from './energy.ts';
 
 const { vehicle, asphalt, knobs, paceSpread } = config;
@@ -50,6 +50,8 @@ export interface StreetCar {
 export interface StreetRace {
   /** Worked out in the first step. */
   energy: EnergyMap | null;
+  /** Seconds a stop costs on this track, without the standing (pits.ts). */
+  pitLoss: number;
 }
 
 /** Would it go for the car ahead here? */
@@ -60,7 +62,7 @@ const attacks = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>, other: 
 export const street: RulesPlugin<StreetCar, StreetRace> = {
   id: 'voltx-street',
   // Change this whenever the same race would come out differently.
-  version: '4',
+  version: '5',
   vehicle,
   surfaces: { asphalt },
   knobs,
@@ -72,7 +74,7 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
   lapSeconds: 105,
   maxLapSeconds: 240,
 
-  createState: () => ({ energy: null }),
+  createState: () => ({ energy: null, pitLoss: Infinity }),
   setupCar: ({ entry, rng }) => ({
     pace: { asphalt: 1 + (paceSpread * (entry.driver.ratings.pace - 75)) / 25 },
     grip: { asphalt: 1 },
@@ -83,7 +85,10 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
   }),
 
   beforeTick(race) {
-    race.state.energy ??= mapEnergy(race.cars[0]!.lines.lines.main!, race.setup.laps);
+    if (!race.state.energy) {
+      race.state.energy = mapEnergy(race.cars[0]!.lines.lines.main!, race.setup.laps);
+      race.state.pitLoss = pitLoss(race, race.cars[0]!);
+    }
     for (const car of race.cars) useEnergy(race, car);
     leanings(race);
     stops(race);

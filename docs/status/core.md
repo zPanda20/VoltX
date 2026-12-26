@@ -8,19 +8,19 @@
 - Energy, the tow, lift and coast, and passes into heavy corners (`docs/street-rules.md`). `npm run drama` measures them on Monaco, which is the test track (Luke). All targets are met at Monaco.
 - Leaning needed an engine change, released as v0.6.0: see `docs/street-rules.md`.
 - The hip check, contact that breaks six parts, and repairs in the pits that take time (Luke).
-- The page has a menu for the track: Monaco, or Tempelhof in both directions (the patch from `docs/requests/tracks.md`).
+- The page has a menu for the track: Monaco, Bern, or Tempelhof in both directions (the patches from `docs/requests/tracks.md`).
+- The page shows bent and broken parts on every chassis that has a `-parts.glb` (`docs/requests/cars.md`): the Spark so far.
 
 ## Next
-- Showing the damage: the Cars lane models the parts (`docs/requests/core.md`), then the viewer reads the `damage` channel.
 - Does the back of the grid have a chance? At Monaco the winner nearly always starts in the first four rows.
 - A car that breaks something in the last laps only loses speed. A stop is seldom worth it in five laps.
 - The choice of plan and the energy calls (save, hold, attack): drivers draw their plan at random for now. `lean` and `box` work.
 
 ## Good to know
-- Races are five laps (Luke): 10.3 minutes at Monaco, 7.4 at Tempelhof.
-- The numbers are tuned on Monaco. On Tempelhof they pass too, except 7.5 cars instead of 8 close at three quarters counterclockwise.
+- Races are five laps (Luke): 10.3 minutes at Monaco, 8.0 at Bern, 7.4 at Tempelhof.
+- The numbers are tuned on Monaco. At Bern and Tempelhof they pass too, except 7.7 cars instead of 8 close at three quarters at Tempelhof counterclockwise.
 - The lift is counted from the speed: from the last moment on power to where braking starts, at corners that take 28 m/s or more. `npm run drama` prints it for all corners too.
 - The finish is quiet: over a quarter of a race's overtakes, but less than one change of the lead at Monaco.
 - Change `version` in `rules/street/index.ts` whenever the same race would come out differently.
-- In the browser console, `voltx.goTo(40)` stops the clock and moves on to 40 s, for screenshots.
+- In the browser console, `voltx.goTo(40)` stops the clock and moves on to 40 s, for screenshots, and `voltx.goTo(40, 6)` looks at the seventh car on the grid.
 - Luke says the page runs smoothly on a laptop. The cloud machine has no graphics card to measure it.

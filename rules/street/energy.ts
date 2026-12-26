@@ -123,23 +123,31 @@ export function mapEnergy(line: RacingLine, laps: number): EnergyMap {
 
 /**
  * Seconds for a lap on paper at racing power, by a car that is this share slower. Where the track asks for power, what
- * is broken hardly matters; in corners it does.
+ * is broken hardly matters; in corners it does. `each` sees every sample: the speed there and the seconds so far.
  */
-function secondsFor(line: RacingLine, zones: Zone[], slower: number): number {
+export function secondsFor(line: RacingLine, zones: Zone[], slower: number, each?: (i: number, v: number, seconds: number) => void): number {
   const count = line.vCap.length;
   const h = line.path.length / count;
   let v = 0;
   let seconds = 0;
   for (let k = 0; k < 2 * count; k++) {
     const i = k % count;
-    const climb = G * (line.slopes?.climb[i] ?? 0);
-    const rolls = zoneAt(zones, i * h, v, numbers.leastLift, line.path.length);
-    const push = rolls ? -drag(v) - climb : numbers.power * vehicle.accel * (1 - (v / vehicle.maxSpeed) * (v / vehicle.maxSpeed));
-    const to = Math.min(Math.sqrt(Math.max(1, v * v + 2 * push * h)), line.vCap[(i + 1) % count]! * (1 - slower));
-    if (k >= count) seconds += (2 * h) / (v + to);
+    if (k === count) seconds = 0;
+    if (k >= count) each?.(i, v, seconds);
+    const to = Math.min(racingOn(line, zones, i, v), line.vCap[(i + 1) % count]! * (1 - slower));
+    seconds += (2 * h) / (v + to);
     v = to;
   }
   return seconds;
+}
+
+/** The speed one sample on at racing power, corners left aside. */
+export function racingOn(line: RacingLine, zones: Zone[], i: number, v: number): number {
+  const h = line.path.length / line.vCap.length;
+  const climb = G * (line.slopes?.climb[i] ?? 0);
+  const rolls = zoneAt(zones, i * h, v, numbers.leastLift, line.path.length);
+  const push = rolls ? -drag(v) - climb : numbers.power * vehicle.accel * (1 - (v / vehicle.maxSpeed) * (v / vehicle.maxSpeed));
+  return Math.sqrt(Math.max(1, v * v + 2 * push * h));
 }
 
 /** Seconds a lap that this much less speed costs on this track. */
