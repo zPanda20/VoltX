@@ -4,7 +4,7 @@
  * Built as its left half. The numbers are `[z, value]` along the car, front to rear.
  */
 import { aroundWheel, cockpit, engineCover, floor, liner, lines, mirror, openTail, screen } from './bodywork.ts';
-import { ARCH, assemble, type Detail, FRONT, frontArms, REAR } from './chassis.ts';
+import { ARCH, assemble, type Detail, FRONT, frontArms, RADIUS, REAR } from './chassis.ts';
 import { driver } from './driver.ts';
 import { type CarNode, middle, Part, type Vec3 } from './mesh.ts';
 
@@ -118,14 +118,14 @@ function frontWing(part: Part, near: boolean): void {
   };
   // The lowest one crosses the car. Two more climb behind it on either side of the nose, into the wheel covers.
   if (!near) return wing('Paint', 'Paint2', [[0, 2.4, 0.065, 2.1, 0.1], [0.8, 2.27, 0.08, 2.0, 0.15]]);
-  wing('Paint', 'Paint2', [[0, 2.4, 0.06, 2.14, 0.085], [0.36, 2.4, 0.06, 2.12, 0.095], [0.845, 2.235, 0.085, 1.99, 0.16]]);
+  wing('Paint', 'Paint2', [[0, 2.4, 0.06, 2.14, 0.085], [0.36, 2.4, 0.06, 2.12, 0.095], [0.805, 2.249, 0.083, 2.001, 0.154]]);
   wing('Paint2', 'Paint2', [[0.2, 2.17, 0.13, 2.0, 0.2], [0.76, 2.06, 0.18, 1.88, 0.29]]);
   wing('Paint', 'Paint', [[0.24, 2.02, 0.22, 1.9, 0.262], [0.7, 1.93, 0.285, 1.79, 0.35]]);
 }
 
 const DECK_ROWS = [-1.2, -1.6, -2.0, -2.22];
-/** The outer edge of the deck reaches a little into the wheel cover. */
-const deckEdge = (z: number): Vec3 => [SHIELD.inner(z) + 0.02, SHIELD.deck(z), z];
+/** The outer edge of the deck reaches a little into the wheel cover, and hardly at the open end, where it would show. */
+const deckEdge = (z: number): Vec3 => [SHIELD.inner(z) + (z < -2.2 ? 0.004 : 0.02), SHIELD.deck(z), z];
 
 /** The side pod, from the inlet to where it tucks in behind the shield, and the deck from there to the tail. */
 function pods(part: Part, near: boolean): void {
@@ -159,6 +159,9 @@ function pods(part: Part, near: boolean): void {
   }
 }
 
+/** How far out the dark wall between the rear wheel and the car stands. */
+const WHEEL_WALL = 0.525;
+
 /** Gives back the last row of its skin. */
 function rearCover(part: Part, near: boolean): Vec3[] {
   const { arch, rows } = aroundWheel(near ? [-0.92, -1.04] : [-0.92], REAR.z, near ? [-2.02, -2.12, -2.22] : [-2.22], SHIELD.hem, near);
@@ -179,13 +182,13 @@ function rearCover(part: Part, near: boolean): Vec3[] {
     return [deck, [deck[0], 0.09, lean(0.09, rows[i]![0])]];
   }));
   if (near) part.cap('Trim', [[0.5, 0.08, -0.95], [0.5, 0.45, -1.05], [0.5, 0.45, -1.178], [0.5, 0.08, -1.178]], [1, 0, 0]); // Behind the gap.
-  liner(part, arch, () => 0.525, SHIELD.side, SHIELD.hem);
+  liner(part, arch, () => WHEEL_WALL, SHIELD.side, SHIELD.hem);
   const back = arch.at(-1)![0] - 0.004;
   if (near) {
-    part.cap('Trim', [[0.525, 0.16, back], [0.86, 0.16, back], [0.86, 0.45, back], [0.525, 0.45, back]], [0, 0, -1]);
+    part.cap('Trim', [[WHEEL_WALL, 0.16, back], [0.86, 0.16, back], [0.86, 0.45, back], [WHEEL_WALL, 0.45, back]], [0, 0, -1]);
     part.skin('Trim', skin.slice(rows.findLastIndex(([z]) => z >= REAR.z - ARCH)).map((row) => [row[0]!, row[1]!].map(([x, y, z]): Vec3 => [x - 0.008, y, z])), true);
   }
-  part.cap('Trim', [[0.525, 0.1, arch[0]![0]], ...arch.map(([z, y]): Vec3 => [0.525, y, z]), [0.525, 0.1, arch.at(-1)![0]]], [1, 0, 0]);
+  part.cap('Trim', [[WHEEL_WALL, 0.1, arch[0]![0]], ...arch.map(([z, y]): Vec3 => [WHEEL_WALL, y, z]), [WHEEL_WALL, 0.1, arch.at(-1)![0]]], [1, 0, 0]);
   return skin.at(-1)!;
 }
 
@@ -265,11 +268,13 @@ export function bruiserParts(): CarNode[] {
     const angle = ([x, y]: Vec3) => Math.atan2(y - cy, x - cx);
     part.cap('Trim', corners.toSorted((a, b) => angle(a) - angle(b)).map(([x, y, z]): Vec3 => [x * size, cy + (y - cy) * size, z - out * INSET]), [0, 0, out]);
   };
-  /** An upright wall along the car, hanging from `top`. `out`: whether it is seen from the wheel's side or from the middle. */
-  const wall = (part: Part, top: readonly Vec3[], foot: number, out: 1 | -1) => {
+  /**
+   * An upright wall along the car, hanging from `top`. `out`: whether it is seen from the wheel's side or from the middle.
+   * A wall seen from both sides is two, a millimeter apart, so that neither shows through the other. */
+  const wall = (part: Part, top: readonly Vec3[], foot: (z: number) => number, out: 1 | -1) => {
     for (let i = 1; i < top.length; i++) {
-      const [a, b] = [top[i - 1]!, top[i]!].map(([x, y, z]): Vec3 => [x - INSET, y - INSET, z]) as [Vec3, Vec3];
-      part.cap('Trim', [[a[0], foot, a[2]], a, b, [b[0], foot, b[2]]], [out, 0, 0]);
+      const [a, b] = [top[i - 1]!, top[i]!].map(([x, y, z]): Vec3 => [x - INSET + out * 0.0005, y - INSET, z]) as [Vec3, Vec3];
+      part.cap('Trim', [[a[0], foot(a[2]), a[2]], a, b, [b[0], foot(b[2]), b[2]]], [out, 0, 0]);
     }
   };
 
@@ -285,9 +290,24 @@ export function bruiserParts(): CarNode[] {
   // The rear wheel cover. The dark end wall of the car runs on behind it, down to the diffuser. That goes with the tail, or it would hang in the air.
   const [endUpper, endWall] = endCover.cut(1, 0.29);
   const coverRear = make().add(shell).add(endUpper);
+  // The dark wall beside the wheel, seen from the middle too: it shows there when the cover is bent.
+  const dark = shell.faces.get('Trim')!;
+  for (let i = 0; i < dark.length; i += 3) {
+    const [a, b, c] = dark.slice(i, i + 3).map(([x, y, z]): Vec3 => [x - 0.001, y, z]) as [Vec3, Vec3, Vec3];
+    if ([a, b, c].every(([x]) => Math.abs(x - WHEEL_WALL + 0.001) < 1e-9)) coverRear.wound('Trim', a, c, b);
+  }
   // Its inside behind the wheel, below the deck.
-  const behind = [REAR.z - ARCH, -2.0, -2.1, inside[2]].map((z): Vec3 => [SHIELD.inner(z) + INSET, SHIELD.deck(z), z]);
-  for (const out of [1, -1] as const) wall(coverRear, behind, 0.29, out);
+  const open = inside[2] + 0.13;
+  const lip = () => 0.29;
+  const low = () => 0.1;
+  const arch = REAR.z - ARCH;
+  const behind = [arch + 0.02, arch, -2.0, open, open - 1e-3, inside[2]].map((z): Vec3 => [SHIELD.inner(z) + INSET, SHIELD.deck(z), z]);
+  for (const out of [1, -1] as const) wall(coverRear, behind, (z) => (z > arch ? RADIUS : z >= open ? SHIELD.hem(z) : lip()), out);
+
+  // A strip further down on that end wall, or light shows between it and the tail's part when one of them is bent.
+  const ends = endUpper.cornersAt(1, 0.29).map(([x]) => x);
+  const [from, to, deep] = [Math.min(...ends), Math.max(...ends), open + INSET];
+  coverRear.cap('Trim', [[from, SHIELD.hem(open), deep], [to, SHIELD.hem(open), deep], [to, 0.3, deep], [from, 0.3, deep]], [0, 0, -1]);
 
   /** The end of the middle of the car: under the deck, and the engine cover on top of it. */
   const engineCut = engineTail.cornersAt(2, CUT.tail);
@@ -301,8 +321,8 @@ export function bruiserParts(): CarNode[] {
   // The tail, with the rear wing: everything behind the rear wheels but the covers.
   const tail = make((p) => rearWing(p, true)).add(deckTail).add(endTail).add(endWall).add(engineTail).add(floorTail);
   bulkhead(tail, 1);
-  wall(tail, [CUT.tail, -2.0, inside[2] + 0.13].map(deckEdge), 0.1, 1);
-  for (const out of [1, -1] as const) wall(tail, [inside[2] + 0.13, inside[2]].map(deckEdge), 0.29, out);
+  wall(tail, [CUT.tail, -2.0, open].map(deckEdge), low, 1);
+  for (const out of [1, -1] as const) wall(tail, [open, inside[2]].map(deckEdge), lip, out);
   // The struts reach deeper into the engine cover, or they would hang over it when the tail is bent.
   tail.slab('Trim', STRUT_FOOT, STRUT_FOOT.map(([x, y, z]): Vec3 => [x, y - 0.09, z]));
   // The wing's end plates stand on the wheel covers. This stay holds them when a cover is gone; until then it is hidden in there.
@@ -312,7 +332,7 @@ export function bruiserParts(): CarNode[] {
   // Without the nose: the bulkhead.
   close(core, noseCut, 1);
   // Without a rear cover: the side of the car beside the wheel.
-  wall(core, [REAR.z + ARCH, -1.4, -1.6, CUT.tail].map(deckEdge), 0.1, 1);
+  wall(core, [REAR.z + ARCH, -1.4, -1.6, CUT.tail].map(deckEdge), low, 1);
   const [outer, top, front] = deckEdge(REAR.z + ARCH);
   core.cap('Trim', [[0.5, 0.08, front], [outer - INSET, 0.08, front], [outer - INSET, top - INSET, front], [0.5, top - INSET, front]], [0, 0, 1]);
   // Without the tail: the bulkhead.
