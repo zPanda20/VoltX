@@ -13,7 +13,7 @@
 - Places for makers' badges on the body, once `data/makes.json` exists.
 
 ## Good to know
-- The arrow has a low screen and a roll hoop and no halo, like the car in the photo. That was a choice of the builder, not of Luke.
+- Luke's review of the arrow (December 26): the rear is good, so keep it. The first nose was too thin and pointed like a pencil: it must be wide and flat. The windscreen must reach far forward and stand higher than the helmet. No halo.
 - At full lock (0.55 rad) the front wheels turn out past the covers, through the open wheel arch. They don't cut through the paint.
 - Both models are at the top of their triangle limits (3,500 and 800): the driver alone is 566.
 - To look for holes: draw every mesh a second time with a bright `BackSide` material. The near car shows only hairlines; the far one still has a few dark gaps that don't show from a distance.

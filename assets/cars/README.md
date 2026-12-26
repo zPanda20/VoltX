@@ -4,7 +4,7 @@ Three chassis are planned. They share the size, the wheels, the driver and the l
 
 | Name here | Maker (docs only) | Shape | Model |
 |---|---|---|---|
-| `arrow` | Spark | Slim pointed nose, flowing wheel covers | Done |
+| `arrow` | Spark | Slim flat nose, front wing that climbs into flowing wheel covers, long screen | Done |
 | `bruiser` | Lola | Wide blunt nose, boxy side pods, one big rear wing | Not started |
 | `delta` | Dallara | Split nose, twin tail fins, rear covers joined by a bridge | Not started |
 
@@ -14,7 +14,7 @@ The files, nodes and code use shape names only. Makers' names, logos and badges 
 
 | File | |
 |---|---|
-| `arrow.glb` | The car, 3,496 triangles, no textures |
+| `arrow.glb` | The car, 3,492 triangles, no textures |
 | `arrow-far.glb` | The same shape for far away, 800 triangles |
 | `cars.ts` | What the engine needs to know: `carSpec(chassis)`, the shared size and the livery box |
 | `build/chassis.ts` | What all three share: materials, wheels, front suspension |
@@ -34,11 +34,12 @@ Never edit a `.glb` by hand. Change the numbers, then run `npx tsx assets/cars/b
 | Name | On |
 |---|---|
 | `Paint` | Team color 1, most of the body |
-| `Paint2` | Team color 2: nose tip, front wing, spine, mirrors. See below |
+| `Paint2` | Team color 2: front edge of the wing, spine, mirrors. See below |
 | `Helmet` | The driver's helmet, kept apart so that each driver can get a color. See below |
+| `Screen` | The windscreen, see-through and drawn on both sides |
 | `Glass`, `Trim`, `Metal`, `Accent`, `Taillight`, `Tire`, `Rim` | The rest |
 
-- **`Paint2` often doesn't show.** A livery covers `Paint` and `Paint2` alike, and so does the design the engine makes for a car without one. The colored nose tip and spine in the picture only appear where a livery is transparent.
+- **`Paint2` often doesn't show.** A livery covers `Paint` and `Paint2` alike, and so does the design the engine makes for a car without one. The colored wing edge and spine in the picture only appear where a livery is transparent.
 - **All helmets are the same color for now.** The engine shares this material between all cars from one model. A color for each driver needs a change in the engine, or a copy of the material for each car in the game.
 
 Each material on each node is a draw call, so think twice before adding one.

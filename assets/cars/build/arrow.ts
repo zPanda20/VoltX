@@ -1,6 +1,6 @@
 /**
- * The arrow: a slim pointed nose on a front wing swept back like an arrowhead, wheel covers that flow into the body,
- * and one long spine from the roll hoop to the tail. No halo and no rear wing: a low wrap-around screen instead.
+ * The arrow: a slim flat nose on a front wing that sweeps back and up into the wheel covers, wheel covers that flow into the body,
+ * and one long spine from the roll hoop to the tail. No halo and no rear wing: a long screen that rises over the helmet instead.
  * Built as its left half. The numbers are `[z, value]` along the car, front to rear.
  */
 import { ARCH, assemble, curve, type Detail, FRONT, frontArms, type Line, RADIUS, REAR } from './chassis.ts';
@@ -11,12 +11,12 @@ const lines = <K extends string>(all: Record<K, Line>) => Object.fromEntries(Obj
 
 /** The nose and the tub: the underside, the widest place and the flat top. */
 const TUB = lines({
-  bottom: [[2.4, 0.115], [1.9, 0.125], [1.2, 0.1], [0.6, 0.07], [-0.24, 0.07]],
-  waist: [[2.4, 0.04], [2.1, 0.095], [1.5, 0.165], [0.9, 0.25], [0.5, 0.31], [-0.24, 0.32]],
-  topX: [[2.4, 0.022], [2.1, 0.065], [1.5, 0.125], [0.9, 0.19], [0.5, 0.255], [-0.24, 0.26]],
-  top: [[2.4, 0.165], [2.1, 0.27], [1.5, 0.43], [0.9, 0.56], [0.5, 0.63], [-0.24, 0.67]],
+  bottom: [[2.4, 0.115], [1.9, 0.14], [1.2, 0.11], [0.6, 0.07], [-0.24, 0.07]],
+  waist: [[2.4, 0.15], [2.1, 0.168], [1.5, 0.2], [0.9, 0.27], [0.5, 0.31], [-0.24, 0.32]],
+  topX: [[2.4, 0.135], [2.1, 0.15], [1.5, 0.175], [0.9, 0.225], [0.5, 0.255], [-0.24, 0.26]],
+  top: [[2.4, 0.185], [2.1, 0.262], [1.5, 0.405], [0.9, 0.545], [0.5, 0.63], [-0.24, 0.67]],
 });
-const COCKPIT = { front: 0.62, rear: -0.24, floor: 0.42 };
+const COCKPIT = { front: 0.94, rear: -0.24, floor: 0.42 };
 
 /** The front wheel covers. */
 const COVER = lines({
@@ -66,13 +66,13 @@ function liner(part: Part, arch: Row[], inner: (z: number) => number, side: (z: 
 }
 
 function tub(part: Part, near: boolean): void {
-  const at = near ? [2.4, 2.25, 2.1, 1.85, 1.6, 1.35, 1.1, 0.85, COCKPIT.front, 0.34, 0.05, COCKPIT.rear] : [2.4, 2.1, COCKPIT.front, COCKPIT.rear];
+  const at = near ? [2.4, 2.1, 1.75, 1.35, 1.1, COCKPIT.front, 0.62, 0.34, 0.05, COCKPIT.rear] : [2.4, 2.1, COCKPIT.front, COCKPIT.rear];
   const rows = at.map((z): Vec3[] => {
     const [low, high, wide, top] = [TUB.bottom(z), TUB.top(z), TUB.waist(z), TUB.topX(z)];
     return [[0, low, z], [wide * 0.75, low, z], [wide, low + (high - low) * 0.42, z], [(wide + top) / 2 + 0.012, low + (high - low) * 0.8, z], [top, high, z], [0, high, z]];
   });
-  part.skin((row, side) => (side === 0 ? 'Trim' : side === 4 && at[row]! <= COCKPIT.front ? null : at[row + 1]! >= 2 ? 'Paint2' : 'Paint'), rows);
-  part.cap('Paint2', rows[0]!, [0, 0, 1]);
+  part.skin((row, side) => (side === 0 ? 'Trim' : side === 4 && at[row]! <= COCKPIT.front ? null : 'Paint'), rows);
+  part.cap('Paint', rows[0]!, [0, 0, 1]);
 
   // Down into the cockpit.
   const rim = rows.filter((_, i) => at[i]! <= COCKPIT.front).map((r) => r[4]!);
@@ -83,16 +83,24 @@ function tub(part: Part, near: boolean): void {
   part.cap('Trim', [last, [0, last[1], last[2]], [0, COCKPIT.floor, last[2]], floor.at(-1)!], [0, 0, 1]);
   part.skin('Trim', floor.map((p) => [p, [0, p[1], p[2]]]));
 
-  // The screen, wrapped round the front of the opening.
-  const foot: Vec3[] = near ? [[0, 0.605, 0.72], [0.13, 0.605, 0.66], [0.225, 0.62, 0.42], [0.262, 0.65, 0.02]] : [[0, 0.605, 0.72], [0.2, 0.61, 0.55], [0.262, 0.65, 0.02]];
-  const edge: Vec3[] = near ? [[0, 0.79, 0.44], [0.095, 0.787, 0.4], [0.18, 0.775, 0.24], [0.245, 0.7, -0.04]] : [[0, 0.79, 0.44], [0.15, 0.78, 0.3], [0.245, 0.7, -0.04]];
-  foot.slice(1).forEach((p, i) => {
-    const corners = [foot[i]!, p, edge[i + 1]!, edge[i]!];
-    const out: Vec3 = [corners[0]![0] + p[0], 0.4, i === foot.length - 2 ? 0 : 1];
-    part.cap('Glass', corners, out);
-    // The inside, a finger's width in, so that the two never flicker through each other.
-    if (near) part.cap('Glass', corners.map(([x, y, z]): Vec3 => [x * 0.97, y, z - 0.012]), [-out[0], -out[1], -out[2]]);
-  });
+  // The screen: a long bubble from the nose to just over the helmet, open above the driver's head, with a dark rim.
+  // Its foot, its shoulder and its middle, front to rear.
+  const bubble: Vec3[][] = [
+    [[0.205, 0.538, 0.98], [0.13, 0.545, 1], [0, 0.548, 1.01]],
+    [[0.24, 0.578, 0.74], [0.165, 0.67, 0.74], [0, 0.71, 0.75]],
+    [[0.255, 0.625, 0.48], [0.18, 0.79, 0.48], [0, 0.855, 0.49]],
+    [[0.262, 0.645, 0.24], [0.175, 0.885, 0.2], [0, 0.965, 0.24]],
+  ];
+  const sides: Vec3[][] = [[[0.262, 0.655, 0], [0.225, 0.8, -0.01]], [[0.262, 0.667, -0.235], [0.25, 0.7, -0.235]]];
+  const front = near ? bubble : [bubble[0]!, bubble[3]!];
+  part.skin('Screen', front);
+  part.skin('Screen', [front.at(-1)!.slice(0, 2), ...(near ? sides : sides.slice(1))]);
+  if (near) {
+    const edge = [...front.at(-1)!.slice(1).toReversed(), ...sides.map((s) => s[1]!)];
+    const lower = edge.map(([x, y, z]): Vec3 => [x + 0.006, y - 0.028, z + 0.022]);
+    part.skin('Trim', [edge, lower], true);
+    part.skin('Trim', [edge, lower]);
+  }
 }
 
 function frontCover(part: Part, near: boolean): void {
@@ -113,10 +121,10 @@ function frontCover(part: Part, near: boolean): void {
   part.skin('Trim', skin.slice(rows.findLastIndex(([z]) => z >= FRONT.z - ARCH)).map((row) => [row.at(-1)!, row[0]!]));
 
   // The shoulder that carries it: it widens towards the nose and runs down along it to the foot of the screen.
-  // How far out, then where its front and its rear edge are.
-  const shoulder = [[0.58, 1.66, 0.728, 1.2, 0.728], [0.44, 1.54, 0.67, 1.03, 0.69], [0.3, 1.47, 0.565, 0.83, 0.64], [0.14, 1.46, 0.425, 0.62, 0.59]] as const;
+  // How far out (its foot runs along the nose, so that is further at the rear), then where its front and its rear edge are.
+  const shoulder = [[0.58, 1.66, 0.728, 1.2, 0.728], [0.44, 1.54, 0.67, 1.03, 0.69], [0.3, 1.47, 0.55, 0.84, 0.592], [0.17, 1.47, 0.38, 0.72, 0.53]] as const;
   const blade = (near ? shoulder : [[0.58, 1.66, 0.69, 1.2, 0.66] as const, shoulder[3]]).map(([x, lead, low, trail, high]): Vec3[] => {
-    const at = (t: number, dy: number): Vec3 => [x, low + (high - low) * t + dy, lead + (trail - lead) * t];
+    const at = (t: number, dy: number): Vec3 => [x < 0.2 ? x + 0.065 * t : x, low + (high - low) * t + dy, lead + (trail - lead) * t];
     return [at(0, 0), at(0.25, 0.016), at(1, 0), at(0.25, -0.03)];
   });
   part.cap('Paint', blade[0]!, [1, 0, 0]);
@@ -124,16 +132,12 @@ function frontCover(part: Part, near: boolean): void {
 }
 
 function frontWing(part: Part, near: boolean): void {
-  // Swept back in one line from the nose's tip to the corners.
-  const at = [[0, 2.385, 2.12, 0.085], [0.6, 2.225, 1.94, 0.08], [0.845, 2.13, 1.95, 0.09]] as const;
-  const section = at.map(([x, lead, trail, y]): Vec3[] => [[x, y, lead], [x, y + 0.03, lead - (lead - trail) * 0.3], [x, y + 0.012, trail], [x, y - 0.018, lead - (lead - trail) * 0.4]]);
-  for (let i = 1; i < section.length; i++) part.band('Paint2', section[i - 1]!, section[i]!);
-  part.cap('Paint2', section[2]!, [1, 0, 0]);
-  if (!near) return;
-  // A flap behind it, between nose and cover.
-  const flap = [[0.1, 2.12, 1.95, 0.15], [0.68, 2.05, 1.93, 0.17]] as const;
-  const [a, b] = flap.map(([x, lead, trail, y]): Vec3[] => [[x, y, lead], [x, y + 0.05, (lead + trail) / 2], [x, y + 0.075, trail], [x, y + 0.03, (lead + trail) / 2]]);
-  part.band('Paint', a!, b!);
+  // It leaves the nose low, reaches its foremost point, then sweeps back and climbs into the wheel cover.
+  // How far out, the front edge, the rear edge.
+  const at = [[0.12, 2.34, 0.09, 2.06, 0.16], [0.34, 2.395, 0.065, 2.09, 0.135], [0.62, 2.27, 0.08, 1.98, 0.24], [0.78, 2.17, 0.1, 1.9, 0.44]] as const;
+  const section = at.filter((_, i) => near || i !== 2).map(([x, lead, low, trail, high]): Vec3[] => [[x, low, lead], [x, low + 0.03, lead - 0.012], [x, high, trail], [x, high - 0.05, trail + 0.02]]);
+  for (let i = 1; i < section.length; i++) part.band((side) => (side === 1 ? 'Paint' : side === 0 ? 'Paint2' : 'Trim'), section[i - 1]!, section[i]!);
+  if (near) part.cap('Trim', section[0]!, [-1, 0, 0]);
 }
 
 function pods(part: Part, near: boolean): void {
@@ -241,7 +245,7 @@ function body(detail: Detail): Part {
   spine(half, near);
   floor(half, near);
   if (near) {
-    frontArms(half, 0.09);
+    frontArms(half, 0.13);
     // Mirrors.
     half.bar('Trim', [0.27, 0.62, 0.42], [0.39, 0.715, 0.4], 0.035, 0.016);
     half.box('Paint2', [0.43, 0.73, 0.4], [0.14, 0.07, 0.06]);

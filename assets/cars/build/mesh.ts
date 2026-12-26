@@ -4,6 +4,10 @@
 export type Vec3 = readonly [number, number, number];
 
 export interface MaterialDef {
+  /** Below 1 it is see-through. */
+  opacity?: number;
+  /** Seen from both sides. */
+  doubleSided?: boolean;
   /** sRGB hex color. */
   color: string;
   roughness: number;
@@ -179,7 +183,9 @@ export function writeGlb(name: string, nodes: readonly CarNode[], materials: Rec
     meshes,
     materials: used.map((m) => ({
       name: m,
-      pbrMetallicRoughness: { baseColorFactor: [...linearColor(materials[m]!.color), 1], metallicFactor: materials[m]!.metalness ?? 0, roughnessFactor: materials[m]!.roughness },
+      ...(materials[m]!.opacity !== undefined && { alphaMode: 'BLEND' }),
+      ...(materials[m]!.doubleSided && { doubleSided: true }),
+      pbrMetallicRoughness: { baseColorFactor: [...linearColor(materials[m]!.color), materials[m]!.opacity ?? 1], metallicFactor: materials[m]!.metalness ?? 0, roughnessFactor: materials[m]!.roughness },
     })),
     accessors,
     bufferViews,

@@ -12,6 +12,8 @@ export const MATERIALS: Record<string, MaterialDef> = {
   /** Team color 2. */
   Paint2: { color: '#4a525f', roughness: 0.36, metalness: 0.1 },
   Glass: { color: '#1c2833', roughness: 0.12, metalness: 0.2 },
+  /** The windscreen: see-through, so that the driver shows behind it. */
+  Screen: { color: '#0d151d', roughness: 0.1, metalness: 0.2, opacity: 0.62, doubleSided: true },
   Trim: { color: '#15171a', roughness: 0.75 },
   Metal: { color: '#9aa0a8', roughness: 0.35, metalness: 0.5 },
   /** The driver's helmet and overalls, so that the game can give each driver a color. */
@@ -111,5 +113,5 @@ export function frontArms(part: Part, tub: number): void {
   part.bar('Trim', [tub + 0.03, 0.4, 1.3], hub(0.44), ...rod);
   part.bar('Trim', [tub, 0.2, 1.8], hub(0.2), ...rod);
   part.bar('Trim', [tub + 0.03, 0.18, 1.28], hub(0.2), ...rod);
-  part.bar('Trim', [tub, 0.4, 1.52], hub(0.23), 0.03, 0.03); // push rod
+  part.bar('Trim', [tub, 0.35, 1.52], hub(0.23), 0.03, 0.03); // push rod
 }

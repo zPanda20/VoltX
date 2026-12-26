@@ -24,7 +24,7 @@ export type Chassis = 'arrow';
 /** Where the race numbers go: on the nose and on both flanks. */
 const PLATES: Record<Chassis, PlateSpot[]> = {
   arrow: [
-    { name: 'nose', center: [0, 0.4928, 1.225], normal: [0, 1, 0.221], up: [0, 0, -1], width: 0.25 },
+    { name: 'nose', center: [0, 0.47, 1.225], normal: [0, 1, 0.2356], up: [0, 0, -1], width: 0.25 },
     { name: 'left', center: [0.66, 0.395, -0.12], normal: [1, 0, 0], up: [0, 1, 0], width: 0.28 },
     { name: 'right', center: [-0.66, 0.395, -0.12], normal: [-1, 0, 0], up: [0, 1, 0], width: 0.28 },
   ],
