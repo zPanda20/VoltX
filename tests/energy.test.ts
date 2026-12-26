@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
-import { createRace, createRaceContext, initPhysics, raceResults, step, Track, type Car, type Race, type RaceContext } from 'race-manager-3d-engine';
+import { createRace, createRaceContext, initPhysics, raceChecksum, raceRecord, raceResults, replayRace, step, Track, type Car, type Race, type RaceContext, type RulesPlugin } from 'race-manager-3d-engine';
 import config from '../config/street.json' with { type: 'json' };
 import { rolling, toPassing } from '../rules/street/energy.ts';
 import { street, type StreetCar, type StreetRace } from '../rules/street/index.ts';
@@ -47,7 +47,7 @@ test('a car in a tow rolls on for longer', () => {
 });
 
 test('drivers spend by their plan', () => {
-  const race = drive(start(3), (race) => race.cars[0]!.progress > race.lapLength * LAPS * 0.6);
+  const race = drive(start(3), (race) => race.cars[0]!.progress > race.lapLength * LAPS * 0.5);
   const left = (plan: string) => {
     const cars = race.cars.filter((c) => c.ext.plan === plan);
     return cars.reduce((sum, c) => sum + c.ext.energy, 0) / cars.length;
@@ -60,10 +60,11 @@ test('a car without energy crawls, says so once, and may be passed anywhere', ()
   const car = race.cars[5]!;
   car.ext.energy = 1e-6;
   let told = 0;
-  const until = race.t + 20;
-  while (race.t < until) told += step(race).events.filter((e) => e.type === 'empty' && e.cars[0] === car.idx).length;
+  const from = race.t;
+  // It rolls until it has slowed down, and one stretch of Monaco goes downhill.
+  while (race.t < from + 5 || (car.v > 8.1 && race.t < from + 120)) told += step(race).events.filter((e) => e.type === 'empty' && e.cars[0] === car.idx).length;
   assert.equal(told, 1);
-  assert.ok(car.v <= 8.5, `it still does ${car.v} m/s`);
+  assert.ok(car.v <= 8.1, `it still does ${car.v} m/s`);
   assert.ok(street.mayPass!(race, race.cars[0]!, car));
 });
 
@@ -71,12 +72,36 @@ test('before the finale a pass takes a heavy braking zone and energy to spare', 
   const race = drive(start(1), (race) => race.cars[0]!.lap >= 1);
   const [car, other] = [race.cars[0]!, race.cars[1]!];
   const L = race.lapLength;
-  const at = (s: number, spare: number) => ({ ...car, path: 'main', s, progress: L, ext: { ...car.ext, energy: 0.5 + spare } }) as Car<StreetCar>;
-  const them = { ...other, state: 'drive', ext: { ...other.ext, energy: 0.5, empty: false } } as Car<StreetCar>;
+  const at = (s: number, spare: number) => ({ ...car, path: 'main', s, progress: L, ext: { ...car.ext, spare } }) as Car<StreetCar>;
+  const them = { ...other, state: 'drive', ext: { ...other.ext, spare: 0, empty: false } } as Car<StreetCar>;
   const places = Array.from({ length: Math.floor(L / 10) }, (_, i) => i * 10);
   const near = places.find((s) => toPassing(race, at(s, 0)) < config.energy.passFrom)!;
   const far = places.find((s) => toPassing(race, at(s, 0)) > config.energy.passFrom)!;
   assert.ok(street.mayPass!(race, at(near, 0.05), them));
   assert.ok(!street.mayPass!(race, at(near, 0), them), 'nothing to spare');
   assert.ok(!street.mayPass!(race, at(far, 0.05), them), 'no corner to do it into');
+});
+
+test('the rules never slow a car harder than rolling does', () => {
+  let looked = 0;
+  // Asked at every car and step of a race: the speed the engine wants for the corner, and what the rules make of it.
+  const watched: RulesPlugin<StreetCar, StreetRace> = {
+    ...street,
+    drive(race, car, target) {
+      const corner = target.v;
+      street.drive!(race, car, target);
+      if (car.finished) return;
+      looked++;
+      assert.ok(target.v >= Math.min(corner, rolling(car)) - 1e-9, `car ${car.idx} at ${race.t} s: ${car.v} to ${target.v} m/s`);
+    },
+  };
+  const race = createRace<StreetCar, StreetRace>(createRaceContext(new Track(monaco), watched), standInSetup(7, LAPS), { frames: 'none' });
+  drive(race, () => false);
+  assert.ok(race.finished && looked > 100_000);
+});
+
+test('the same race at Monaco comes out the same, also as a replay', () => {
+  const race = drive(start(77), () => false);
+  assert.equal(raceChecksum(drive(start(77), () => false)), raceChecksum(race));
+  assert.equal(raceChecksum(replayRace(ctx, JSON.parse(JSON.stringify(raceRecord(race))))), raceChecksum(race));
 });

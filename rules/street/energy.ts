@@ -124,8 +124,17 @@ function liftFor({ shares }: EnergyMap, share: number): number {
   return numbers.longestLift;
 }
 
-/** What the plan wants left after this share of the race. */
-const planned = (plan: EnergyPlan, done: number) => numbers.reserve + (1 - numbers.reserve) * (1 - done - LEAN[plan] * numbers.planLean * done * (1 - done));
+/**
+ * What the plan wants left after this share of the race: enough for the finale, whose laps cost `keep` times an average
+ * one, and next to nothing at the flag. The plans differ in how they get to the finale.
+ */
+function planned(plan: EnergyPlan, done: number, laps: number): number {
+  const start = Math.max(0.1, 1 - numbers.finale / laps);
+  const keep = Math.min(0.9, numbers.keep * (1 - start));
+  if (done >= start) return numbers.reserve + ((keep - numbers.reserve) * (1 - done)) / (1 - start);
+  const part = done / start;
+  return 1 - (1 - keep) * part - LEAN[plan] * numbers.planLean * 4 * part * (1 - part);
+}
 
 /** Spend and win back energy for the step just driven, and work out how far to lift from here. */
 export function useEnergy(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): void {
@@ -152,9 +161,9 @@ export function useEnergy(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>
   const from = map.spent[Math.floor(at)]!;
   const work = Math.floor(lap) + from + (map.spent[Math.floor(at) + 1]! - from) * (at % 1);
   const ahead = Math.max(0.03, Math.min(1, laps - work));
-  const share = ((e.energy - planned(e.plan, Math.min(1, (work + ahead) / laps))) * map.battery) / (ahead * map.lap);
-  // Rolling into the corner is cheap in time, so a driver always does some of it.
-  e.lift = Math.max(numbers.leastLift, liftFor(map, share * mood(race, car, laps - work, e.energy - planned(e.plan, Math.min(1, work / laps)))));
+  e.spare = e.energy - planned(e.plan, Math.min(1, work / laps), laps);
+  const share = ((e.energy - planned(e.plan, Math.min(1, (work + ahead) / laps), laps)) * map.battery) / (ahead * map.lap);
+  e.lift = liftFor(map, share * mood(race, car, laps - work, e.spare));
 }
 
 /**
@@ -164,7 +173,7 @@ export function useEnergy(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>
  */
 function mood(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>, lapsLeft: number, spare: number): number {
   car.ext.leading = false;
-  if (lapsLeft < numbers.finale || lapsLeft > race.setup.laps - 0.5) return 1;
+  if (inFinale(race, car) || lapsLeft > race.setup.laps - 0.5) return 1;
   const ahead = race.cars[car.ext.behind];
   const gap = ahead ? ahead.progress - car.progress : Infinity;
   car.ext.leading = gap === Infinity;
@@ -196,6 +205,26 @@ function towOf(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): number {
 
 /** What the car slows to in this step when it only rolls (m/s). */
 export const rolling = (car: Car<StreetCar>): number => car.v - (drag(car.v, car.ext.tow) + climbAt(car)) * TICK;
+
+/** What the car gets to in this step with this share of its power (m/s). */
+export const driving = (car: Car<StreetCar>, power: number): number =>
+  car.v + power * vehicle.accel * Math.max(0, 1 - (car.v / vehicle.maxSpeed) * (car.v / vehicle.maxSpeed)) * TICK;
+
+/** The last part of the race, when everyone goes with what is left. */
+export const inFinale = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): boolean => car.progress > (race.setup.laps - numbers.finale) * race.lapLength;
+
+/** The share of the power a driver uses: all of it to pass and in the finale, less in a train, and least in front. */
+export function powerOf(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>, attacking: boolean): number {
+  // Off the line everyone goes flat out.
+  if (attacking || car.lap < 1 || race.t < race.startTime + 12) return 1;
+  // Ahead of the plan a driver uses more, behind it less.
+  if (inFinale(race, car)) {
+    // Thinner air: the same battery drives a car in a tow harder.
+    return Math.max(numbers.power, Math.min(1, numbers.finalePower + numbers.finaleTow * car.ext.tow + numbers.finaleGain * car.ext.spare));
+  }
+  const power = (car.ext.leading ? numbers.leadPower : numbers.power) + numbers.powerGain * car.ext.spare;
+  return Math.max(numbers.leastPower, Math.min(1, power));
+}
 
 /** Is it time to come off the power for the next corner, `lift` metres before braking? */
 export const lifts = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>, lift: number): boolean =>

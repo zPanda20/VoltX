@@ -6,16 +6,17 @@
 - `src/viewer/`: plain viewer with running order. It races on Monaco, with its scenery and credits (the patch from `docs/requests/tracks.md`). The 12 makes race on the chassis Luke gave them (`data/makes.json`). `src/viewer/standIn.ts` holds 24 drivers and a loop that only the tests use, both to be replaced.
 
 - Energy, the tow, lift and coast, and passes into heavy corners (`docs/street-rules.md`). `npm run drama` measures them on Monaco, which is the test track (Luke). All targets are met except the two for the hip check, which doesn't exist yet.
-- Leaning needs an engine change: see `docs/street-rules.md`.
+- Leaning needed an engine change, released as v0.6.0: see `docs/street-rules.md`.
 
 ## Next
-- The engine change for leaning, then the hip check, contact, broken parts and repairs in the pits (Luke: they take time).
+- Move to engine v0.6.0, then the hip check, contact, broken parts and repairs in the pits (Luke: they take time).
 - Run-off at Monaco, asked for in `docs/requests/tracks.md`: decided together with contact, because both are about walls.
 - The live calls and the choice of plan: drivers draw their energy plan at random for now.
 
 ## Good to know
-- Five laps of Monaco take 10.3 minutes, just over the 8 to 10 of the plan. Four laps take 8.2, but then 6.3 cars instead of 8 are close at three quarters.
-- The lift is counted from the speed: from the last moment on power to where braking starts, at corners that take 28 m/s or more.
+- Races are five laps (Luke). At Monaco that takes 10.1 minutes.
+- The lift is counted from the speed: from the last moment on power to where braking starts, at corners that take 28 m/s or more. `npm run drama` prints it for all corners too.
+- The finish is quiet: a quarter of a race's overtakes, but hardly a change of the lead.
 - Change `version` in `rules/street/index.ts` whenever the same race would come out differently.
 - In the browser console, `voltx.goTo(40)` stops the clock and moves on to 40 s, for screenshots.
 - Luke says the page runs smoothly on a laptop. The cloud machine has no graphics card to measure it.
