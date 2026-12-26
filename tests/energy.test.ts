@@ -48,10 +48,11 @@ test('a car in a tow rolls on for longer', () => {
 });
 
 test('drivers spend by their plan', () => {
-  const race = drive(start(3), (race) => race.cars[0]!.progress > race.lapLength * LAPS * 0.5);
+  // Over several races: in one, the cars' form on the day counts as much as their plan.
+  const cars = [1, 2, 3, 4, 5, 6].flatMap((seed) => drive(start(seed), (race) => race.cars[0]!.progress > race.lapLength * LAPS * 0.5).cars);
   const left = (plan: string) => {
-    const cars = race.cars.filter((c) => c.ext.plan === plan);
-    return cars.reduce((sum, c) => sum + c.ext.energy, 0) / cars.length;
+    const these = cars.filter((c) => c.ext.plan === plan);
+    return these.reduce((sum, c) => sum + c.ext.energy, 0) / these.length;
   };
   assert.ok(left('early') < left('even') && left('even') < left('late'));
 });
@@ -135,4 +136,28 @@ test('off the grid the field gets up to speed and folds into the racing line, bo
     assert.ok(mean(speeds) * 3.6 > 68, `${def.id}: ${mean(speeds) * 3.6} km/h`);
     assert.ok(mean(off) < 0.4, `${def.id}: ${mean(off)} m off the line`);
   }
+});
+
+test('a car that is easy on the battery today gains places, wherever it starts', () => {
+  // The same races twice: once as drawn, once with the form of every car turned round.
+  const gained = (turned: boolean) => {
+    let thrifty = 0;
+    let thirsty = 0;
+    for (const seed of [11, 12, 13, 14]) {
+      const race = start(seed);
+      if (turned) for (const car of race.cars) car.ext.uses = 2 - car.ext.uses;
+      const uses = race.cars.map((car) => car.ext.uses);
+      assert.ok(uses.every((u) => u >= 1 - config.energy.form && u <= 1 + config.energy.form));
+      drive(race, () => false);
+      for (const car of race.cars) {
+        if (!car.finished) continue;
+        const places = car.idx - race.positionOf(car.idx);
+        if (uses[car.idx]! < 1 - config.energy.form / 2) thrifty += places;
+        if (uses[car.idx]! > 1 + config.energy.form / 2) thirsty += places;
+      }
+    }
+    return thrifty - thirsty;
+  };
+  assert.ok(gained(false) > 20, `as drawn: ${gained(false)} places`);
+  assert.ok(gained(true) > 20, `turned round: ${gained(true)} places`);
 });
