@@ -118,6 +118,8 @@ async function start(loading: HTMLElement, note: HTMLElement) {
   $('pause').onclick = () => setPaused(!paused);
   for (const button of controls.querySelectorAll<HTMLElement>('[data-speed]')) button.onclick = () => setSpeed(Number(button.dataset.speed));
   $('skip').onclick = () => {
+    // After a look around, the same button brings the results back.
+    if (resultsUp) return void (resultsBox.hidden = false);
     skipping = true;
     setPaused(false);
   };
@@ -147,6 +149,7 @@ async function start(loading: HTMLElement, note: HTMLElement) {
 
   function results() {
     resultsUp = true;
+    setText($('skip'), 'Results');
     card.hide();
     const winner = entries[view.results[0]!.car]!.driver.name;
     showResults(resultsBox, `${winner} wins at ${entry.name}`, `${session.label}, ${setup.laps} laps`, entries, view.results, {

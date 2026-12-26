@@ -101,7 +101,8 @@ body.race [hidden] { display: none !important; }
 #caption.energy b { background: var(--volt); }
 
 /* Driver card, bottom left. */
-#card { position: absolute; left: 314px; bottom: 16px; height: 62px; display: flex; align-items: stretch; background: var(--panel); pointer-events: none;
+/* Above the controls, which come and go. */
+#card { position: absolute; left: 314px; bottom: 58px; height: 62px; display: flex; align-items: stretch; background: var(--panel); pointer-events: none;
   clip-path: inset(0 100% 0 0); transition: clip-path 0.28s ease-out; }
 #card.show { clip-path: inset(0); }
 #card .place { width: 58px; display: grid; place-items: center; font-size: 1.35rem; font-weight: 800; background: #fff; color: #0b0f16; }
@@ -182,12 +183,14 @@ body.idle { cursor: none; }
   #tower li { grid-template-columns: 24px 5px 28px 1fr 26px 12px 32px 50px; }
   #tower .pct { display: none; }
   #map { width: 160px; right: 10px; }
-  #card { left: 282px; bottom: 10px; }
+  #card { left: 282px; bottom: 56px; }
 }
 @media (max-width: 700px) {
   body.race { --row: 19px; font-size: 12.5px; }
   #timing { width: 168px; left: 6px; top: 6px; }
-  #tower li { grid-template-columns: 20px 4px 26px 1fr 26px 44px; column-gap: 3px; }
+  #tower li { grid-template-columns: 20px 4px 26px 1fr 20px 48px; column-gap: 3px; }
+  #tower .cell { width: 20px; }
+  #tower .gap { padding-right: 5px; }
   #tower :is(.moved, .hurt, .pct) { display: none; }
   #brand { padding: 0 7px; font-size: 0.9rem; }
   #titles { padding: 4px 7px; }
@@ -209,7 +212,7 @@ body.idle { cursor: none; }
 }
 /* A phone on its side: the tower beside the picture has little height. */
 @media (max-height: 500px) {
-  body.race { --row: 18px; }
+  body.race { --row: 18px; --clear: 16px; }
   #credits { max-width: 24vw; font-size: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
