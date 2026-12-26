@@ -54,8 +54,8 @@ export class Picture {
   private director!: LiveDirector;
 
   /** The track's world, without cars: `show` brings a session's. */
-  constructor(canvas: HTMLCanvasElement, id: TrackId) {
-    this.world = TRACKS[id].build();
+  constructor(canvas: HTMLCanvasElement, id: TrackId, world: Scene) {
+    this.world = world;
     const track = this.world.track;
     this.stage = createStage(canvas, track, this.world.stage);
     this.world.setUp(this.stage);
