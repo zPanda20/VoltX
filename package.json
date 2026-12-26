@@ -12,6 +12,7 @@
     "preview": "vite preview",
     "typecheck": "tsc",
     "cars": "tsx assets/cars/build/main.ts",
+    "drama": "tsx scripts/drama.ts",
     "test": "node --import tsx --test \"tests/*.test.ts\""
   },
   "dependencies": {
