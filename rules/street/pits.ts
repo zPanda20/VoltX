@@ -74,10 +74,10 @@ export function pitLoss(race: R, car: C): number {
   return seconds;
 }
 
-/** What staying out and what stopping costs this driver by the flag, in seconds. */
+/** What staying out and what stopping costs this driver by the flag, in seconds. A whole car catches up part of a stop: the pack ahead is saving energy. */
 export function choice(race: R, car: C): { stay: number; stop: number } {
   const lapsLeft = race.setup.laps - car.progress / race.lapLength;
-  return { stay: losesALap(race.state.energy!, slowed(car)) * lapsLeft, stop: race.state.pitLoss + numbers.stand + repairTime(car) };
+  return { stay: losesALap(race.state.energy!, slowed(car)) * lapsLeft, stop: (race.state.pitLoss + numbers.stand + repairTime(car)) * (1 - numbers.wonBack) };
 }
 
 /** A stop pays if what is broken would cost more until the flag. */

@@ -63,7 +63,7 @@ const attacks = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>, other: 
 export const street: RulesPlugin<StreetCar, StreetRace> = {
   id: 'voltx-street',
   // Change this whenever the same race would come out differently.
-  version: '6',
+  version: '7',
   vehicle,
   surfaces: { asphalt },
   knobs,
