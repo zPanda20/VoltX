@@ -6,6 +6,8 @@ How `rules/street/` races, for whoever tunes it. The numbers are in `config/stre
 
 - **The battery** holds `budget` times what the race costs flat out. Nobody can drive flat out to the flag. The rules work out the cost of a lap at the start, by driving one car round the track on paper, so another track needs no new numbers.
 - **Lift and coast:** a car comes off the power before a braking zone and rolls into it. How far before follows from what is left and what the plan wants left, between `leastLift` (`finaleLift` near the end) and `longestLift` metres.
+- **Only at speed:** a car lifts only while it is `liftAbove` of the zone's speed drop above the corner's speed, and only for the next zone. Without that, a lift of 200 m covers the whole gap between two corners, and the field crawled at 45 km/h through the first corners of Tempelhof.
+- **Off the line** nobody lifts, passes or saves for `opening` seconds.
 - **Regeneration** wins back `regen` of the energy of braking, up to `regenMost` m/s² of it.
 - **The tow** makes the air thinner behind another car (`towSaving`, within `towReach` metres). It saves energy and gives no speed: the engine's own `slipstream` is 0, because its push hid the lifting.
 - **Plans:** even, early (spends first) and late (saves first). `planLean` says how far they differ halfway. All of them keep something for the finale, whose laps cost `keep` times an average one. A driver passes when it is further ahead of its own plan than the car in front, so early planners race at the front and late ones sit in the pack.
@@ -22,6 +24,7 @@ The rules only ever take a car off the power. They never slow it harder than rol
 | `chase`, `losing` | A driver more than `losing` metres back spends more to get the tow back |
 | `finale` | For this many laps before the flag everyone races with what is left: from `finalePower` up, more in a tow (`finaleTow`) and with energy saved (`finaleGain`). `finaleSpare` is `passSpare` for these laps |
 | `trainGap`, `closing`, `chain` | How close a car follows (seconds), how gently it closes in, and from how near it rolls when the car ahead rolls |
+| `trainRoom`, `opens`, `launch` | At low speed `trainGap` is only a few metres. The engine takes a car less than 6 m ahead and to one side for a car alongside, and keeps the two off each other's line. So the gap is never planned under `trainRoom` metres, a driver who is closer drops back by `opens`, and off the grid that begins after `launch` seconds. That folds the two columns of the grid into one line, on the racing line |
 | `passFrom`, `passDrop` | A pass starts at most `passFrom` metres before a corner that takes `passDrop` m/s of speed or more |
 | `passSpare` | Before the finale only a driver this much further ahead of its plan than the other goes past |
 | `passLift`, `attackGap` | A car that passes, or is within `attackGap` metres and about to, lifts only this share of what its battery needs. It stays on the power while the others roll |

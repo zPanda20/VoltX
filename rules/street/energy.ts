@@ -54,16 +54,22 @@ const cost = (push: number) => (push > 0 ? push : -numbers.regen * Math.min(-pus
 
 /**
  * The zone a car at this place and speed should roll into, if it lifts `lift` metres before it brakes. A slower car
- * brakes later: the way it needs is worked out from what a car on its own, flat out, takes.
+ * brakes later: the way it needs is worked out from what a car on its own, flat out, takes. Only the next zone counts,
+ * and only at speed: rolling saves most there, and a slow car that rolls holds everyone up and wins little back.
  */
 function zoneAt(zones: Zone[], s: number, v: number, lift: number, length: number): Zone | undefined {
-  return zones.find(({ brake, end, speed, drop }) => {
-    if (v <= speed + 1) return false;
-    const left = (((end - s) % length) + length) % length;
-    const way = (((end - brake) % length) + length) % length;
-    const full = speed + drop;
-    return left <= lift + (way * (v * v - speed * speed)) / (full * full - speed * speed);
-  });
+  let next: Zone | undefined;
+  let left = Infinity;
+  for (const zone of zones) {
+    const to = (((zone.end - s) % length) + length) % length;
+    if (to < left) [next, left] = [zone, to];
+  }
+  if (!next) return undefined;
+  const { brake, end, speed, drop } = next;
+  if (v <= speed + Math.max(1, numbers.liftAbove * drop)) return undefined;
+  const way = (((end - brake) % length) + length) % length;
+  const full = speed + drop;
+  return left <= lift + (way * (v * v - speed * speed)) / (full * full - speed * speed) ? next : undefined;
 }
 
 /** Drive a lap on paper, lifting `lift` metres before each zone. `each` sees the speed at every sample. */
@@ -256,10 +262,13 @@ export const driving = (car: Car<StreetCar>, power: number): number =>
 /** The last part of the race, when everyone goes with what is left. */
 export const inFinale = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): boolean => car.progress > (race.setup.laps - numbers.finale) * race.lapLength;
 
+/** The run to the first corner: nobody saves anything yet. */
+export const opening = (race: Race<StreetCar, StreetRace>): boolean => race.t < race.startTime + numbers.opening;
+
 /** The share of the power a driver uses: all of it to pass and in the finale, less in a train, and least in front. */
 export function powerOf(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>, attacking: boolean): number {
   // Off the line everyone goes flat out.
-  if (attacking || car.lap < 1 || race.t < race.startTime + 12) return 1;
+  if (attacking || car.lap < 1 || opening(race)) return 1;
   // Ahead of the plan a driver uses more, behind it less.
   if (inFinale(race, car)) {
     // Thinner air: the same battery drives a car in a tow harder.
