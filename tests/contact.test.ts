@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import { createRace, createRaceContext, initPhysics, step, Track, type Race, type RaceContext, type RulesPlugin } from 'race-manager-3d-engine';
+import config from '../config/street.json' with { type: 'json' };
 import { damageFrom, PARTS as PIECES } from '../assets/cars/damage.ts';
 import { contact, packParts, PARTS, partsSlow, repairTime, slowed, whole, type Parts } from '../rules/street/damage.ts';
 import { street, type StreetCar, type StreetRace } from '../rules/street/index.ts';
@@ -95,7 +96,11 @@ test('a puncture is repaired in the box', () => {
   assert.ok(!car.puncture && slowed(car) === 0);
 });
 
-test('on every track, what a driver decides about a stop loses next to nothing against the better choice', () => {
+test('on every track, what a driver decides about a stop loses next to nothing against the better choice', (t) => {
+  // Raced by a car on its own, which has no pack to catch up with.
+  const { wonBack } = config.pit;
+  config.pit.wonBack = 0;
+  t.after(() => (config.pit.wonBack = wonBack));
   for (const def of [monaco, bern, tempelhof, tempelhofClockwise]) {
     const on = createRaceContext(new Track(def), calm);
     for (const [parts, puncture] of [[{ nose: 2 }, false], [{ tail: 2 }, false], [{ nose: 2, tail: 2 }, false], [{}, true]] as [Partial<Parts>, boolean][]) {
@@ -113,6 +118,28 @@ test('on every track, what a driver decides about a stop loses next to nothing a
         assert.ok(own < best + 2.5, `${def.name}, lap ${lap}, ${JSON.stringify(parts)}${puncture ? ' puncture' : ''}: ${own} against ${best} s`);
       }
     }
+  }
+});
+
+test('with a pack to catch up with, drivers choose what won in full races', () => {
+  // The better choice on average in 40 races of 24 cars, each run with and without the stop. Only cases with a clear winner.
+  const measured = [
+    [monaco, { nose: 2, tail: 1 }, 1, true],
+    [monaco, { nose: 2 }, 1, true],
+    [monaco, { nose: 2, tail: 1 }, 3, false],
+    [tempelhof, { nose: 2, tail: 1 }, 2, false],
+    [tempelhof, { nose: 2 }, 2, false],
+    [bern, { nose: 2 }, 1, false],
+    [bern, { nose: 2, tail: 1 }, 2, false],
+  ] as const;
+  for (const [def, parts, lap, stops] of measured) {
+    const race = start(24, 5, createRaceContext(new Track(def), calm));
+    const car = race.cars[11]!;
+    // Shortly before the pit lane, where the driver decides.
+    until(race, () => car.progress > (lap - 0.1) * race.lapLength);
+    car.ext.parts = { ...whole(), ...parts };
+    car.puncture = false;
+    assert.equal(wantsRepair(race, car), stops, `${def.name}, lap ${lap}, ${JSON.stringify(parts)}`);
   }
 });
 

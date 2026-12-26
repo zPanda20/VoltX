@@ -26,7 +26,7 @@
     "slows": { "nose": [0.02, 0.09], "cover": [0.008, 0.025], "tail": [0.015, 0.065] },
     "repair": { "nose": [4, 8], "cover": [2, 4], "tail": [5, 10] }, "tire": 3
   },
-  "pit": { "speed": 16.7, "stand": 2, "decideAt": 250, "lineUpAt": 120 },
+  "pit": { "speed": 16.7, "stand": 2, "wonBack": 0.2, "decideAt": 250, "lineUpAt": 120 },
   "knobs": {
     "startHold": 2.5, "lapVariation": 0.003, "mistakeRate": 0.01, "mistakeSpeedLoss": 0.15, "mistakeSpinShare": 0.05,
     "overtakeAttemptPerSecond": 0.6, "defendChance": 0.4, "slipstream": 0,
