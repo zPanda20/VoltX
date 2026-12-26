@@ -18,8 +18,9 @@ import { PLANS } from '../rules/street/energy.ts';
 import { street, type StreetCar, type StreetRace } from '../rules/street/index.ts';
 import { standInSetup } from '../src/viewer/standIn.ts';
 import { bern, monaco, tempelhof, tempelhofClockwise } from '../tracks/index.ts';
+import { PARC } from '../tracks/parc.ts';
 
-const TRACKS = { monaco, bern, tempelhof, 'tempelhof-clockwise': tempelhofClockwise };
+const TRACKS = { monaco, bern, tempelhof, 'tempelhof-clockwise': tempelhofClockwise, ...Object.fromEntries(Object.entries(PARC).map(([id, { def }]) => [id, def])) };
 
 /** About ten minutes at Monaco. The plan is 8 to 10. */
 const LAPS = option<number>('--laps', 5);
