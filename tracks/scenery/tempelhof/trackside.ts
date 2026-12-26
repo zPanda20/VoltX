@@ -12,7 +12,7 @@ import { createRng } from '../rng.ts';
 import * as around from './around.ts';
 import { BERLIN as look, type OwnPits } from './look.ts';
 import * as stands from './stands.ts';
-import { buildStreet, type Watched } from './street.ts';
+import type { Watched } from './street.ts';
 
 /** Pieces that stand this near each other share a mesh (m). */
 const BLOCK = 400;
@@ -55,7 +55,7 @@ export function tyreWalls(track: Track, room: Room, barriers: Barriers, piece: n
   };
 }
 
-export function buildTrackside(track: Track, room: Room, barriers: Barriers, tyres: TyreWalls, own: OwnPits): { meshes: THREE.Mesh[]; solids: Solid[] } {
+export function buildTrackside(track: Track, room: Room, barriers: Barriers, tyres: TyreWalls, own: OwnPits): { meshes: THREE.Mesh[]; solids: Solid[]; watched: readonly Watched[] } {
   const heightAt = (x: number, z: number) => track.heightAt(x, z);
   const { main } = track.paths;
   const turns = (track.def.data?.turns ?? []) as { s: number }[];
@@ -149,7 +149,7 @@ export function buildTrackside(track: Track, room: Room, barriers: Barriers, tyr
     });
   const solids = buildings.map(({ geometry }) => ({ positions: geometry.attributes.position!.array, index: null }));
   const crowds = [...blocks.values()].filter(({ people }) => people.length > 0).map(({ people }) => drawPeople(people));
-  return { meshes: [...buildings, ...crowds, ...buildStreet(track, barriers, tyres, watched), ...drawTyres(track, barriers, tyres)], solids };
+  return { meshes: [...buildings, ...crowds, ...drawTyres(track, barriers, tyres)], solids, watched };
 }
 
 /** The most the road bends within 30 m of a place. */

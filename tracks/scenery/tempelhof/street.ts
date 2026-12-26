@@ -19,9 +19,11 @@ const FENCE = { post: 6, height: 3.6, lean: 0.4, behind: 0.45, behindTyres: 1.8 
 const BOARD = { length: 6, low: 0.14, high: 0.84, run: 72, gap: 84 };
 /** Boards need this much straight wall: the radius it bends with, at least (m). */
 const STRAIGHT = 90;
+/** No fence this near a TV camera: its wires would fill the picture (m). */
+const LENS = 5;
 
 /** Heights are the race's: the walls stand on the land that the cars drive on. */
-export function buildStreet(track: Track, barriers: Barriers, tyres: TyreWalls, watched: readonly Watched[]): THREE.Mesh[] {
+export function buildStreet(track: Track, barriers: Barriers, tyres: TyreWalls, watched: readonly Watched[], cameras: readonly { x: number; z: number }[]): THREE.Mesh[] {
   const { main } = track.paths;
   const lap = new Room(track, barriers);
   const others = track.routes.filter((id) => id !== 'main').map((id) => track.paths[id]!);
@@ -56,6 +58,11 @@ export function buildStreet(track: Track, barriers: Barriers, tyres: TyreWalls, 
     for (let i = 0; i < pieces; i++) {
       const [a, b] = [i * long, (i + 1) * long];
       if (!fenced(a) || !fenced(b)) continue;
+      const near = [a, (a + b) / 2, b].some((s) => {
+        const [x, , z] = point(s, side, FENCE.behind, 0);
+        return cameras.some((c) => Math.hypot(c.x - x, c.z - z) < LENS);
+      });
+      if (near) continue;
       // Both ends of a piece stand as far back as the deeper one, or it would cut through the tyres.
       const back = Math.max(out(a), out(b), out((a + b) / 2));
       const [from, to] = [post(a, back), post(b, back)];

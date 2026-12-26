@@ -69,6 +69,7 @@ To change the circuit, change it there and copy the files again.
 - VoltX has no run-off yet, so cars stop at the road's edge. The walls are drawn where Parc Fermé has them: within
   1 m of the road on about 80 to 90% of the lap, up to 22 m out in places. See `docs/requests/tracks.md`.
 - Where the walls stand away from the road, the kerbs lie outside the road, as in Parc Fermé.
+- No debris fence within 5 m of a TV camera, or its wires would fill the picture.
 - No rain.
 
 **Sources.** The road was traced on Berlin's aerial photo of April 2023 and its heights are flat (Luke). Terminal
@@ -80,6 +81,5 @@ the heights of garages and stands are estimates.
 
 ## Still to do
 
-- The test track Core asked for (two heavy braking zones, one tight section).
 - Berne, when Luke says to start it.
 - Pitching the three invented circuits.

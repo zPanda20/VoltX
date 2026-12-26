@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import { barriersOf, createRace, createRaceContext, initPhysics, raceChecksum, step, Track, type RulesPlugin } from 'race-manager-3d-engine';
-import { buildCameraSpots, trackWorld } from 'race-manager-3d-engine/director';
+import { buildCameraSpots, REACH, trackWorld } from 'race-manager-3d-engine/director';
 import { street } from '../rules/street/index.ts';
 import { standInSetup } from '../src/viewer/standIn.ts';
 import { monaco, tempelhof, tempelhofClockwise } from '../tracks/index.ts';
 import { buildTempelhof, wallRoom } from '../tracks/scenery/tempelhof.ts';
 import { buildMonaco } from '../tracks/scenery/monaco.ts';
+import * as THREE from 'three';
 import { startLightLegs } from '../tracks/scenery/roadside.ts';
 
 before(initPhysics);
@@ -135,6 +136,27 @@ function stopOnce(): RulesPlugin<{ work: number; stopped: boolean }> {
     },
   };
 }
+
+test('no TV camera at Tempelhof films through the debris fence right in front of its lens', () => {
+  for (const def of BOTH_WAYS) {
+    const scene = buildTempelhof(def);
+    const fences: THREE.Object3D[] = [];
+    scene.group.traverse((o) => void (o.name === 'Fence' && fences.push(o)));
+    assert.ok(fences.length > 0);
+    const { main } = scene.track.paths;
+    for (const spot of buildCameraSpots(scene.track, trackWorld(scene.track, scene.solids))) {
+      const eye = new THREE.Vector3(spot.x, spot.y, spot.z);
+      // Towards cars anywhere within reach of it.
+      for (let s = 0; s < main.length; s += 5) {
+        const [x, z] = main.pointAt(s);
+        const car = new THREE.Vector3(x, scene.track.heightAt(x, z) + 0.6, z);
+        if (car.distanceTo(eye) > REACH) continue;
+        const ray = new THREE.Raycaster(eye, car.sub(eye).normalize(), 0, 3);
+        assert.equal(ray.intersectObjects(fences).length, 0, `${def.id} ${spot.id}: fence in front, filming ${s} m`);
+      }
+    }
+  }
+});
 
 test('24 cars all use the pit lane and finish at Tempelhof, both ways round', () => {
   for (const def of BOTH_WAYS) {

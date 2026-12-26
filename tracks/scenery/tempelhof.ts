@@ -8,6 +8,7 @@
  */
 import { barriersOf, Track, type RunoffWidth, type TrackDef } from 'race-manager-3d-engine';
 import { buildTrackModel } from 'race-manager-3d-engine/render';
+import { buildCameraSpots, trackWorld } from 'race-manager-3d-engine/director';
 import * as THREE from 'three';
 import type { Scene } from './monaco.ts';
 import { buildPitLane } from './pitLane.ts';
@@ -19,6 +20,7 @@ import { buildGround, plainGrass } from './tempelhof/ground.ts';
 import { buildHorizon } from './tempelhof/horizon.ts';
 import { BERLIN } from './tempelhof/look.ts';
 import { TEMPELHOF, tempelhof } from './tempelhof/paddock.ts';
+import { buildStreet } from './tempelhof/street.ts';
 import { buildTrackside, tyreWalls } from './tempelhof/trackside.ts';
 
 /** The length of the pieces that tyre walls are chosen in (m), as long as the walls' colours. */
@@ -67,12 +69,16 @@ export function buildTempelhof(def: TrackDef): Scene {
   const group = new THREE.Group();
   group.name = 'Tempelhof';
   group.add(land, buildGround(track, palette.grass, shape), roads, ...roadside, ...around.meshes, own.group, pits.group, horizon);
+  const solids = [...around.solids, ...pits.solids, ...own.solids];
+  // The fence goes in last: it leaves room round the cameras, and they stand where these solids let them.
+  const cameras = buildCameraSpots(track, trackWorld(track, solids));
+  group.add(...buildStreet(track, barriers, tyres, around.watched, cameras));
   if (typeof document !== 'undefined') paintBoards(group, BERLIN.towns);
 
   return {
     track,
     group,
-    solids: [...around.solids, ...pits.solids, ...own.solids],
+    solids,
     stage: { sky: palette.sky, ground: '#92938a' },
     setUp(stage) {
       stage.camera.far = 12_000;
