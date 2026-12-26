@@ -113,7 +113,7 @@ swissALTI3D, by way of Mapterhorn. The game has to show `BERN_CREDITS` wherever 
 
 **How far to trust it** (Parc Fermé's notes): road width is measured from kerb to kerb; the width in the hairpins, the
 walls and the pit boxes are estimates, as are almost all building heights. Where the walls stand far out at the Bear Pit,
-the ground of the survey rises through the tarmac in places.
+the ground of the survey rises through the tarmac in places, as in Parc Fermé.
 
 ## Still to do
 

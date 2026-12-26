@@ -10,7 +10,7 @@
 
 ## Left
 - 60 frames per second on a laptop is not measured. The cloud machine has no graphics card. In the page's own count, a frame is about
-  175 to 235 thousand triangles at Monaco and 345 to 440 thousand at Tempelhof and 310 to 400 thousand at Bern.
+  175 to 235 thousand triangles at Monaco and 345 to 440 thousand at Tempelhof and 214 to 442 thousand at Bern.
 - The page doesn't offer Bern yet: `docs/requests/tracks.md` has the patch for Core.
 - The invented circuits.
 

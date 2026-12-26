@@ -58,6 +58,9 @@ The rules have no `runoff`, so the engine stops cars at the road's edge.
   `runoff.width` (and `paved`), it would let cars use that concrete. Change the rules' `version` if you do.
 
 - **Bern:** as Tempelhof, with walls up to 12 m out at the Bear Pit (`data.walls`, read by the same `wallRoom`).
+  Before adding it there: on the left at about 690 to 730 m and 760 to 800 m the ground rises through the outer
+  tarmac, up to 1.6 m, from 3 m off the road, so cars could drive into it. Parc Fermé shows the same; the fix
+  belongs in its `land.py`.
 
 If Core adds run-off at Monaco, `roadside.ts` takes the walls as `barriers` in its second argument.
 
