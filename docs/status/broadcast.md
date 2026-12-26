@@ -1,9 +1,9 @@
 # Broadcast: status
 
-The race as television would show it, in `src/race/`. The page is `race.html`; `index.html` stays Core's plain viewer until Luke likes this one (agreed with Core).
+The race as television would show it, in `src/race/`. It is the game's page, `index.html` (Luke, 2026-12-26: it runs smoothly, and the main address should open it). `race.html`, its first address, still shows it. Core's plain viewer is `viewer.html`, for checks.
 
 ## Done
-- `race.html?track=bern&seed=7&laps=5`: a race from the lights to the results, simulated in the page while it is watched. The picture runs 1.5 s behind, so the director can cut to something just before it happens.
+- `index.html?track=bern&seed=7&laps=5`: a race from the lights to the results, simulated in the page while it is watched. The picture runs 1.5 s behind, so the director can cut to something just before it happens.
 - Timing tower: place, team colours, number, code, places won or lost, a mark for bent or broken parts, the battery, and the gap to the leader or to the car ahead. A car in the pit lane shows PIT. A click on a row stays with that car; Director gives the picture back.
 - The director knows the series' own moments: hip checks, parts that break off, pit stops and empty batteries (`STREET_DIRECTOR` in `picture.ts`).
 - Captions, one at a time: lights out, new leader, hip check and what came of it, damage, hard contact, in the pits, out of energy, final lap, fastest lap, winner (`story.ts`).
