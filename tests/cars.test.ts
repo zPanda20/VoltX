@@ -5,7 +5,7 @@ import { PLATE_ASPECT, prepareCar } from 'race-manager-3d-engine/render';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { carFiles } from '../assets/cars/build/files.ts';
-import { carSpec, CHASSIS, LIVERY_BOX, SIZE } from '../assets/cars/cars.ts';
+import { carSpec, CHASSIS, LIVERY_BOX, SIZE, WHEELS } from '../assets/cars/cars.ts';
 
 const vehicle = JSON.parse(readFileSync(new URL('../config/street.json', import.meta.url), 'utf8')).vehicle;
 const files = carFiles();
@@ -17,6 +17,8 @@ async function load(bytes: Uint8Array): Promise<THREE.Group> {
 
 test('the cars are the size the race thinks they are', () => {
   assert.deepEqual([SIZE.length, SIZE.width, SIZE.wheelbase], [vehicle.length, vehicle.width, vehicle.wheelbase]);
+  // Written out again on purpose: a change here moves the wheels of every chassis.
+  assert.deepEqual(WHEELS, { front: 0.71, rear: 0.69, radius: 0.33 });
   for (const side of ['length', 'width', 'height'] as const) assert.ok(LIVERY_BOX[side] >= SIZE[side], side);
 });
 
@@ -34,15 +36,26 @@ for (const { chassis, detail, file, bytes, triangles } of files) {
     // Throws if a node or a livery material is missing.
     const { root } = prepareCar(await load(bytes), carSpec(chassis));
     const box = new THREE.Box3().setFromObject(root);
-    const slack = 0.001;
-    assert.ok(box.max.z <= SIZE.length / 2 + slack && box.min.z >= -SIZE.length / 2 - slack, `length ${box.min.z} to ${box.max.z}`);
-    assert.ok(box.max.x <= SIZE.width / 2 + slack && box.min.x >= -SIZE.width / 2 - slack, `width ${box.min.x} to ${box.max.x}`);
-    assert.ok(box.max.y <= SIZE.height + slack, `height ${box.max.y}`);
-    // The tires stand on the ground, give or take the flat sides of a low-poly circle.
-    assert.ok(box.min.y > -slack && box.min.y < 0.03, `ground ${box.min.y}`);
-    const place = (name: string) => root.getObjectByName(name)!.position;
-    assert.ok(Math.abs(place('Wheel_FL').z - place('Wheel_RL').z - SIZE.wheelbase) < slack);
-    assert.ok(place('Wheel_FL').x > 0 && place('Wheel_FL').z > 0, 'left is +X, front is +Z');
+    const near = (actual: number, wanted: number, slack: number, what: string) => assert.ok(Math.abs(actual - wanted) <= slack, `${what}: ${actual}, not ${wanted}`);
+    // All chassis are equally big, so the length and the width are met and not just kept under.
+    near(box.max.z, SIZE.length / 2, 0.005, 'nose');
+    near(box.min.z, -SIZE.length / 2, 0.005, 'tail');
+    near(box.max.x, SIZE.width / 2, 0.005, 'left side');
+    near(box.min.x, -SIZE.width / 2, 0.005, 'right side');
+    assert.ok(box.max.y <= SIZE.height, `height ${box.max.y}`);
+    for (const [name, side, end, out] of [['FL', 1, 1, WHEELS.front], ['FR', -1, 1, WHEELS.front], ['RL', 1, -1, WHEELS.rear], ['RR', -1, -1, WHEELS.rear]] as const) {
+      const wheel = root.getObjectByName(`Wheel_${name}`)!;
+      near(wheel.position.x, side * out, 0.001, `${name} x`);
+      near(wheel.position.y, WHEELS.radius, 0.001, `${name} y`);
+      near(wheel.position.z, (end * SIZE.wheelbase) / 2, 0.001, `${name} z`);
+      // The furthest corner from the axle: a low-poly circle is flatter in between.
+      let radius = 0;
+      wheel.traverse((o) => {
+        const points = (o as THREE.Mesh).geometry?.getAttribute('position');
+        for (let i = 0; i < (points?.count ?? 0); i++) radius = Math.max(radius, Math.hypot(points!.getY(i), points!.getZ(i)));
+      });
+      near(radius, WHEELS.radius, 0.001, `${name} radius`);
+    }
   });
 }
 

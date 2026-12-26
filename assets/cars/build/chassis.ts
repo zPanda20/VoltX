@@ -1,4 +1,5 @@
-/** What every chassis shares: materials, wheels and their places, the suspension and the driver. */
+/** What every chassis shares: materials, wheels and their places, and the suspension. The driver is in driver.ts. */
+import { SIZE, WHEELS } from '../cars.ts';
 import { type CarNode, type MaterialDef, Part, type Vec3 } from './mesh.ts';
 
 /** The full car, or the light one for far away. */
@@ -15,16 +16,18 @@ export const MATERIALS: Record<string, MaterialDef> = {
   Metal: { color: '#9aa0a8', roughness: 0.35, metalness: 0.5 },
   /** The driver's helmet and overalls, so that the game can give each driver a color. */
   Helmet: { color: '#f2f1ec', roughness: 0.3 },
+  /** The straps of the driver's collar. */
+  Accent: { color: '#d3161c', roughness: 0.45 },
   Taillight: { color: '#d3161c', roughness: 0.4 },
   Tire: { color: '#1a1b1d', roughness: 0.95 },
   Rim: { color: '#6d737c', roughness: 0.35, metalness: 0.5 },
 };
 
 /** Tall, narrow road-style wheels. The rear ones are a little wider. `arch` is the hole in the bodywork around them. */
-export const RADIUS = 0.33;
+export const RADIUS = WHEELS.radius;
 export const ARCH = 0.372;
-export const FRONT = { x: 0.71, z: 1.55, width: 0.26 };
-export const REAR = { x: 0.69, z: -1.55, width: 0.3 };
+export const FRONT = { x: WHEELS.front, z: SIZE.wheelbase / 2, width: 0.26 };
+export const REAR = { x: WHEELS.rear, z: -SIZE.wheelbase / 2, width: 0.3 };
 
 /** Points as [z, value], front to rear, joined by a smooth line that never swings past them (Fritsch and Carlson). */
 export type Line = readonly (readonly [z: number, value: number])[];
@@ -72,11 +75,10 @@ function wheel(s: 1 | -1, width: number, detail: Detail): Part {
     return part;
   }
   const shoulder = RADIUS - 0.024;
-  const [inside, outside] = [ring(-half, shoulder), ring(half, shoulder)];
-  const tread = [ring(-half + 0.035, RADIUS), ring(half - 0.035, RADIUS)] as const;
-  part.band('Tire', inside, tread[0]);
-  part.band('Tire', ...tread);
-  part.band('Tire', tread[1], outside);
+  const [inside, outside] = [ring(-half, RADIUS), ring(half, shoulder)];
+  const tread = ring(half - 0.035, RADIUS);
+  part.band('Tire', inside, tread);
+  part.band('Tire', tread, outside);
   part.cap('Tire', inside, [-s, 0, 0]);
   disc('Tire', outside, ring(half - 0.004, bead), s);
   // A bright lip, a shallow dish and nine spokes around the hub.
@@ -84,9 +86,8 @@ function wheel(s: 1 | -1, width: number, detail: Detail): Part {
   disc('Rim', ring(half - 0.004, bead), lip, s);
   const dish = ring(half - 0.05, bead - 0.024);
   part.band('Trim', lip, dish, true);
-  disc((i) => (i % 2 ? 'Trim' : 'Rim'), dish, ring(half - 0.035, 0.062), s);
-  part.band('Rim', ring(half - 0.035, 0.062), ring(half - 0.015, 0.04));
-  part.cap('Rim', ring(half - 0.015, 0.04), [s, 0, 0]);
+  disc((i) => (i % 2 ? 'Trim' : 'Rim'), dish, ring(half - 0.02, 0.05), s);
+  part.cap('Rim', ring(half - 0.02, 0.05), [s, 0, 0]);
   return part;
 }
 
@@ -106,36 +107,9 @@ export function assemble(body: Part, detail: Detail): CarNode[] {
 export function frontArms(part: Part, tub: number): void {
   const hub = (y: number, z = FRONT.z): Vec3 => [0.6, y, z];
   const rod = [0.05, 0.022] as const;
-  part.bar('Trim', [tub, 0.38, 1.76], hub(0.44), ...rod);
+  part.bar('Trim', [tub, 0.31, 1.76], hub(0.44), ...rod);
   part.bar('Trim', [tub + 0.03, 0.4, 1.3], hub(0.44), ...rod);
   part.bar('Trim', [tub, 0.2, 1.8], hub(0.2), ...rod);
   part.bar('Trim', [tub + 0.03, 0.18, 1.28], hub(0.2), ...rod);
   part.bar('Trim', [tub, 0.4, 1.52], hub(0.23), 0.03, 0.03); // push rod
-}
-
-/** The driver, whole: helmet, shoulders, arms and steering wheel. `at` is the middle of the helmet. */
-export function driver(part: Part, detail: Detail, [cx, cy, cz]: Vec3): void {
-  const near = detail === 'near';
-  const round = near ? 12 : 5;
-  /** From the chin up: height, radius, and how far the front juts out. */
-  const levels = near
-    ? [[-0.135, 0.09, 0.03], [-0.07, 0.128, 0.03], [-0.005, 0.138, 0.015], [0.05, 0.132, 0.005], [0.1, 0.1, 0], [0.13, 0.045, 0]]
-    : [[-0.12, 0.09, 0.03], [0, 0.138, 0.015], [0.128, 0.06, 0]];
-  const rings = levels.map(([y, r, jut]) =>
-    Array.from({ length: round }, (_, i): Vec3 => {
-      const a = ((i + 0.5) / round) * 2 * Math.PI;
-      const ahead = Math.cos(a);
-      return [cx + r! * 0.88 * Math.sin(a), cy + y!, cz + (r! * 1.08 + (ahead > 0 ? jut! : 0)) * ahead];
-    }),
-  );
-  rings.slice(1).forEach((ring, level) => {
-    const visor = (side: number) => (near ? level === 2 && (side <= 2 || side >= round - 4) : false);
-    part.band((side) => (visor(side) ? 'Glass' : 'Helmet'), rings[level]!, ring);
-  });
-  part.cap('Helmet', rings.at(-1)!, [0, 1, 0]);
-  if (!near) return;
-  const shoulders = (z: number, y: number): Vec3[] => [[0.22, y - 0.24, z], [0.2, y - 0.06, z], [0.09, y, z], [-0.09, y, z], [-0.2, y - 0.06, z], [-0.22, y - 0.24, z]].map(([x, h, l]): Vec3 => [cx + x!, h!, cz + l!]);
-  part.slab('Trim', shoulders(0.1, cy - 0.15), shoulders(-0.14, cy - 0.12));
-  for (const s of [1, -1]) part.bar('Trim', [cx + s * 0.18, cy - 0.23, cz + 0.05], [cx + s * 0.1, cy - 0.22, cz + 0.32], 0.09, 0.08);
-  part.box('Trim', [cx, cy - 0.215, cz + 0.34], [0.24, 0.11, 0.03]);
 }

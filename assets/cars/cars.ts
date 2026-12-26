@@ -8,8 +8,11 @@
  */
 import { type CarSpec, liveryLayout, type PlateSpot } from 'race-manager-3d-engine/render';
 
-/** The hitbox and the axles, the same as `vehicle` in config/street.json. No chassis may be bigger. */
+/** The hitbox and the axles, the same as `vehicle` in config/street.json. Every chassis fills the length and the width; the height is the most it may have. */
 export const SIZE = { length: 4.8, width: 1.75, height: 1.1, wheelbase: 3.1 };
+
+/** The wheels: how far out their middles are, front and rear, and their radius. The same on every chassis. */
+export const WHEELS = { front: 0.71, rear: 0.69, radius: 0.33 };
 
 /** The livery template's box: a little more than the car. Changing it moves every livery already painted. */
 export const LIVERY_BOX = { length: 5, width: 1.9, height: 1.2 };
