@@ -10,7 +10,7 @@
 - The hip check, contact that breaks six parts, and repairs in the pits that take time (Luke).
 - The page has a menu for the track: Monaco, Bern, or Tempelhof in both directions (the patches from `docs/requests/tracks.md`).
 - The page shows bent and broken parts on every chassis that has a `-parts.glb` (`docs/requests/cars.md`): the Spark so far.
-- Form on the day: each car is a little easier or harder on the battery, so a car from the back half of the grid can win. Luke wants about 1 race in 10. Measured: 1 in 15 over 1,700 races (115 wins), and only 1 in 27 at Monaco on the reviewer's seeds, so it is still short. Before it was 4 in 320. `npm run drama` shows the share, without a target.
+- Form on the day: each car is a little easier or harder on the battery, so a car from the back half of the grid can win. Measured: 1 in 15 over 1,700 races (115 wins), and only 1 in 27 at Monaco on the reviewer's seeds. Luke first chose about 1 in 10, then said 1 in 15 is fine for now. Before it was 4 in 320. `npm run drama` shows the share, without a target.
 
 ## Next
 - A car that breaks something in the last laps only loses speed. A stop is seldom worth it in five laps.
