@@ -3,7 +3,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { before, test } from 'node:test';
 import { createRace, createRaceContext, initPhysics, raceChecksum, raceRecord, raceResults, replayRace, step, Track, type Race, type RaceContext } from 'race-manager-3d-engine';
 import { street } from '../rules/street/index.ts';
-import { GRID, standInSetup, standInTrack } from '../src/viewer/standIn.ts';
+import { CHASSIS } from '../assets/cars/cars.ts';
+import { chassisOf, GRID, standInSetup, standInTrack } from '../src/viewer/standIn.ts';
 
 let ctx: RaceContext;
 before(async () => {
@@ -45,6 +46,12 @@ test('hills change the race', () => {
   assert.notEqual(checksum(hilly, street), checksum(hilly, seenOnly));
   // On the flat the setting makes no difference, so the hill is what did it.
   assert.equal(checksum(standInTrack, street), checksum(standInTrack, seenOnly));
+});
+
+test('every chassis has as many cars, and teammates share one', () => {
+  const cars = standInSetup(1, 1).entries.map(({ driver }) => chassisOf(driver.team));
+  for (const chassis of CHASSIS) assert.equal(cars.filter((c) => c === chassis).length, GRID / CHASSIS.length, chassis);
+  for (let i = 0; i < GRID; i += 2) assert.equal(cars[i], cars[i + 1]);
 });
 
 test('the rules import only the engine, themselves and their config, and stay deterministic', () => {

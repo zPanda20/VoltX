@@ -135,7 +135,7 @@ async function start() {
         stage.resize();
         while (time < Math.min(t, buffer.endTime) - 1e-6) advance(Math.min(1 / 30, t - time));
         draw();
-        return { time, finished: race.finished, camera: shot.cam, triangles: stage.renderer.info.render.triangles };
+        return { time, finished: race.finished, camera: shot.cam, triangles: stage.renderer.info.render.triangles, calls: stage.renderer.info.render.calls };
       },
     },
   });

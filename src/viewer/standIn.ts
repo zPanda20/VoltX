@@ -5,7 +5,7 @@
  * - the field goes when data/ has teams and drivers.
  */
 import { dmath, type RaceSetup, type TrackDef } from 'race-manager-3d-engine';
-import type { Chassis } from '../../assets/cars/cars.ts';
+import { CHASSIS, type Chassis } from '../../assets/cars/cars.ts';
 
 export const GRID = 24;
 /** One pair of colors per two-car team. */
@@ -68,5 +68,5 @@ export const standInSetup = (seed: number, laps: number): RaceSetup => ({
   })),
 });
 
-/** Which chassis a team has picked. The arrow for everyone, until data/ says it and there are more to pick from. */
-export const chassisOf = (_team: string): Chassis => 'arrow';
+/** Which chassis a team has picked: they take turns, so four teams have each. Until data/ says it. */
+export const chassisOf = (team: string): Chassis => CHASSIS[(Number(team.replace('team-', '')) - 1) % CHASSIS.length]!;
