@@ -17,7 +17,7 @@ The race as television would show it, in `src/race/`. It is the game's page, `in
 
 ## Next
 - An idea: the rear light could blink while a car lifts and coasts, as on the real cars. That needs lamps in the car models (Cars lane).
-- Qualifying takes about 25 minutes at 1× (a group is 4 to 5 minutes, the shootout 5). Not built: a way to watch several cars of a group at once, or to cut the waiting short.
+- Qualifying takes 15 to 20 minutes at 1× (Monaco 20: a group is about 4 minutes, the shootout 4.4). Luke is fine with that, given the speeds and the two skip buttons (2026-12-26). Not built: a way to watch several cars of a group at once, or to cut the waiting short.
 - Replays: instant ones after a big moment, and the best moments before the results. The engine's `Replays` works on the race so far.
 - Sound.
 

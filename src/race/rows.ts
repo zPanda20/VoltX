@@ -1,6 +1,6 @@
 /** The numbers behind the timing tower and the results, without the page. */
 import type { CarResult, Standing, TimelineView } from 'race-manager-3d-engine';
-import { blankSample, FLAG, sampleCar, sampleChannel } from 'race-manager-3d-engine';
+import { blankSample, sampleCar, sampleChannel } from 'race-manager-3d-engine';
 import { CALLS, PARTS, timedStandings, unpackDoing, unpackParts, type Doing, type EnergyCall, type Parts, type QualifyingLap, type Session, type StreetResult, type TimedStanding } from '../../shared/street.ts';
 import { gapWords, lapWords, raceWords } from './story.ts';
 
@@ -68,8 +68,8 @@ export function towerRows(view: TimelineView, t: number, order: readonly Standin
 }
 
 /** Short enough for the tower of a phone. */
-const TIMED_WORDS: Record<TimedStanding['state'], string> = { waiting: '', out: 'Out lap', timed: 'Flying', done: '' };
-const TIMED_CARD: Record<TimedStanding['state'], string> = { waiting: 'Waiting', out: 'Out lap', timed: 'Flying lap', done: 'No time' };
+const TIMED_WORDS: Record<TimedStanding['state'], string> = { waiting: '', out: 'Out lap', timed: 'Flying', done: '', stopped: 'Out' };
+const TIMED_CARD: Record<TimedStanding['state'], string> = { waiting: 'Waiting', out: 'Out lap', timed: 'Flying lap', done: 'No time', stopped: 'Out' };
 const sample = blankSample();
 
 /**
@@ -81,7 +81,7 @@ export function timedRows(view: TimelineView, t: number, lapLength: number): Tow
   const lines = timedStandings(view.events, view.carCount, t, lapLength, (car) => sampleCar(view, t, car, sample).progress);
   return lines.map((line) => {
     const damage = unpackParts(sampleChannel(view, t, line.car, 'damage'));
-    const out = (sampleCar(view, t, line.car, sample).flags & FLAG.retired) !== 0 && line.lap === null;
+    const out = line.state === 'stopped';
     return {
       car: line.car,
       position: line.position,
