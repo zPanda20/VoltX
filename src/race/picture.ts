@@ -107,7 +107,9 @@ export class Picture {
     const frame = { car: sampleCar(view, t, next.car), flying: next.cam === 'heli', cut, seconds: passed };
     world.beforeCamera(stage, frame);
     // The rig divides by the time that passed. While the race stands still it glides on gently, so a picked car still comes into view.
-    rig.update(view, t, next.car, Math.max(passed, STILL), only === null);
+    // The director says which car, also for the helicopter: left free, the rig would film a fight of its own choosing
+    // while the card and the tower name the director's car.
+    rig.update(view, t, next.car, Math.max(passed, STILL));
     world.afterCamera(stage, frame);
     if (draw) stage.renderer.render(stage.scene, stage.camera);
     return next;
