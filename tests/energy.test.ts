@@ -3,7 +3,7 @@ import { before, test } from 'node:test';
 import { createRace, createRaceContext, initPhysics, raceChecksum, raceRecord, raceResults, replayRace, step, Track, type Car, type Race, type RaceContext, type RulesPlugin } from 'race-manager-3d-engine';
 import config from '../config/street.json' with { type: 'json' };
 import { partsSlow } from '../rules/street/damage.ts';
-import { rolling, toPassing } from '../rules/street/energy.ts';
+import { driving, rolling, toPassing } from '../rules/street/energy.ts';
 import { street, type StreetCar, type StreetRace } from '../rules/street/index.ts';
 import { GRID, standInSetup } from '../src/viewer/standIn.ts';
 import { monaco, tempelhof, tempelhofClockwise } from '../tracks/index.ts';
@@ -27,7 +27,8 @@ test('flat out the battery does not reach the flag, and lifting does', () => {
   const race = start(1);
   step(race);
   const { battery, lap, shares } = race.state.energy!;
-  assert.ok(lap * LAPS > battery * 1.3, 'flat out it is empty well before the end');
+  // At full power the saving comes from lifting alone, so the battery is bigger than when the pack drove on half power (was 1.3).
+  assert.ok(lap * LAPS > battery * 1.2, 'flat out it is empty well before the end');
   for (let i = 1; i < shares.length; i++) assert.ok(shares[i]! <= shares[i - 1]!, 'a longer lift never costs more');
   assert.ok(shares.at(-1)! * lap * LAPS < battery, 'even without a tow');
 });
@@ -38,6 +39,21 @@ test('everyone gets home, and the winner has little left', () => {
   assert.ok(race.cars.filter((c) => c.ext.empty).length <= GRID * 0.05);
   const { energy } = raceResults(race)[0]!.extra as { energy: number };
   assert.ok(energy >= 0 && energy < 0.06, `the winner has ${energy} left`);
+});
+
+test('everyone drives at full power, and a tow is worth speed', () => {
+  const race = drive(start(1), (race) => race.cars[0]!.v > 40);
+  const car = race.cars[0]!;
+  const with_ = (tow: number) => driving({ ...car, ext: { ...car.ext, tow } } as Car<StreetCar>);
+  assert.ok(with_(1) > with_(0) && with_(0) > car.v, 'more pull in a tow, and some in clean air');
+  // Flat out the leader of a race reaches the speed of a car alone, not a share of it.
+  let top = 0;
+  const flat = drive(start(3), (race) => {
+    const lead = race.cars[race.order[0]!]!;
+    top = Math.max(top, lead.v);
+    return race.t > race.startTime + 60;
+  });
+  assert.ok(flat.t > 0 && top > 0.8 * config.vehicle.maxSpeed / Math.sqrt(1 + config.energy.airSlows), `the leader reached ${top} m/s`);
 });
 
 test('a car in a tow rolls on for longer', () => {
@@ -82,7 +98,8 @@ test('before the finale a pass takes a heavy braking zone and energy to spare', 
   const near = places.find((s) => toPassing(race, at(s, 0)) < config.energy.passFrom)!;
   const far = places.find((s) => toPassing(race, at(s, 0)) > config.energy.passFrom)!;
   assert.ok(street.mayPass!(race, at(near, 0.05), them));
-  assert.ok(!street.mayPass!(race, at(near, 0), them), 'nothing to spare');
+  // The tow pulls a car alongside, so one that is a little worse off than the car ahead still goes (`passSpare` is below zero). Far worse off it stays.
+  assert.ok(!street.mayPass!(race, at(near, config.energy.passSpare - 0.01), them), 'too far behind the other');
   assert.ok(!street.mayPass!(race, at(far, 0.05), them), 'no corner to do it into');
   race.t = race.startTime + 1;
   assert.ok(!street.mayPass!(race, at(near, 0.05), them), 'not on the run to the first corner');

@@ -11,7 +11,7 @@ import config from '../../config/street.json' with { type: 'json' };
 import { contact, packParts, partsSlow, slowed, whole, type Parts } from './damage.ts';
 import { canLeanOn, leanings, leanInto, startLeaning, type Leaning } from './lean.ts';
 import { driveInPit, pitLoss, stops, wantsRepair } from './pits.ts';
-import { callKeeps, driving, inFinale, lifts, mapEnergy, opening, powerOf, toPassing, CALLS, PLANS, rolling, useEnergy, type EnergyCall, type EnergyMap, type EnergyPlan } from './energy.ts';
+import { callKeeps, driving, inFinale, lifts, mapEnergy, opening, toPassing, CALLS, PLANS, rolling, useEnergy, type EnergyCall, type EnergyMap, type EnergyPlan } from './energy.ts';
 
 const { vehicle, asphalt, knobs, paceSpread } = config;
 
@@ -72,10 +72,14 @@ const attacks = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>, other: 
   car.ext.call !== 'save' &&
   car.ext.spare - callKeeps(car.ext.call) > other.ext.spare + (inFinale(race, car) ? config.energy.finaleSpare : config.energy.passSpare);
 
+/** Does it stay on the power for that while the other rolls? Only a driver who is not behind its plan: the others pass with the tow alone. */
+const spends = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): boolean =>
+  car.ext.spare - callKeeps(car.ext.call) > -(inFinale(race, car) ? config.energy.finaleUnder : config.energy.attackUnder);
+
 export const street: RulesPlugin<StreetCar, StreetRace> = {
   id: 'voltx-street',
   // Change this whenever the same race would come out differently.
-  version: '8',
+  version: '9',
   vehicle,
   surfaces: { asphalt },
   knobs,
@@ -168,7 +172,8 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
     const ahead = race.cars[car.ext.behind];
     const attacking = !!ahead && (car.passSide !== 0 || (ahead.progress - car.progress < config.energy.attackGap && attacks(race, car, ahead)));
     car.ext.attacks = attacking;
-    target.v = Math.min(target.v, driving(car, powerOf(race, car, attacking)));
+    // Everyone drives at full power. In clean air that is worth a little less than in a tow.
+    target.v = Math.min(target.v, driving(car));
     // In a train a driver keeps the tow but not the bumper: it closes in gently, and rolls when it gets too close. Off the grid that
     // starts after `launch` seconds: the two columns then fold into one line.
     if (ahead && !attacking && car.path === ahead.path && race.t > race.startTime + config.energy.launch) {
@@ -179,7 +184,7 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
     }
     // Off the power before the corner, and as soon as the car ahead is: the whole train rolls in together.
     // Rolling into a corner is cheap in time, so a driver does some of it anyway, unless there is a place to win or the end is near.
-    const alone = lifts(race, car, attacking ? car.ext.lift * config.energy.passLift : Math.max(inFinale(race, car) ? config.energy.finaleLift : config.energy.leastLift, car.ext.lift));
+    const alone = lifts(race, car, attacking && spends(race, car) ? car.ext.lift * config.energy.passLift : Math.max(inFinale(race, car) ? config.energy.finaleLift : config.energy.leastLift, car.ext.lift));
     car.ext.rolls = !opening(race) && (alone || (!!ahead?.ext.rolls && !attacking && car.v > ahead.v - 1 && ahead.progress - car.progress < config.energy.chain * car.v));
     if (car.ext.rolls) target.v = 0;
     if (car.ext.empty) target.v = Math.min(target.v, 8);

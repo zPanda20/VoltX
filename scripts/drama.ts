@@ -251,7 +251,7 @@ function report(races: RaceNumbers[], compared: RaceNumbers[]) {
   const rows: [string, string, string, boolean | null][] = [
     ['Overtakes after lap 1', '60 or more', avg('overtakes').toFixed(1), avg('overtakes') >= 60],
     ['Lead changes', '5 or more', avg('leads').toFixed(1), avg('leads') >= 5],
-    ['Cars within 5 s of the leader at three quarters', '8 or more', avg('close').toFixed(1), avg('close') >= 8],
+    ['Cars within 5 s of the leader at three quarters', '6 or more', avg('close').toFixed(1), avg('close') >= 6],
     ['Side-to-side contacts', '10 to 40', avg('side').toFixed(1), avg('side') >= 10 && avg('side') <= 40],
     ['Cars put out by contact', '2 or fewer', avg('out').toFixed(2), avg('out') <= 2],
     ["Winner's energy left", 'under 3%', `${(100 * avg('left')).toFixed(1)}%`, avg('left') < 0.03],

@@ -8,6 +8,7 @@
 import { createRace, createRaceContext, step, type Entry, type Race, type RaceEvent, type RaceSetup, type RulesPlugin, type Track } from 'race-manager-3d-engine';
 import config from '../../config/street.json' with { type: 'json' };
 import { partsSlow } from './damage.ts';
+import { alone } from './energy.ts';
 import { street, type StreetCar, type StreetRace } from './index.ts';
 
 const numbers = config.qualifying;
@@ -63,7 +64,8 @@ export const qualifying: RulesPlugin<StreetCar, StreetRace> = {
     // Waiting for its turn. `parked` tells the engine that this is no jam.
     car.parked = !car.ext.timed!.out;
     if (car.parked) target.v = 0;
-    else target.v *= 1 - partsSlow(car.ext.parts);
+    // Flat out in clean air, as the leader of a race is.
+    else target.v = Math.min(target.v * (1 - partsSlow(car.ext.parts)), alone(car.v));
   },
   // A car on its out lap lets a car on its timed lap by; otherwise they leave each other alone.
   mayPass: (_race, car, other) => other.state !== 'drive' || (car.ext.timed!.from !== null && other.ext.timed!.from === null),

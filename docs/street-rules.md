@@ -5,12 +5,14 @@ How `rules/street/` races, for whoever tunes it. The numbers are in `config/stre
 ## Energy
 
 - **The battery** holds `budget` times what the race costs flat out. Nobody can drive flat out to the flag. The rules work out the cost of a lap at the start, by driving one car round the track on paper, so another track needs no new numbers.
+- **Full power, always (Luke, December 2026).** Nobody drives on part of the power to save: as in Formula E the cars save by lifting and coasting. Before this the pack drove on half its power and the leader on a fifth, and a race lap took 30% longer than a lap flat out. Now it is about 5 to 8%. The one time a car uses less power is in a train, where the car ahead holds it up and the tow makes up for it.
 - **Lift and coast:** a car comes off the power before a braking zone and rolls into it. How far before follows from what is left and what the plan wants left, between `leastLift` (`finaleLift` near the end) and `longestLift` metres.
+- **Where it pays:** rolling saves most at the end of a fast straight. So the lift counts in full only before a zone the cars reach at `liftFull` m/s or more, and not at all under `liftFrom`. On paper that costs a third of the lap time that equal lifts everywhere do. Nobody rolls for more than `liftShare` of the road since the last corner.
 - **Only at speed:** a car lifts only while it is `liftAbove` of the zone's speed drop above the corner's speed, and only for the next zone. Without that, a lift of 200 m covers the whole gap between two corners, and the field crawled at 45 km/h through the first corners of Tempelhof.
 - **Off the line** nobody lifts, passes or saves for `opening` seconds.
 - **Regeneration** wins back `regen` of the energy of braking, up to `regenMost` m/s² of it.
-- **The tow** makes the air thinner behind another car (`towSaving`, within `towReach` metres). It saves energy and gives no speed: the engine's own `slipstream` is 0, because its push hid the lifting.
-- **Plans:** even, early (spends first) and late (saves first). `planLean` says how far they differ halfway. All of them keep something for the finale, whose laps cost `keep` times an average one. A driver passes when it is further ahead of its own plan than the car in front, so early planners race at the front and late ones sit in the pack.
+- **The tow** makes the air thinner behind another car, within `towReach` metres or `towFor` seconds, whichever is longer, and `towWide` metres to the side. It saves energy (`towSaving`) and it gives speed: `vehicle.maxSpeed` is the top speed of a car in a tow, and in clean air the wind takes `airSlows` of the pull off. The engine's own `slipstream` stays 0: it raises the speed a car aims for but not its pull, so it does nothing below top speed. Keep `towSaving` at `airSlows` x `vehicle.accel` / `air`: then full power costs the same in a tow as in clean air. With less, a towed car goes faster, pays for the extra speed and ends up using more than the paper lap says.
+- **Plans:** even, early (spends first) and late (saves first). `planLean` says how far they differ halfway. All of them keep something for the finale, whose laps cost `keep` times an average one. A driver passes when it is not too far behind the car in front in what it has over its own plan (`passSpare`), so early planners race at the front and late ones sit in the pack.
 - **Form on the day:** each car takes up to `form` more or less from the battery than an average one, drawn for the race and not known from the grid. Its driver plans with it. A car that is easy on the battery has energy to spare all race long, passes more than it is passed, and can come through from the back. Without it places changed hands all the time but nobody climbed far: 4 winners in 320 came from the back half of the grid. With `form` 0.1 it is 1 in 15 over 1,700 races. Luke first chose about 1 in 10, then said 1 in 15 is fine for now. It is no help for whoever is behind: a thirsty car at the back stays there.
 - **Empty:** the car crawls at 8 m/s and anyone may pass it.
 
@@ -22,7 +24,7 @@ In the race a team gives each car one of three calls, with the command `energy`.
 
 - **Hold:** the driver follows the plan, as every car without a team does.
 - **Save:** the driver lifts for `callKeeps` of the battery more than the plan wants and stays in the tow: it goes past nobody but a car in trouble. Others find it harder to pass, because it has more to spare than they have.
-- **Attack:** the driver lifts for `callKeeps` less, goes for a pass with that much less in hand, and uses full power as long as the battery is not more than `callKeeps` under the plan. After that it is an ordinary car that is short of energy.
+- **Attack:** the driver lifts for `callKeeps` less and goes for a pass with that much less in hand. Everyone has full power now, so the call no longer adds any. The calls have not been tuned again for the new driving.
 - In the last lap the amount fades to nothing: nothing is worth saving past the flag.
 
 What it is worth over five laps, in places against hold, from 8th and 17th on the grid (the review of PR 25, 160 races at Monaco and 40 on each other layout):
@@ -54,15 +56,20 @@ The rules only ever take a car off the power. They never slow it harder than rol
 
 | Numbers | What they do |
 |---|---|
-| `power`, `leadPower` | The share of its power a car uses in the pack and in front. All of it goes to passing and the start. The difference is what makes a pass work. `powerGain` adds some for a driver who is ahead of the plan, down to `leastPower` for one behind it |
-| `ease`, `most` | The leader has no tow, so it plans to save and lets others come past, unless it has more than `most` to spare |
+| `ease`, `most` | The leader has no tow, so it plans to save, rolls earlier and lets others come past, unless it has more than `most` to spare. Nobody wants to lead: that is what keeps the pack together |
 | `chase`, `losing` | A driver more than `losing` metres back spends more to get the tow back |
-| `finale` | For this many laps before the flag everyone races with what is left: from `finalePower` up, more in a tow (`finaleTow`) and with energy saved (`finaleGain`). `finaleSpare` is `passSpare` for these laps |
-| `trainGap`, `closing`, `chain` | How close a car follows (seconds), how gently it closes in, and from how near it rolls when the car ahead rolls |
-| `trainRoom`, `opens`, `launch` | At low speed `trainGap` is only a few metres. The engine takes a car less than 6 m ahead and to one side for a car alongside, and keeps the two off each other's line. So the gap is never planned under `trainRoom` metres, a driver who is closer drops back by `opens`, and off the grid that begins after `launch` seconds. That folds the two columns of the grid into one line, on the racing line |
+| `finale` | For this many laps before the flag everyone races with what is left and nobody has to lift (`finaleLift`). `finaleSpare` is `passSpare` for these laps |
+| `trainGap`, `closing`, `chain` | How close a car follows (seconds), how gently it closes in, and from how near it rolls when the car ahead rolls. Held up like that it uses less power, and the tow keeps its pace |
+| `trainRoom`, `opens`, `launch` | At low speed `trainGap` is only a few metres. The engine takes a car less than 6 m ahead and to one side for a car alongside, and keeps the two off each other's line. So the gap is never planned under `trainRoom` metres, a driver who is closer drops back by `opens`, and off the grid that begins after `launch` seconds. That folds the two columns of the grid into one line. `vehicle.followGap` is the engine's own distance and has to allow it |
 | `passFrom`, `passDrop` | A pass starts at most `passFrom` metres before a corner that takes `passDrop` m/s of speed or more |
-| `passSpare` | Before the finale only a driver this much further ahead of its plan than the other goes past |
-| `passLift`, `attackGap` | A car that passes, or is within `attackGap` metres and about to, lifts only this share of what its battery needs. It stays on the power while the others roll |
+| `passSpare` | Before the finale only a driver with at least this much over its plan, counted against the car ahead, goes past. It is below zero: a driver a little worse off still goes, because the tow pulls it alongside |
+| `passLift`, `attackGap` | A car that passes, or is within `attackGap` metres and about to, lifts only this share of what its battery needs. It stays on the power while the others roll, and that is where most passes are made |
+| `attackUnder`, `finaleUnder` | Only a driver who is no further than this behind its plan lifts later for a pass. The others pass with the tow alone. Without it a third of the field ran dry |
+| `overtakeAttemptPerSecond` | The engine starts a pass by chance, and only from under 20 m. At 0.6 the chance came seconds after the car had closed in, too late for the corner |
+
+**Cars close to the leader.** In single file the cars are 0.65 to 0.8 s apart: that is the 6 m they keep in the slowest corner, and they keep that time on the straights. So nine cars span more than 5 s. The eight cars within 5 s that the old driving had came from a leader crawling with the pack two wide behind it. Luke chose full power and a target of 6 (December 2026).
+
+**Wins from the back half of the grid** have become rare (none in the first hundred races). At near full pace a car that is easy on the battery cannot turn that into much speed. `form` 0.2 and 0.3 only left the winner with a tenth of its battery. Not solved.
 
 `version` in `rules/street/index.ts` goes up whenever the same race would come out differently.
 

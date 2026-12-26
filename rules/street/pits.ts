@@ -94,8 +94,8 @@ export function driveInPit(race: R, car: C, target: DriveTarget): void {
   if (car.s < limit.to) target.v = Math.min(target.v, car.s > limit.from ? numbers.speed : Math.max(numbers.speed, race.brakingSpeed(car, limit.from - car.s, numbers.speed)));
   if (car.ext.stop !== null && car.ext.stop <= 0) return;
   const box = boxAt(race, car);
-  // A teammate in the box: stop behind it.
-  const busy = race.cars.some((c) => c !== car && c.entry.driver.team === car.entry.driver.team && c.path === car.path && c.s > car.s && c.s < box + 2 && !(c.ext.stop !== null && c.ext.stop <= 0));
+  // A teammate in the box: stop behind it. One that has retired there is pushed away and no longer counts.
+  const busy = race.cars.some((c) => c !== car && race.racing(c) && c.entry.driver.team === car.entry.driver.team && c.path === car.path && c.s > car.s && c.s < box + 2 && !(c.ext.stop !== null && c.ext.stop <= 0));
   const at = busy ? box - vehicle.length - 1.2 : box;
   if (car.s < at - 40) return;
   if (car.s > at - 25) target.d = boxes.side;

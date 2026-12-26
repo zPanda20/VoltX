@@ -32,6 +32,10 @@ interface Zone {
   speed: number;
   /** How much speed goes there (m/s). */
   drop: number;
+  /** The share of a driver's lift that is worth it here: all of it at the end of a fast straight, none where the cars arrive slowly. */
+  worth: number;
+  /** The road from the corner before it to where the cars brake (m): nobody rolls for more than a share of that. */
+  room: number;
 }
 
 /** What driving this track costs, for one set of lifts. */
@@ -53,6 +57,9 @@ const SLOWER = 0.05;
 /** Deceleration of a car that rolls: air and tyres (m/s²). `tow`: 0 in clean air, 1 right behind another car. */
 const drag = (v: number, tow = 0) => numbers.rolling + numbers.air * (v / vehicle.maxSpeed) * (v / vehicle.maxSpeed) * (1 - numbers.towSaving * tow);
 
+/** What the motor gives at full power (m/s²). The car's own top speed is that of a car in a tow: in clean air the wind takes some of it. */
+const pull = (v: number, tow: number) => vehicle.accel * (1 - (1 + numbers.airSlows * (1 - tow)) * (v / vehicle.maxSpeed) * (v / vehicle.maxSpeed));
+
 /** What a climb adds to that; a way down takes it off (m/s²). */
 const climbAt = (car: Car): number => G * (car.lines.lines[car.path]?.slopes?.climb[car.i] ?? 0);
 
@@ -72,11 +79,11 @@ function zoneAt(zones: Zone[], s: number, v: number, lift: number, length: numbe
     if (to < left) [next, left] = [zone, to];
   }
   if (!next) return undefined;
-  const { brake, end, speed, drop } = next;
+  const { brake, end, speed, drop, worth, room } = next;
   if (v <= speed + Math.max(1, numbers.liftAbove * drop)) return undefined;
   const way = (((end - brake) % length) + length) % length;
   const full = speed + drop;
-  return left <= lift + (way * (v * v - speed * speed)) / (full * full - speed * speed) ? next : undefined;
+  return left <= Math.min(lift * worth, numbers.liftShare * room) + (way * (v * v - speed * speed)) / (full * full - speed * speed) ? next : undefined;
 }
 
 /** Drive a lap on paper, lifting `lift` metres before each zone. `each` sees the speed at every sample. */
@@ -91,7 +98,7 @@ function lapOf(line: RacingLine, zones: Zone[], lift: number, each?: (i: number,
     const next = line.vCap[(i + 1) % count]!;
     const climb = G * (line.slopes?.climb[i] ?? 0);
     const rolls = lift > 0 && zoneAt(zones, i * h, v, lift, line.path.length);
-    const push = rolls ? -drag(v) - climb : vehicle.accel * (1 - (v / vehicle.maxSpeed) * (v / vehicle.maxSpeed)) - climb;
+    const push = rolls ? -drag(v) - climb : pull(v, 0) - climb;
     const free = Math.sqrt(Math.max(1, v * v + 2 * push * h));
     const to = Math.min(free, next);
     if (k >= count) {
@@ -118,8 +125,14 @@ export function mapEnergy(line: RacingLine, laps: number): EnergyMap {
     let end = i;
     while (braking[end % count] && end < i + count) end++;
     const speed = speeds[end % count]!;
-    if (speeds[i]! - speed > numbers.zoneDrop) zones.push({ brake: i * h, end: (end % count) * h, speed, drop: speeds[i]! - speed });
+    const worth = Math.max(0, Math.min(1, (speeds[i]! - numbers.liftFrom) / (numbers.liftFull - numbers.liftFrom)));
+    if (speeds[i]! - speed > numbers.zoneDrop) zones.push({ brake: i * h, end: (end % count) * h, speed, drop: speeds[i]! - speed, worth, room: 0 });
   }
+  const length = line.path.length;
+  zones.forEach((zone, k) => {
+    const before = zones[(k + zones.length - 1) % zones.length]!;
+    zone.room = zones.length > 1 ? (((zone.brake - before.end) % length) + length) % length : length;
+  });
   const spent: number[] = [];
   const lap = lapOf(line, [], 0, (i, _v, _brakes, used) => {
     if (i >= (spent.length * count) / SLICES) spent.push(used);
@@ -159,7 +172,7 @@ export function racingOn(line: RacingLine, zones: Zone[], i: number, v: number):
   const h = line.path.length / line.vCap.length;
   const climb = G * (line.slopes?.climb[i] ?? 0);
   const rolls = zoneAt(zones, i * h, v, numbers.leastLift, line.path.length);
-  const push = rolls ? -drag(v) - climb : numbers.power * vehicle.accel * (1 - (v / vehicle.maxSpeed) * (v / vehicle.maxSpeed));
+  const push = rolls ? -drag(v) - climb : pull(v, 0);
   return Math.sqrt(Math.max(1, v * v + 2 * push * h));
 }
 
@@ -255,10 +268,12 @@ function nextAhead(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): numb
 /** 0 in clean air, up to 1 close behind another car. */
 function towOf(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): number {
   let most = 0;
+  // The hole in the air is as long as the cars are fast.
+  const reach = Math.max(numbers.towReach, numbers.towFor * car.v);
   for (const other of race.cars) {
     const gap = other.progress - car.progress;
-    if (other === car || gap <= 2 || gap >= numbers.towReach || !race.racing(other) || Math.abs(other.d - car.d) > 2) continue;
-    most = Math.max(most, 1 - gap / numbers.towReach);
+    if (other === car || gap <= 2 || gap >= reach || !race.racing(other) || Math.abs(other.d - car.d) > numbers.towWide) continue;
+    most = Math.max(most, 1 - gap / reach);
   }
   return Math.min(1, most * 1.5);
 }
@@ -266,30 +281,17 @@ function towOf(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): number {
 /** What the car slows to in this step when it only rolls (m/s). */
 export const rolling = (car: Car<StreetCar>): number => car.v - (drag(car.v, car.ext.tow) + climbAt(car)) * TICK;
 
-/** What the car gets to in this step with this share of its power (m/s). */
-export const driving = (car: Car<StreetCar>, power: number): number =>
-  car.v + power * vehicle.accel * Math.max(0, 1 - (car.v / vehicle.maxSpeed) * (car.v / vehicle.maxSpeed)) * TICK;
+/** What the car gets to in this step at full power (m/s): more in a tow than in clean air. */
+export const driving = (car: Car<StreetCar>): number => car.v + pull(car.v, car.ext.tow) * TICK;
+
+/** The same for a car alone on the road, as in qualifying. */
+export const alone = (v: number): number => v + pull(v, 0) * TICK;
 
 /** The last part of the race, when everyone goes with what is left. */
 export const inFinale = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): boolean => car.progress > (race.setup.laps - numbers.finale) * race.lapLength;
 
 /** The run to the first corner: nobody saves anything yet. */
 export const opening = (race: Race<StreetCar, StreetRace>): boolean => race.t < race.startTime + numbers.opening;
-
-/** The share of the power a driver uses: all of it to pass and in the finale, less in a train, and least in front. */
-export function powerOf(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>, attacking: boolean): number {
-  // Off the line everyone goes flat out.
-  if (attacking || car.lap < 1 || opening(race)) return 1;
-  // Told to attack, a driver uses all it has for as long as the battery is not far under the plan.
-  if (car.ext.call === 'attack' && car.ext.spare > callKeeps('attack')) return 1;
-  // Ahead of the plan a driver uses more, behind it less.
-  if (inFinale(race, car)) {
-    // Thinner air: the same battery drives a car in a tow harder.
-    return Math.max(numbers.power, Math.min(1, numbers.finalePower + numbers.finaleTow * car.ext.tow + numbers.finaleGain * car.ext.spare));
-  }
-  const power = (car.ext.leading ? numbers.leadPower : numbers.power) + numbers.powerGain * car.ext.spare;
-  return Math.max(numbers.leastPower, Math.min(1, power));
-}
 
 /** Is it time to come off the power for the next corner, `lift` metres before braking? */
 export const lifts = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>, lift: number): boolean =>
