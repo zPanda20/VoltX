@@ -258,7 +258,8 @@ function report(races: RaceNumbers[], compared: RaceNumbers[]) {
     ['Cars running out of energy', '5% or less', `${((100 * avg('empty')) / 24).toFixed(1)}%`, avg('empty') / 24 <= 0.05],
     ['Any one energy plan wins', '50% or less', plans.map(([plan, won]) => `${plan} ${won.toFixed(0)}%`).join(', '), most <= 50],
     ['Pole sitter wins', '35% or less', `${share(races.map((r) => r.poleWins)).toFixed(0)}%`, share(races.map((r) => r.poleWins)) <= 35],
-    ['Winner starts in the back half of the grid', '5% to 15%', `${share(races.map((r) => r.backWins)).toFixed(0)}%`, share(races.map((r) => r.backWins)) >= 5 && share(races.map((r) => r.backWins)) <= 15],
+    // Luke wants about 1 in 10. No target here until he sets one in docs/DIVISION_OF_WORK.md.
+    ['Winner starts in the back half of the grid', '', `${share(races.map((r) => r.backWins)).toFixed(0)}%`, null],
     ["The winner's car among the 24 for being easy on the battery, 1 the easiest", '', avg('thrift').toFixed(1), null],
     ['Off power before a braking zone', '30 m or more', `${avg('lift').toFixed(0)} m`, avg('lift') >= 30],
     ['The same, before every braking zone', '', `${avg('liftAll').toFixed(0)} m`, null],
