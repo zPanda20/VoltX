@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { PLATE_ASPECT, prepareCar } from 'race-manager-3d-engine/render';
+import { cloneCar, PLATE_ASPECT, prepareCar } from 'race-manager-3d-engine/render';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { carFiles } from '../assets/cars/build/files.ts';
+import { carFiles, partFiles } from '../assets/cars/build/files.ts';
 import { carSpec, CHASSIS, LIVERY_BOX, SIZE, WHEELS } from '../assets/cars/cars.ts';
+import { damageFrom, DamageView, loadCarParts, PARTS } from '../assets/cars/damage.ts';
 
 const vehicle = JSON.parse(readFileSync(new URL('../config/street.json', import.meta.url), 'utf8')).vehicle;
 const files = carFiles();
@@ -80,4 +81,74 @@ test('number plates lie flat on the paint', async () => {
       }
     }
   }
+});
+
+/** Square meters of one material. */
+function area(points: readonly (readonly [number, number, number])[]): number {
+  let sum = 0;
+  for (let i = 0; i < points.length; i += 3) {
+    const [a, b, c] = points.slice(i, i + 3).map((p) => new THREE.Vector3(...p)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3];
+    sum += b.sub(a).cross(c.sub(a)).length() / 2;
+  }
+  return sum;
+}
+
+for (const { chassis, file, bytes, nodes } of partFiles()) {
+  const whole = files.find((f) => f.chassis === chassis && f.detail === 'near')!;
+
+  test(`${file} is up to date and is the same car`, () => {
+    const saved = readFileSync(new URL(`../assets/cars/${file}`, import.meta.url));
+    assert.ok(saved.equals(bytes), 'run: npm run cars');
+    assert.deepEqual(nodes.map((n) => n.name), ['Core', ...PARTS]);
+    // Everything the pieces add is dark or metal: the paint is all there, and none of it twice.
+    const body = whole.nodes.find((n) => n.name === 'Body')!.part;
+    for (const paint of ['Paint', 'Paint2']) {
+      const [one, all] = [area(body.faces.get(paint)!), nodes.reduce((sum, { part }) => sum + area(part.faces.get(paint) ?? []), 0)];
+      assert.ok(Math.abs(one - all) < 1e-3, `${paint}: ${one} m² on the whole car, ${all} m² on the pieces`);
+    }
+  });
+
+  test(`the ${chassis} shows its damage and is repaired`, async () => {
+    const template = prepareCar(await load(whole.bytes), carSpec(chassis));
+    // What a RaceCar does, but for the numbers: there is no page here to draw them on.
+    const liveries = Object.fromEntries(Object.entries(template.liveryMaterials).map(([name, m]) => [name, m.clone()]));
+    const car = { object: cloneCar(template, liveries).root };
+    const view = new DamageView(car, await loadCarParts(new Uint8Array(bytes).buffer));
+    const body = car.object.getObjectByName('Body')!;
+    const geometries = () => {
+      const found: THREE.BufferGeometry[] = [];
+      body.traverse((o) => { if (o instanceof THREE.Mesh) found.push(o.geometry); });
+      return found;
+    };
+    const size = () => new THREE.Box3().setFromObject(car.object, true);
+    const [before, box] = [geometries(), size()];
+
+    view.show({ nose: 2 });
+    assert.ok(size().max.z < box.max.z - 0.15, 'the nose is still there');
+    view.show({ tail: 2, coverRL: 2, coverRR: 2 });
+    assert.ok(size().min.z > box.min.z + 0.1, 'the tail is still there');
+    assert.ok(size().max.z === box.max.z, 'the nose is not back');
+
+    for (const part of PARTS) {
+      view.show({ [part]: 1 });
+      const bent = car.object.getObjectByName(`Bent_${part}`)!;
+      assert.ok(bent.visible, part);
+      const low = new THREE.Box3().setFromObject(bent, true).min.y;
+      assert.ok(low > 0, `${part} hangs ${low} m under the road`);
+      bent.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return;
+        const material = o.material as THREE.Material;
+        if (material.name in liveries) assert.equal(material, liveries[material.name], `${part} doesn't wear the car's livery`);
+      });
+    }
+
+    view.show({});
+    assert.deepEqual(geometries().map((g, i) => g === before[i]), before.map(() => true), 'a repaired car is drawn as a whole one');
+    for (const part of PARTS) assert.equal(car.object.getObjectByName(`Bent_${part}`)!.visible, false, part);
+  });
+}
+
+test('the damage channel is read in the order of the parts', () => {
+  assert.deepEqual(damageFrom(0), { nose: 0, coverFL: 0, coverFR: 0, coverRL: 0, coverRR: 0, tail: 0 });
+  assert.deepEqual(damageFrom(2 + 1 * 4 + 2 * 1024), { nose: 2, coverFL: 1, coverFR: 0, coverRL: 0, coverRR: 0, tail: 2 });
 });

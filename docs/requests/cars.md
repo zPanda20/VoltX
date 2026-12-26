@@ -1,14 +1,22 @@
 # Requests from Cars and liveries
 
-- **Core racing:** show the arrow instead of the box cars in `src/viewer/main.ts`. Tried locally with 24 cars, and it works:
+- **Core racing:** show the damage on the arrow in `src/viewer/main.ts`, once the `damage` channel is there. Tried locally on the branch of PR 16, and it works:
 
   ```ts
-  import { carSpec } from '../../assets/cars/cars.ts';
-  import arrowUrl from '../../assets/cars/arrow.glb?url';
-  // and import loadCar instead of prepareCar
-  const template = await loadCar(arrowUrl, carSpec('arrow'));
+  // Add sampleChannel to the import from 'race-manager-3d-engine'.
+  import { damageFrom, DamageView, loadCarParts } from '../../assets/cars/damage.ts';
+  const PIECES = import.meta.glob<string>('../../assets/cars/*-parts.glb', { query: '?url', import: 'default', eager: true });
+
+  // After field.setCars(cars); `cars` are the RaceCars, in entry order.
+  const parts = new Map(await Promise.all([...chassis].filter((c) => PIECES[`../../assets/cars/${c}-parts.glb`]).map(async (c) => [c, await loadCarParts(PIECES[`../../assets/cars/${c}-parts.glb`]!)] as const)));
+  const damage = cars.map((car, i) => {
+    const pieces = parts.get(makeOf(setup.entries[i]!.driver.team).chassis);
+    return pieces && new DamageView(car, pieces);
+  });
+
+  // In advance(), after field.update(...).
+  damage.forEach((view, i) => view?.show(damageFrom(sampleChannel(buffer, time, i, 'damage'))));
   ```
 
-  Drop `BOX_CAR` and `buildBoxCar` from the import of `./standIn.ts` as well, or the typecheck fails on unused names. Then they can go from `standIn.ts` too.
-- **Core racing, optional:** a script `"cars": "tsx assets/cars/build/main.ts"` in `package.json`, and `assets` in `include` in `tsconfig.json`.
+  The bruiser and the delta follow by themselves once they have a `-parts.glb`. Leave `*-parts.glb` out of the `MODELS` glob: it isn't a chassis.
 - **Core racing, answer to your request:** 4.8 x 1.75 m with 3.1 m between the axles stays. The livery box is now 5 x 1.9 x 1.2 m, in `assets/cars/cars.ts`.

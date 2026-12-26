@@ -4,9 +4,9 @@
  * Built as its left half. The numbers are `[z, value]` along the car, front to rear.
  */
 import { aroundWheel, cockpit, engineCover, floor, liner, lines, mirror, openTail, screen } from './bodywork.ts';
-import { ARCH, assemble, type Detail, FRONT, frontArms, REAR } from './chassis.ts';
+import { ARCH, assemble, type Detail, FRONT, frontArms, RADIUS, REAR } from './chassis.ts';
 import { driver } from './driver.ts';
-import { type CarNode, Part, type Vec3 } from './mesh.ts';
+import { type CarNode, middle, Part, type Vec3 } from './mesh.ts';
 
 /** The nose and the tub: the underside, the widest place and the flat top. */
 const TUB = lines({
@@ -15,6 +15,7 @@ const TUB = lines({
   topX: [[2.4, 0.135], [2.1, 0.15], [1.5, 0.175], [0.9, 0.225], [0.5, 0.255], [-0.24, 0.26]],
   top: [[2.4, 0.185], [2.1, 0.262], [1.5, 0.405], [0.9, 0.545], [0.5, 0.63], [-0.24, 0.67]],
 });
+const DRIVER = { x: 0, y: 0.81, z: 0.05 };
 const COCKPIT = { front: 1.1, rear: -0.24 };
 
 /** The front wheel covers. */
@@ -45,6 +46,8 @@ const SPINE = lines({
   crownX: [[-0.24, 0.075], [-0.45, 0.035], [-0.9, 0.018], [-2.34, 0.01]],
   crown: [[-0.24, 1.03], [-0.45, 0.975], [-0.9, 0.84], [-1.5, 0.665], [-2.34, 0.485]],
 });
+
+const SPINE_ROWS = [-0.24, -0.34, -0.5, -0.75, -1.05, -1.4, -1.8, -2.24];
 
 function tub(part: Part, near: boolean): void {
   const at = near ? [2.4, 2.1, 1.75, 1.35, COCKPIT.front, 0.85, 0.6, 0.34, 0.05, COCKPIT.rear] : [2.4, 2.1, COCKPIT.front, COCKPIT.rear];
@@ -147,15 +150,133 @@ function body(detail: Detail): Part {
   frontCover(half, near);
   frontWing(half, near);
   pods(half, near);
-  engineCover(half, SPINE, near, near ? [-0.24, -0.34, -0.5, -0.75, -1.05, -1.4, -1.8, -2.24] : [-0.24, -1.1, -2.24]);
+  engineCover(half, SPINE, near, near ? SPINE_ROWS : [-0.24, -1.1, -2.24]);
   floor(half, near);
   if (near) {
     frontArms(half, 0.13);
     mirror(half);
   }
   const whole = half.mirrored();
-  driver(whole, detail, { x: 0, y: 0.81, z: 0.05 });
+  driver(whole, detail, DRIVER);
   return whole;
 }
 
 export const arrow = (detail: Detail): CarNode[] => assemble(body(detail), detail);
+
+/** Where the car comes apart: behind the nose, ahead of the rear wheel covers, on their inside, and ahead of the tail, whose fins start a little further forward. */
+const CUT = { nose: 1.86, cover: -0.94, side: 0.53, tail: -1.95, floor: -1.9 };
+
+/**
+ * The same near car in pieces, for when it is damaged. `Core` never breaks; the names of the others are in damage.ts.
+ * Every piece stays in its place and has the paint it has on the whole car. What a missing piece leaves open
+ * is closed with dark walls, and behind the nose and the tail stand the metal parts they were fixed to.
+ */
+export function arrowParts(): CarNode[] {
+  const make = (...builders: ((part: Part) => void)[]) => {
+    const part = new Part();
+    for (const build of builders) build(part);
+    return part;
+  };
+  const [tip, cabin] = make((p) => tub(p, true)).cut(2, CUT.nose);
+  const [podFront, podRear] = make((p) => pods(p, true)).cut(2, CUT.cover);
+  const [side, deck] = podRear.cut(0, CUT.side);
+  // The dark end wall of the car runs on behind the covers, down to the diffuser. Under a cover it goes with the tail, or it would hang in the air.
+  const [coverFore, coverEnd] = side.cut(2, -2.2);
+  const [coverUpper, endWall] = coverEnd.cut(1, 0.29);
+  const coverRear = coverFore.add(coverUpper);
+  // The cover keeps the lowest corner of its paint.
+  coverRear.faces.get('Paint')!.push(...(endWall.faces.get('Paint') ?? []));
+  endWall.faces.delete('Paint');
+  const [deckFront, deckTail] = deck.cut(2, CUT.tail);
+  const [spineFront, spineTail] = make((p) => engineCover(p, SPINE, true, SPINE_ROWS)).cut(2, CUT.tail);
+  const [floorFront, floorTail] = make((p) => floor(p, true)).cut(2, CUT.floor);
+
+  /** Close a convex cut across the car. */
+  const close = (part: Part, corners: Vec3[], out: 1 | -1) => {
+    const [cx, cy] = middle(corners);
+    const angle = ([x, y]: Vec3) => Math.atan2(y - cy, x - cx);
+    part.cap('Trim', corners.toSorted((a, b) => angle(a) - angle(b)), [0, 0, out]);
+  };
+
+  // The nose, with the whole front wing.
+  const noseCut = tip.cornersAt(2, CUT.nose);
+  const nose = make((p) => frontWing(p, true)).add(tip);
+  close(nose, noseCut, -1);
+  // The wing's end, which hides in the wheel cover.
+  nose.cap('Trim', [[0.78, 0.1, 2.17], [0.78, 0.13, 2.158], [0.78, 0.44, 1.9], [0.78, 0.39, 1.92]], [1, 0, 0]);
+
+  // The front wheel cover, and the end of its shoulder, which hides in the tub.
+  const coverFront = make((p) => frontCover(p, true));
+  coverFront.cap('Trim', [[0.17, 0.38, 1.47], [0.186, 0.434, 1.282], [0.235, 0.53, 0.72], [0.186, 0.388, 1.282]], [-1, 0, 0]);
+
+  // The rear wheel cover: its front, and its inside above the wheel arch.
+  const coverCut: Vec3[] = [...coverRear.cornersAt(2, CUT.cover), [CUT.side, POD.hem(CUT.cover), CUT.cover]];
+  close(coverRear, coverCut, 1);
+  /** The foot of the walls beside it: the wheel arch, and the dark parts under the tail. */
+  const arch = (z: number) => (Math.abs(z - REAR.z) < ARCH ? RADIUS + Math.sqrt(ARCH ** 2 - (z - REAR.z) ** 2) : 0.1);
+  /** Along the cut between the deck and the cover: how high the deck is. The rest of the cut is the arch and the inside of the tail. */
+  const edge = deck.cornersAt(0, CUT.side).filter(([, y, z]) => z > -2.344 && y > Math.max(0.54, arch(z) + 0.01)).toSorted((a, b) => b[2] - a[2]);
+  const deckAt = (z: number) => {
+    const next = edge.findIndex((p) => p[2] <= z + 1e-6);
+    if (next < 0) return edge.at(-1)![1];
+    const i = Math.max(1, next);
+    const [a, b] = [edge[i - 1]!, edge[i]!];
+    return a[2] === b[2] ? b[1] : a[1] + ((b[1] - a[1]) * (z - a[2])) / (b[2] - a[2]);
+  };
+  const wall = (part: Part, x: number, from: number, to: number, foot: (z: number) => number, out: 1 | -1) => {
+    const at = [from, ...edge.map((p) => p[2]).filter((z, i, all) => z < from - 1e-3 && z > to + 1e-3 && z !== all[i - 1]), to];
+    for (let i = 1; i < at.length; i++) {
+      const [a, b] = [at[i - 1]!, at[i]!];
+      part.cap('Trim', [[x, foot(a), a], [x, deckAt(a), a], [x, deckAt(b), b], [x, foot(b), b]], [out, 0, 0]);
+    }
+  };
+  const end = -2.343;
+  /** Behind here the tail is open, so the wall shows from both sides. */
+  const open = -2.21;
+  const lip = () => 0.36;
+  wall(coverRear, CUT.side, CUT.cover, open, (z) => Math.max(arch(z), POD.hem(z)), -1);
+  wall(coverRear, CUT.side, open, end, lip, -1);
+  wall(coverRear, CUT.side, open, end, lip, 1);
+
+  // The tail: everything behind the rear wheels but the covers.
+  /** The top of the car at the cut, from the side to the middle, above the seam between the deck and the spine. */
+  const tops = [...deckTail.cornersAt(2, CUT.tail), ...spineTail.cornersAt(2, CUT.tail)].filter(([, y]) => y >= POD.valley(CUT.tail) - 1e-3).toSorted((a, b) => b[0] - a[0] || a[1] - b[1]);
+  const crossSection = (part: Part, out: 1 | -1) => {
+    for (let i = 1; i < tops.length; i++) {
+      const [a, b] = [tops[i - 1]!, tops[i]!];
+      part.cap('Trim', [[a[0], 0.08, a[2]], a, b, [b[0], 0.08, b[2]]], [0, 0, out]);
+    }
+  };
+  const tail = make().add(deckTail).add(endWall).add(spineTail).add(floorTail);
+  crossSection(tail, 1);
+  wall(tail, CUT.side, CUT.tail, open, () => 0.1, 1);
+  wall(tail, CUT.side, open, end, lip, 1);
+  wall(tail, CUT.side, open, end, lip, -1);
+
+  const core = make(mirror, (p) => frontArms(p, 0.13)).add(cabin).add(podFront).add(deckFront).add(spineFront).add(floorFront);
+  // Without the nose: the bulkhead, and the crash box the nose was fixed to.
+  close(core, noseCut, 1);
+  core.slab('Metal', [[0, 0.17, CUT.nose], [0.09, 0.17, CUT.nose], [0.09, 0.28, CUT.nose], [0, 0.28, CUT.nose]], [[0, 0.18, 2.02], [0.06, 0.18, 2.02], [0.06, 0.25, 2.02], [0, 0.25, 2.02]]);
+  // Without a rear cover: the end of the side pod, and the side of the car beside the wheel.
+  close(core, coverCut, -1);
+  wall(core, CUT.side, CUT.cover, CUT.tail, () => 0.1, 1);
+  // Without the tail: the bulkhead, the gearbox with its struts, and a rain light on its end.
+  crossSection(core, -1);
+  core.cap('Trim', [[0, 0.045, CUT.floor], [0.5, 0.045, CUT.floor], [0.5, 0.08, CUT.floor], [0, 0.08, CUT.floor]], [0, 0, -1]);
+  core.slab('Metal', [[0, 0.15, CUT.tail], [0.15, 0.15, CUT.tail], [0.15, 0.36, CUT.tail], [0, 0.36, CUT.tail]], [[0, 0.17, -2.15], [0.09, 0.17, -2.15], [0.09, 0.31, -2.15], [0, 0.31, -2.15]]);
+  core.bar('Metal', [0.4, 0.4, CUT.tail], [0.07, 0.28, -2.12], 0.035, 0.03);
+  core.bar('Metal', [0.4, 0.14, CUT.tail], [0.07, 0.2, -2.12], 0.035, 0.03);
+  core.cap('Taillight', [[0, 0.2, -2.153], [0.045, 0.2, -2.153], [0.045, 0.28, -2.153], [0, 0.28, -2.153]], [0, 0, -1]);
+
+  const whole = core.mirrored();
+  driver(whole, 'near', DRIVER);
+  return [
+    { name: 'Core', part: whole },
+    { name: 'nose', part: nose.mirrored() },
+    { name: 'coverFL', part: coverFront },
+    { name: 'coverFR', part: coverFront.flipped() },
+    { name: 'coverRL', part: coverRear },
+    { name: 'coverRR', part: coverRear.flipped() },
+    { name: 'tail', part: tail.mirrored() },
+  ];
+}
