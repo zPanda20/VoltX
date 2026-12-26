@@ -3,9 +3,10 @@
  * the engine's director. ?seed=7&laps=5 picks the race.
  */
 import { createRace, createRaceContext, initPhysics, raceResults, sampleCar, standingsAt, step, TICK, TimelineBuffer, Track, writeFrame } from 'race-manager-3d-engine';
-import { buildCameraSpots, LiveDirector, trackWorld } from 'race-manager-3d-engine/director';
+import { LiveDirector } from 'race-manager-3d-engine/director';
 import { AdaptiveResolution, CameraRig, CarField, createStage, Effects, loadCar, RaceCar } from 'race-manager-3d-engine/render';
 import { street } from '../../rules/street/index.ts';
+import { cameraSpots } from './cameras.ts';
 import { chassisOf, COLORS, standInSetup } from './standIn.ts';
 import { carSpec, type Chassis } from '../../assets/cars/cars.ts';
 import { CREDITS, monaco } from '../../tracks/index.ts';
@@ -62,7 +63,7 @@ async function start() {
       }),
     ),
   );
-  const spots = buildCameraSpots(track, trackWorld(track, world.solids));
+  const spots = cameraSpots(world);
   const rig = new CameraRig(stage, track, spots, effects);
   const director = new LiveDirector(buffer, track, spots);
   const resolution = new AdaptiveResolution(stage.renderer);
