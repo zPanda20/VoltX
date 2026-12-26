@@ -46,7 +46,7 @@ Only the arrow so far. Six parts, by the names the race rules use: `nose` (with 
 
 - **A whole car is not touched:** it is drawn from `arrow.glb`. Only a damaged one uses `arrow-parts.glb`.
 - **The livery stays.** Paint follows the place of each point in the model file. Pieces are tilted as a whole or left out, and their points never change. Don't dent a piece by moving its points: the paint would slide.
-- **Pieces are cut from the car's own shape** (`arrowParts` in `build/arrow.ts`, `cut` in `build/mesh.ts`), so a change to the car changes them too. What a missing piece uncovers is added there: dark walls, a crash box behind the nose, and the gearbox with a rain light behind the tail. The race numbers are on parts that never break.
+- **Pieces are cut from the car's own shape** (`arrowParts` in `build/arrow.ts`, `cut` in `build/mesh.ts`), so a change to the car changes them too. What a missing piece uncovers is added there: dark walls, a crash box behind the nose, and the gearbox with a rain light behind the tail. The last two are nodes of their own, `under_nose` and `under_tail`, only there while that part is damaged. Any part can have such a node. The race numbers are on parts that never break.
 - **Cost,** 24 arrows with shadows: 1,225 draw calls whole, the same with everything broken off, 1,369 with 24 bent noses, 1,945 with every part of every car bent. Whatever isn't bent is joined into one body, made once for each combination.
 
 ## Materials

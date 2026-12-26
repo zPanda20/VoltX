@@ -55,25 +55,31 @@ function meshesOf(object: THREE.Object3D): THREE.Mesh[] {
   return found;
 }
 
+/** What shows where a part is damaged, if the chassis has something there: a node of its own. */
+const under = (part: Part) => `under_${part}`;
+
 /** One chassis in pieces, shared by all its cars. */
 export class CarParts {
   readonly pieces: ReadonlyMap<string, Piece>;
   private readonly joined = new Map<string, Piece>();
 
   constructor(scene: THREE.Object3D) {
-    this.pieces = new Map(['Core', ...PARTS].map((name) => {
+    const pieces = new Map<string, Piece>();
+    for (const name of ['Core', ...PARTS, ...PARTS.map(under)]) {
       const piece = scene.getObjectByName(name);
-      if (!piece) throw new Error(`car parts: ${name} not found`);
-      return [name, new Map(meshesOf(piece).map((mesh) => [materialOf(mesh), mesh.geometry]))];
-    }));
+      if (piece) pieces.set(name, new Map(meshesOf(piece).map((mesh) => [materialOf(mesh), mesh.geometry])));
+      else if (!name.startsWith('under_')) throw new Error(`car parts: ${name} not found`);
+    }
+    this.pieces = pieces;
   }
 
-  /** The car with only these parts on it, in one piece, so that it costs no more to draw than a whole car. Made once for each combination: there are 64. */
+  /** The car with only these parts in place, in one piece, so that it costs no more to draw than a whole car. Made once for each combination: there are 64. */
   body(on: readonly Part[]): Piece {
     const key = on.join();
     let body = this.joined.get(key);
     if (!body) {
-      const pieces = ['Core', ...on].map((name) => this.pieces.get(name)!);
+      const names = ['Core', ...on, ...PARTS.filter((part) => !on.includes(part)).map(under)];
+      const pieces = names.flatMap((name) => this.pieces.get(name) ?? []);
       const materials = new Set(pieces.flatMap((piece) => [...piece.keys()]));
       body = new Map([...materials].map((m) => [m, mergeGeometries(pieces.flatMap((piece) => piece.get(m) ?? []))]));
       this.joined.set(key, body);
@@ -101,6 +107,9 @@ export class DamageView {
     private readonly parts: CarParts,
   ) {
     this.body = meshesOf(car.object.getObjectByName('Body')!).map((mesh) => ({ mesh, whole: mesh.geometry }));
+    // Without this, such a piece would be missing from a damaged car without a word.
+    const known = this.body.map(({ mesh }) => materialOf(mesh));
+    for (const [name, piece] of parts.pieces) for (const material of piece.keys()) if (!known.includes(material)) throw new Error(`car parts: ${name} has ${material}, which the whole body has not`);
   }
 
   show(damage: Damage): void {
@@ -109,7 +118,12 @@ export class DamageView {
     if (key === this.shown) return;
     this.shown = key;
     const body = damaged.length ? this.parts.body(PARTS.filter((part) => !damage[part])) : undefined;
-    for (const { mesh, whole } of this.body) mesh.geometry = body?.get(materialOf(mesh)) ?? whole;
+    for (const { mesh, whole } of this.body) {
+      const geometry = body ? body.get(materialOf(mesh)) : whole;
+      // Nothing of this material is left when the only piece that has it is gone.
+      mesh.visible = geometry !== undefined;
+      if (geometry) mesh.geometry = geometry;
+    }
     for (const part of PARTS) {
       if (damage[part] === 1) this.bend(part).visible = true;
       else if (this.bent.has(part)) this.bent.get(part)!.visible = false;

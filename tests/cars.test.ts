@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { carFiles, partFiles } from '../assets/cars/build/files.ts';
 import { carSpec, CHASSIS, LIVERY_BOX, SIZE, WHEELS } from '../assets/cars/cars.ts';
-import { damageFrom, DamageView, loadCarParts, PARTS } from '../assets/cars/damage.ts';
+import { CarParts, damageFrom, DamageView, loadCarParts, PARTS } from '../assets/cars/damage.ts';
 
 const vehicle = JSON.parse(readFileSync(new URL('../config/street.json', import.meta.url), 'utf8')).vehicle;
 const files = carFiles();
@@ -99,7 +99,7 @@ for (const { chassis, file, bytes, nodes } of partFiles()) {
   test(`${file} is up to date and is the same car`, () => {
     const saved = readFileSync(new URL(`../assets/cars/${file}`, import.meta.url));
     assert.ok(saved.equals(bytes), 'run: npm run cars');
-    assert.deepEqual(nodes.map((n) => n.name), ['Core', ...PARTS]);
+    assert.deepEqual(nodes.map((n) => n.name).filter((name) => !name.startsWith('under_')), ['Core', ...PARTS]);
     // Everything the pieces add is dark or metal: the paint is all there, and none of it twice.
     const body = whole.nodes.find((n) => n.name === 'Body')!.part;
     for (const paint of ['Paint', 'Paint2']) {
@@ -147,6 +147,35 @@ for (const { chassis, file, bytes, nodes } of partFiles()) {
     for (const part of PARTS) assert.equal(car.object.getObjectByName(`Bent_${part}`)!.visible, false, part);
   });
 }
+
+test('pieces with materials of their own', async () => {
+  const { bytes } = files.find((f) => f.file === 'arrow.glb')!;
+  const template = prepareCar(await load(bytes), carSpec('arrow'));
+  const pieces = async () => load(partFiles()[0]!.bytes);
+  const helmet = (root: THREE.Object3D) => {
+    const found: THREE.Mesh[] = [];
+    root.traverse((o) => { if (o instanceof THREE.Mesh && (o.material as THREE.Material).name === 'Helmet') found.push(o); });
+    return found[0]!;
+  };
+
+  // Only the tail has this material: without the tail, nothing of it is drawn.
+  const scene = await pieces();
+  scene.getObjectByName('tail')!.add(helmet(scene));
+  const car = { object: cloneCar(template, {}).root };
+  const view = new DamageView(car, new CarParts(scene));
+  const drawn = helmet(car.object.getObjectByName('Body')!);
+  view.show({ tail: 2 });
+  assert.equal(drawn.visible, false);
+  view.show({ nose: 2 });
+  assert.equal(drawn.visible, true);
+  view.show({});
+  assert.equal(drawn.visible, true);
+
+  // A material that the whole car lacks can't be drawn.
+  const odd = await pieces();
+  helmet(odd).material = new THREE.MeshStandardMaterial({ name: 'Chrome' });
+  assert.throws(() => new DamageView(car, new CarParts(odd)), /Chrome/);
+});
 
 test('the damage channel is read in the order of the parts', () => {
   assert.deepEqual(damageFrom(0), { nose: 0, coverFL: 0, coverFR: 0, coverRL: 0, coverRR: 0, tail: 0 });

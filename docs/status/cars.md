@@ -11,7 +11,8 @@
 
 ## Left to do
 - The game doesn't show the damage yet: see `docs/requests/cars.md`.
-- The bruiser and the delta in pieces, once Luke has seen the arrow's.
+- The bruiser and the delta in pieces, once Luke has seen the arrow's. The bruiser's wing plates and the delta's fins and bridge stand on the rear covers: with a cover gone and the tail on they would float, so they need a stub or a strut.
+- Once PR 16 is in: a test that its list of parts and the one in `assets/cars/damage.ts` are the same, in the same order.
 - The livery template picture and a page to preview liveries. Nothing is painted yet.
 - Places for makers' badges on the body.
 
