@@ -141,12 +141,13 @@ function chequers(track: Track): THREE.Mesh {
 }
 
 /**
- * Where the two legs of the start lights stand, in metres right of the lap's middle just before the line: behind the
+ * Where the two legs of the start lights stand, in metres right of the lap's middle just ahead of the grid: behind the
  * walls, and further out where another road runs there. On the pit lane's side they stand beyond it.
  */
 export function startLightLegs(track: Track, barriers?: Barriers): { s: number; left: number; right: number } {
   const { main } = track.paths;
-  const s = main.length - 1.5;
+  // Just ahead of the front row, which isn't always at the finish line (Bern's is 489 m before it).
+  const s = main.wrap(main.length + 4.5 - track.def.grid.frontRowGap);
   const roads = track.routes.map((id) => track.paths[id]!);
   const onARoad = (lateral: number) => {
     const [x, z] = main.pointAt(s, lateral);

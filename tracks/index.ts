@@ -1,5 +1,7 @@
 /** VoltX's circuits in the engine's track format. docs/tracks.md has their sources and credits. */
 import type { CameraDef, TrackDef } from 'race-manager-3d-engine';
+import bernCameras from './cameras/bern.json' with { type: 'json' };
+import bernTrack from './bern.json' with { type: 'json' };
 import clockwiseCameras from './cameras/berlin-clockwise.json' with { type: 'json' };
 import berlinCameras from './cameras/berlin.json' with { type: 'json' };
 import clockwise from './berlin-clockwise.json' with { type: 'json' };
@@ -13,6 +15,15 @@ export const monaco: TrackDef = { ...(monacoTrack as unknown as TrackDef), camer
 /** Berlin Tempelhof, as Parc Fermé has it: flat, and run both ways round. The first is counterclockwise, the usual way. */
 export const tempelhof: TrackDef = { ...(berlin as unknown as TrackDef), cameras: berlinCameras as unknown as CameraDef[] };
 export const tempelhofClockwise: TrackDef = { ...(clockwise as unknown as TrackDef), cameras: clockwiseCameras as unknown as CameraDef[] };
+
+/** Bern's street circuit of 2019 with its real hills, as Parc Fermé has it. */
+export const bern: TrackDef = { ...(bernTrack as unknown as TrackDef), cameras: bernCameras as unknown as CameraDef[] };
+
+/** Where Bern's data is from. The game has to show this wherever it shows the circuit. */
+export const BERN_CREDITS: readonly string[] = [
+  'Track shape and town: © OpenStreetMap contributors, Open Database License (openstreetmap.org/copyright), by way of Protomaps.',
+  'Heights: © swisstopo, swissALTI3D, by way of Mapterhorn.',
+];
 
 /** Where Tempelhof's data is from, to show wherever it is shown. */
 export const TEMPELHOF_CREDITS: readonly string[] = [
