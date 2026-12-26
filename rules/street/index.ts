@@ -53,6 +53,8 @@ export interface StreetCar {
   /** Seconds left standing in the box, or null before the stop. */
   stop: number | null;
   stops: number;
+  /** In qualifying only: when it leaves (s after the lights), and its timed lap (s) once it has one. */
+  timed?: { release: number; out: boolean; from: number | null; lap: number | null };
 }
 /** State per race. */
 export interface StreetRace {

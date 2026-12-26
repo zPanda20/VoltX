@@ -35,6 +35,19 @@ What it is worth over five laps, in places against hold, from 8th and 17th on th
 
 Open for the tuning in M3: the timing only matters at Monaco and clockwise. At Bern and Tempelhof attacking all race does as well or better, so there is no reason to save there. The other teams' drivers only hold for now.
 
+## Qualifying
+
+Groups, then a shootout (CLAUDE.md, Default). The code is `rules/street/qualifying.ts`, the numbers are `qualifying` in the config.
+
+- The field is drawn into `groups` groups from the event's seed. Later that can be championship order.
+- Every session is an ordinary race of the engine with the plug-in `qualifying`: the cars stand on the grid and leave `gap` seconds apart, drive `outLaps` out lap and one timed lap from the line to the line, flat out. No energy is counted, nobody pits, and no calls are taken. A mistake costs the lap its time; a car that breaks down sets none.
+- A car on its out lap lets one on its timed lap by.
+- The `shootout` quickest cars of all groups run once more in one session, `shootoutGap` seconds apart, the quickest last.
+- The grid: the shootout's cars by their shootout lap, then the rest by their group lap. A car without a lap goes behind those with one. With fewer than two laps set there is no shootout.
+- `nextSession` gives one session after the other for a page to show, and `qualify` runs it all without a picture. `timedStandings` gives the order at any moment.
+
+How long it takes to watch: 20 minutes at Monaco (each group 3.9, the shootout 4.4), 17 at Bern, 15 at Tempelhof. Luke keeps the four groups; the broadcast view has speeds and a skip. `npm run drama` still races on the stand-in grid, in the order of the drivers' ratings.
+
 ## Racing in a pack
 
 The rules only ever take a car off the power. They never slow it harder than rolling does; only a corner or a car right ahead makes it brake. A test holds them to that.

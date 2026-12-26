@@ -6,6 +6,7 @@ import { createRace, createRaceContext, initPhysics, raceResults, sampleCar, sam
 import { LiveDirector } from 'race-manager-3d-engine/director';
 import { AdaptiveResolution, CameraRig, CarField, createStage, Effects, RaceCar } from 'race-manager-3d-engine/render';
 import { street } from '../../rules/street/index.ts';
+import { qualify } from '../../rules/street/qualifying.ts';
 import { standInSetup } from './standIn.ts';
 import { loadChassis, loadPieces } from '../../shared/cars.ts';
 import { TRACKS, trackId } from '../../shared/tracks.ts';
@@ -35,8 +36,11 @@ async function start() {
   });
   const world = build();
   const track = world.track;
-  const setup = standInSetup(wholeNumber('seed', 7, 0, 2 ** 31 - 1), wholeNumber('laps', 5, 1, 50));
-  const race = createRace(createRaceContext(new Track(def), street), setup, { frames: 'latest' });
+  const drawn = standInSetup(wholeNumber('seed', 7, 0, 2 ** 31 - 1), wholeNumber('laps', 5, 1, 50));
+  const road = new Track(def);
+  // Qualifying is run without a picture: this plain page only shows the race on the grid it made. ?grid=drawn skips it.
+  const setup = new URLSearchParams(location.search).get('grid') === 'drawn' ? drawn : qualify(road, drawn).race.setup;
+  const race = createRace(createRaceContext(road, street), setup, { frames: 'latest' });
   const buffer = new TimelineBuffer(race.info(), FRAME_EVERY);
   buffer.addFrame(0, writeFrame(race));
 
