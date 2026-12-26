@@ -3,11 +3,11 @@ import type { Chassis } from '../cars.ts';
 import { arrow, arrowParts } from './arrow.ts';
 import { bruiser, bruiserParts } from './bruiser.ts';
 import { type Detail, MATERIALS } from './chassis.ts';
-import { delta } from './delta.ts';
+import { delta, deltaParts } from './delta.ts';
 import { type CarNode, writeGlb } from './mesh.ts';
 
-/** The chassis that can come apart. */
-const PIECES: Partial<Record<Chassis, () => CarNode[]>> = { arrow: arrowParts, bruiser: bruiserParts };
+/** The same shapes in pieces, for damage. */
+const PIECES: Record<Chassis, () => CarNode[]> = { arrow: arrowParts, bruiser: bruiserParts, delta: deltaParts };
 
 const SHAPES: Record<Chassis, (detail: Detail) => CarNode[]> = { arrow, bruiser, delta };
 

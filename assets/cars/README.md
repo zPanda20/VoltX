@@ -20,7 +20,7 @@ The files, nodes and code use shape names only. Makers' names, logos and badges 
 | `arrow-far.glb` | The same shape for far away, 800 triangles |
 | `bruiser.glb`, `bruiser-far.glb` | 3,386 and 768 triangles |
 | `delta.glb`, `delta-far.glb` | 3,146 and 790 triangles |
-| `arrow-parts.glb`, `bruiser-parts.glb` | The near car in pieces, for damage. See below |
+| `arrow-parts.glb`, `bruiser-parts.glb`, `delta-parts.glb` | The near car in pieces, for damage. See below |
 | `damage.ts` | Shows damage on a car: `DamageView` |
 | `cars.ts` | What the engine needs to know: `carSpec(chassis)`, the shared size and the livery box |
 | `build/chassis.ts` | What all three share: materials, wheels, front suspension |
@@ -42,13 +42,15 @@ Never edit a `.glb` by hand. Change the numbers, then run `npx tsx assets/cars/b
 
 ![The arrow whole, bent and broken](arrow-damage.jpg)
 ![The bruiser whole, bent and broken](bruiser-damage.jpg)
+![The delta whole, bent and broken](delta-damage.jpg)
 
-The arrow and the bruiser so far. Six parts, by the names the race rules use: `nose` (with the front wing), `coverFL`, `coverFR`, `coverRL`, `coverRR` and `tail`. Each is whole, bent or broken off.
+All three can break. Six parts, by the names the race rules use: `nose` (with the front wing), `coverFL`, `coverFR`, `coverRL`, `coverRR` and `tail`. Each is whole, bent or broken off.
 
-- **A whole car is not touched:** it is drawn from `arrow.glb`. Only a damaged one uses `arrow-parts.glb`.
+- **A whole car is not touched:** it is drawn from its own file, such as `arrow.glb`. Only a damaged one uses `arrow-parts.glb`.
 - **The livery stays.** Paint follows the place of each point in the model file. Pieces are tilted as a whole or left out, and their points never change. Don't dent a piece by moving its points: the paint would slide.
-- **Pieces are cut from the car's own shape** (`arrowParts` in `build/arrow.ts`, `bruiserParts` in `build/bruiser.ts`, `cut` in `build/mesh.ts`), so a change to the car changes them too. What a missing piece uncovers is added there: dark walls, a crash box behind the nose, and the gearbox with a rain light behind the tail. The last two are nodes of their own, `under_nose` and `under_tail`, only there while that part is damaged. Any part can have such a node. The race numbers are on parts that never break.
+- **Pieces are cut from the car's own shape** (`arrowParts` in `build/arrow.ts`, `bruiserParts` in `build/bruiser.ts`, `deltaParts` in `build/delta.ts`, `cut` in `build/mesh.ts`), so a change to the car changes them too. What a missing piece uncovers is added there: dark walls, a crash box behind the nose, and the gearbox with a rain light behind the tail. The last two are nodes of their own, `under_nose` and `under_tail`, only there while that part is damaged. Any part can have such a node. On the delta the dark walls behind the rear covers, the nose and the tail are in such nodes too, because a wall just under the paint shows as a hairline when seen edge-on. The race numbers are on parts that never break.
 - **The bruiser's rear wing goes with its tail.** Its end plates stand on the wheel covers. For when a cover is gone, the tail has a thin metal stay under each plate, which is hidden inside the cover until then.
+- **The delta's fins and bridge:** each fin goes with the rear cover it stands on. The bridge goes with the tail. It rests on the walls of the V behind the driver, so it doesn't hang in the air when a cover is gone.
 - **A bent part stays above the road:** `DamageView` lifts it if it would hang through. Only the bruiser's nose needs that, by 7 mm.
 - **Cost,** 24 arrows with shadows: 1,225 draw calls whole, the same with everything broken off, 1,369 with 24 bent noses, 1,945 with every part of every car bent. Whatever isn't bent is joined into one body, made once for each combination.
 
