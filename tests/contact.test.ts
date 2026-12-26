@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import { createRace, createRaceContext, initPhysics, step, Track, type Race, type RaceContext, type RulesPlugin } from 'race-manager-3d-engine';
-import { contact, packParts, partsSlow, repairTime, slowed, whole, type Parts } from '../rules/street/damage.ts';
+import { damageFrom, PARTS as PIECES } from '../assets/cars/damage.ts';
+import { contact, packParts, PARTS, partsSlow, repairTime, slowed, whole, type Parts } from '../rules/street/damage.ts';
 import { street, type StreetCar, type StreetRace } from '../rules/street/index.ts';
 import { wantsRepair } from '../rules/street/pits.ts';
 import { standInSetup } from '../src/viewer/standIn.ts';
-import { monaco, tempelhof, tempelhofClockwise } from '../tracks/index.ts';
+import { bern, monaco, tempelhof, tempelhofClockwise } from '../tracks/index.ts';
 
 type StreetRun = Race<StreetCar, StreetRace>;
 /** Nothing breaks or goes wrong by itself. */
@@ -63,6 +64,12 @@ test('broken parts cost speed and time in the box, broken more than bent', () =>
   assert.ok(time(broken) > time(whole()) + 3);
 });
 
+test('the cars read the damage the way the rules write it', () => {
+  assert.deepEqual(PIECES, PARTS);
+  const parts: Parts = { nose: 1, coverFL: 2, coverFR: 0, coverRL: 1, coverRR: 2, tail: 1 };
+  assert.deepEqual(damageFrom(packParts(parts)), parts);
+});
+
 test('a driver comes in when the repair pays, and stays out when it does not or when told to', () => {
   const race = start(1, 5);
   until(race, () => race.cars[0]!.lap === 1);
@@ -89,7 +96,7 @@ test('a puncture is repaired in the box', () => {
 });
 
 test('on every track, what a driver decides about a stop loses next to nothing against the better choice', () => {
-  for (const def of [monaco, tempelhof, tempelhofClockwise]) {
+  for (const def of [monaco, bern, tempelhof, tempelhofClockwise]) {
     const on = createRaceContext(new Track(def), calm);
     for (const [parts, puncture] of [[{ nose: 2 }, false], [{ tail: 2 }, false], [{ nose: 2, tail: 2 }, false], [{}, true]] as [Partial<Parts>, boolean][]) {
       for (const lap of [1, 3]) {
@@ -110,7 +117,7 @@ test('on every track, what a driver decides about a stop loses next to nothing a
 });
 
 test('told to box, a car is repaired and goes on; all 24 at once on every track', () => {
-  for (const def of [monaco, tempelhof, tempelhofClockwise]) {
+  for (const def of [monaco, bern, tempelhof, tempelhofClockwise]) {
     const race = start(24, 3, createRaceContext(new Track(def), calm));
     until(race, () => race.cars[0]!.lap === 1);
     for (const car of race.cars) {

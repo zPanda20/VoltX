@@ -51,8 +51,8 @@ The rules only ever take a car off the power. They never slow it harder than rol
 ## Repairs in the pits
 
 - Repairs take time (Luke). A stop costs the drive through at 60 km/h (`speed`), `stand` seconds, and the seconds in the table for everything that is broken.
-- Drivers come in when the damage would cost more until the flag than the stop does (`choice` in `pits.ts`). What it costs a lap is worked out for each track by driving a slower car round it on paper: in corners damage matters, where the car is short of power it hardly does. A test holds the choice against the real race time.
-- In a race of five laps that means: a stop for a puncture pays until the last lap begins. At Monaco a broken nose pays on the first two laps. At Tempelhof one broken part hardly ever does. Bent parts and wheel covers alone never do. The live call `box` brings a car in, or with `false` keeps it out.
+- Drivers come in when the damage would cost more until the flag than the stop does (`choice` in `pits.ts`). What it costs a lap is worked out for each track by driving a slower car round it on paper: in corners damage matters, where the car is short of power it hardly does. What a stop loses is worked out the same way (`pitLoss`), because the pit lanes differ: Bern's costs about twice what the others do. A test holds the choice against the real race time.
+- In a race of five laps that means: a stop for a puncture pays until the last lap begins, or one lap less at Bern. At Monaco a broken nose pays on the first lap. At Tempelhof and Bern one broken part hardly ever does. Bent parts and wheel covers alone never do. The live call `box` brings a car in, or with `false` keeps it out.
 - One box a team. The second car waits behind the first.
 - A car that brakes too late for its box is repaired where it stops, a few metres on.
 
