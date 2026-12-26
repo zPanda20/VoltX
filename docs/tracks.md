@@ -44,8 +44,24 @@ The game has to show `CREDITS` wherever it shows the circuit.
 - Road width is 10 m, 8.5 m above the lower half of the hairpin.
 - Landmarks' heights and details are our own impression of the real ones.
 
+## Test track
+
+A measuring tool for the race rules, not one of the circuits. `test` in `tracks/index.ts`, id `test`.
+
+| Lap | Width | Grid | Pit lane |
+|---|---|---|---|
+| 2,182 m, flat | 12 m, 10 m in the tight section | 24 slots | 304 m, 12 boxes |
+
+- Two straights (480 and 466 m) into slow corners of about 17 m radius: one after the start, one into a hairpin turn.
+- A tight section of about 240 m: a run of bends of about 20 m radius, where passing should be hard.
+- Three medium corners (43 to 59 m) between the two, and a fourth onto the pit straight.
+- No scenery and no cameras.
+
+It is drawn from straights and arcs in `tracks/build/test.ts`. Change the shape there, then
+`npx tsx tracks/build/test.ts` writes `tracks/test.json`. Drama numbers measured on it hold only for
+the same shape.
+
 ## Still to do
 
-- The test track Core asked for (two heavy braking zones, one tight section).
 - Tempelhof and Berne, when Luke says to start them.
 - Pitching the three invented circuits.

@@ -94,3 +94,8 @@ index 86270fa..fa2937a 100644
 The rules have no `runoff`, so the engine stops cars at the road's edge, and the walls are drawn there.
 Parc Fermé has 1.5 m of run-off at Monaco, with the walls that far out. If Core adds run-off, `roadside.ts`
 has to draw the walls from `barriersOf(track, runoff.width)` instead.
+
+## Core racing: use the test track
+
+`test` from `tracks/index.ts` is ready. It can replace `standInTrack` in `src/viewer/standIn.ts` and in
+`tests/street.test.ts`.
