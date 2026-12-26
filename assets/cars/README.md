@@ -20,6 +20,8 @@ The files, nodes and code use shape names only. Makers' names, logos and badges 
 | `arrow-far.glb` | The same shape for far away, 800 triangles |
 | `bruiser.glb`, `bruiser-far.glb` | 3,386 and 768 triangles |
 | `delta.glb`, `delta-far.glb` | 3,146 and 790 triangles |
+| `arrow-parts.glb` | The near arrow in pieces, for damage. See below |
+| `damage.ts` | Shows damage on a car: `DamageView` |
 | `cars.ts` | What the engine needs to know: `carSpec(chassis)`, the shared size and the livery box |
 | `build/chassis.ts` | What all three share: materials, wheels, front suspension |
 | `build/driver.ts` | The driver with helmet and HANS collar, the one from the garage's LMP900 cars |
@@ -35,6 +37,17 @@ Never edit a `.glb` by hand. Change the numbers, then run `npx tsx assets/cars/b
 - 4.8 m long, 1.75 m wide, at most 1.1 m high, 3.1 m between the axles. The first two and the last are `vehicle` in `config/street.json`.
 - Wheels: radius 0.33 m, centers at x ±0.71 (front) and ±0.69 (rear), z ±1.55.
 - Livery box: 5 x 1.9 x 1.2 m, 197 pixels per meter. **Don't change it once a livery is painted.**
+
+## Damage
+
+![The arrow whole, bent and broken](arrow-damage.jpg)
+
+Only the arrow so far. Six parts, by the names the race rules use: `nose` (with the front wing), `coverFL`, `coverFR`, `coverRL`, `coverRR` and `tail`. Each is whole, bent or broken off.
+
+- **A whole car is not touched:** it is drawn from `arrow.glb`. Only a damaged one uses `arrow-parts.glb`.
+- **The livery stays.** Paint follows the place of each point in the model file. Pieces are tilted as a whole or left out, and their points never change. Don't dent a piece by moving its points: the paint would slide.
+- **Pieces are cut from the car's own shape** (`arrowParts` in `build/arrow.ts`, `cut` in `build/mesh.ts`), so a change to the car changes them too. What a missing piece uncovers is added there: dark walls, a crash box behind the nose, and the gearbox with a rain light behind the tail. The last two are nodes of their own, `under_nose` and `under_tail`, only there while that part is damaged. Any part can have such a node. The race numbers are on parts that never break.
+- **Cost,** 24 arrows with shadows: 1,225 draw calls whole, the same with everything broken off, 1,369 with 24 bent noses, 1,945 with every part of every car bent. Whatever isn't bent is joined into one body, made once for each combination.
 
 ## Materials
 
