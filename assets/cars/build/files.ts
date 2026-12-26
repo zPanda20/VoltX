@@ -1,10 +1,11 @@
 /** Every model file, made from the numbers. main.ts writes them; the test checks that the ones in the repository are these. */
 import type { Chassis } from '../cars.ts';
 import { arrow } from './arrow.ts';
+import { bruiser } from './bruiser.ts';
 import { type Detail, MATERIALS } from './chassis.ts';
 import { type CarNode, writeGlb } from './mesh.ts';
 
-const SHAPES: Record<Chassis, (detail: Detail) => CarNode[]> = { arrow };
+const SHAPES: Record<Chassis, (detail: Detail) => CarNode[]> = { arrow, bruiser };
 
 export const carFiles = () =>
   Object.entries(SHAPES).flatMap(([chassis, shape]) =>

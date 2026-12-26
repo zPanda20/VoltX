@@ -18,8 +18,8 @@ export const WHEELS = { front: 0.71, rear: 0.69, radius: 0.33 };
 export const LIVERY_BOX = { length: 5, width: 1.9, height: 1.2 };
 export const LAYOUT = liveryLayout(LIVERY_BOX);
 
-/** The arrow, the bruiser and the delta are planned; a chassis is listed once it has a model. */
-export type Chassis = 'arrow';
+/** The delta is planned; a chassis is listed once it has a model. */
+export type Chassis = 'arrow' | 'bruiser';
 
 /** Where the race numbers go: on the nose and on both flanks. */
 const PLATES: Record<Chassis, PlateSpot[]> = {
@@ -27,6 +27,11 @@ const PLATES: Record<Chassis, PlateSpot[]> = {
     { name: 'nose', center: [0, 0.47, 1.225], normal: [0, 1, 0.2356], up: [0, 0, -1], width: 0.25 },
     { name: 'left', center: [0.66, 0.395, -0.12], normal: [1, 0, 0], up: [0, 1, 0], width: 0.28 },
     { name: 'right', center: [-0.66, 0.395, -0.12], normal: [-1, 0, 0], up: [0, 1, 0], width: 0.28 },
+  ],
+  bruiser: [
+    { name: 'nose', center: [0, 0.55, 1.225], normal: [0, 1, 0.1426], up: [0, 0, -1], width: 0.25 },
+    { name: 'left', center: [0.855, 0.37, -0.12], normal: [1, 0, 0], up: [0, 1, 0], width: 0.28 },
+    { name: 'right', center: [-0.855, 0.37, -0.12], normal: [-1, 0, 0], up: [0, 1, 0], width: 0.28 },
   ],
 };
 
