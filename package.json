@@ -16,7 +16,7 @@
     "test": "node --import tsx --test \"tests/*.test.ts\""
   },
   "dependencies": {
-    "race-manager-3d-engine": "github:zPanda20/race-manager-3d-engine#v0.5.0",
+    "race-manager-3d-engine": "github:zPanda20/race-manager-3d-engine#v0.6.0",
     "three": "^0.188.0"
   },
   "devDependencies": {

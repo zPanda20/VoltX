@@ -13,10 +13,20 @@
     "power": 0.5, "leadPower": 0.2, "powerGain": 1, "leastPower": 0.2, "ease": 0.12, "chase": 0.12, "losing": 40, "most": 0.04,
     "finale": 1.3, "finalePower": 0.55, "finaleTow": 0.4, "finaleGain": 4, "finaleSpare": -0.05, "finaleLift": 0,
     "trainGap": 0.37, "closing": 0.15, "chain": 0.8,
-    "passFrom": 500, "passDrop": 28, "passSpare": 0.001, "passLift": 0.7, "attackGap": 25,
+    "passFrom": 500, "passDrop": 28, "passSpare": 0.001, "passLift": 0.85, "attackGap": 25,
     "rolling": 0.2, "air": 3, "towSaving": 0.45, "towReach": 30, "regen": 0.4, "regenMost": 5,
     "zoneDrop": 6, "liftStep": 20, "leastLift": 110, "longestLift": 300
   },
+  "lean": {
+    "perSecond": 0.22, "room": 1.2, "overlap": 0.8, "by": 0.8, "touch": 0.35, "longest": 2.5, "settle": 5, "pause": 6,
+    "works": 0.1, "backfires": 0.25, "wall": 0.3, "knock": 0.9, "loss": 0.12
+  },
+  "damage": {
+    "ends": 0.4, "side": 0.4, "victim": 0.7, "bends": 5, "breaks": 8, "retires": 16, "lame": 0.015,
+    "slows": { "nose": [0.02, 0.09], "cover": [0.008, 0.025], "tail": [0.015, 0.065] },
+    "repair": { "nose": [4, 8], "cover": [2, 4], "tail": [5, 10] }
+  },
+  "pit": { "speed": 16.7, "stand": 2, "lane": 8, "lapShare": 0.86, "decideAt": 250, "lineUpAt": 120 },
   "knobs": {
     "startHold": 2.5, "lapVariation": 0.003, "mistakeRate": 0.01, "mistakeSpeedLoss": 0.15, "mistakeSpinShare": 0.05,
     "overtakeAttemptPerSecond": 0.6, "defendChance": 0.4, "slipstream": 0,
