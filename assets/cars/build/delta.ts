@@ -5,7 +5,7 @@
  * Built as its left half. The numbers are `[z, value]` along the car, front to rear.
  */
 import { aroundWheel, cockpit, floor, liner, lines, mirror, openTail, screen } from './bodywork.ts';
-import { ARCH, assemble, curve, type Detail, FRONT, frontArms, REAR } from './chassis.ts';
+import { ARCH, assemble, curve, type Detail, FRONT, frontArms, RADIUS, REAR } from './chassis.ts';
 import { driver } from './driver.ts';
 import { type CarNode, Part, type Vec3 } from './mesh.ts';
 
@@ -15,6 +15,7 @@ const TUB = lines({
   topX: [[1.72, 0.205], [1.2, 0.208], [0.5, 0.25], [-0.24, 0.26]],
   top: [[1.72, 0.375], [1.35, 0.467], [1.1, 0.525], [0.9, 0.565], [0.5, 0.635], [-0.24, 0.67]],
 });
+const DRIVER = { x: 0, y: 0.81, z: 0.05 };
 const COCKPIT = { front: 1.1, rear: -0.24 };
 
 /** The front wheel covers, with a long tail that runs down to the floor. */
@@ -70,17 +71,22 @@ function nose(part: Part, root: readonly Vec3[]): void {
   part.cap('Paint2', rings.at(-1)!, [0, 0, 1]);
 }
 
-function tub(part: Part, near: boolean): void {
+/** The points of the tub's skin, by row. */
+function tubRows(near: boolean) {
   const at = near ? [1.72, 1.35, COCKPIT.front, 0.92, 0.62, 0.34, 0.05, COCKPIT.rear] : [1.72, COCKPIT.front, COCKPIT.rear];
-  const rows = at.map((z): Vec3[] => {
+  return at.map((z): Vec3[] => {
     const [low, high, wide, top] = [TUB.bottom(z), TUB.top(z), TUB.waist(z), TUB.topX(z)];
     return [[0, low, z], [wide * 0.75, low, z], [wide, low + (high - low) * 0.5, z], [top, high, z], [0, high, z]];
   });
-  part.skin((i, side) => (side === 0 ? 'Trim' : side === 3 && at[i]! <= COCKPIT.front ? null : 'Paint'), rows);
-  cockpit(part, rows.filter((_, i) => at[i]! <= COCKPIT.front).map((r) => r[3]!), true);
+}
+
+function tub(part: Part, near: boolean): void {
+  const rows = tubRows(near);
+  const open = rows.findIndex((row) => row[0]![2] <= COCKPIT.front);
+  part.skin((i, side) => (side === 0 ? 'Trim' : side === 3 && i >= open ? null : 'Paint'), rows);
+  cockpit(part, rows.slice(open).map((r) => r[3]!), true);
   // The same screen as the arrow's. Its top meets the roll hoop, which is wider here.
   screen(part, rows.map((r) => r[3]!), COCKPIT.front, near, [0.205, 0.835, -0.236]);
-  nose(part, rows[0]!);
 }
 
 function frontCover(part: Part, near: boolean): void {
@@ -125,7 +131,9 @@ function wingRoot(part: Part, near: boolean): void {
   part.cap('Trim', [edge(z), [WING.side(z) - WING.tuck(z), WING.hem(z), z], [0.24, WING.hem(z), z], [0.24, WING.edge(z), z]], [0, 0, 1]);
 }
 
-function rear(part: Part, near: boolean): void {
+/** The points of the flank and of the deck, by row. The deck's rows start at `first`, and its point RIDGE is where the wheel cover meets the middle of the car. */
+const RIDGE = 2;
+function rearSkin(near: boolean) {
   const { arch, rows } = aroundWheel(near ? [EDGE.inlet, 0.05, COCKPIT.rear, -0.72, -1.09] : [EDGE.inlet, COCKPIT.rear, -0.72], REAR.z, near ? [-2.02, -2.16, -2.3] : [-2.3], WING.hem, near);
   const flank = rows.map(([z, bottom]): Vec3[] => {
     const [side, foot, edge] = [WING.side(z), WING.side(z) - WING.tuck(z), Math.max(bottom, WING.edge(z))];
@@ -134,9 +142,6 @@ function rear(part: Part, near: boolean): void {
     const all: Vec3[] = [[foot, bottom, z], [foot + (side - foot) * t, half, z], [side, edge, z]];
     return all.filter((_, k) => near || k !== 1);
   });
-  // The hollow under the edge is dark, up to where the flank stands upright.
-  const hollow = rows.findIndex(([z]) => z <= UPRIGHT);
-  part.skin((i, side) => (side === 0 && i < hollow ? 'Trim' : 'Paint'), flank);
   const first = rows.findIndex(([z]) => z <= COCKPIT.rear);
   const deck = rows.slice(first).map(([z, bottom], i): Vec3[] => [
     flank[first + i]!.at(-1)!,
@@ -145,8 +150,25 @@ function rear(part: Part, near: boolean): void {
     [REARDECK.valleyX(z), REARDECK.valley(z), z],
     [0, REARDECK.valley(z), z],
   ]);
-  part.skin((_, side) => (side < 2 ? 'Paint' : 'Paint2'), deck);
+  return { arch, rows, flank, deck, last: [...flank.at(-1)!, ...deck.at(-1)!.slice(1)] };
+}
 
+/** The flank, and the deck up to its ridge: what becomes the wheel cover further back. */
+function rearOutside(part: Part, near: boolean): void {
+  const { rows, flank, deck } = rearSkin(near);
+  // The hollow under the edge is dark, up to where the flank stands upright.
+  const hollow = rows.findIndex(([z]) => z <= UPRIGHT);
+  part.skin((i, side) => (side === 0 && i < hollow ? 'Trim' : 'Paint'), flank);
+  part.skin((_, side) => (side < RIDGE ? 'Paint' : null), deck);
+}
+
+/** The V between the ridges. */
+function valley(part: Part, near: boolean): void {
+  part.skin((_, side) => (side < RIDGE ? null : 'Paint2'), rearSkin(near).deck);
+}
+
+function rearInside(part: Part, near: boolean): void {
+  const { arch, rows, flank } = rearSkin(near);
   liner(part, arch, () => 0.525, WING.side, WING.hem);
   const back = arch.at(-1)![0] - 0.004;
   part.cap('Trim', [[0.525, 0.14, back], [0.84, 0.14, back], [0.84, 0.45, back], [0.525, 0.45, back]], [0, 0, -1]);
@@ -155,7 +177,13 @@ function rear(part: Part, near: boolean): void {
   part.cap('Trim', [[0.525, 0.1, arch[0]![0]], ...arch.map(([z, y]): Vec3 => [0.525, y, z]), [0.525, 0.1, arch.at(-1)![0]]], [1, 0, 0]);
   // Closes the view under the hem behind the wheel.
   for (const out of [1, -1]) part.cap('Trim', [[0.52, 0.1, -1.9], [0.52, 0.1, -2.25], [0.52, 0.5, -2.25], [0.52, 0.5, -1.9]], [out, 0, 0]);
-  openTail(part, [...flank.at(-1)!, ...deck.at(-1)!.slice(1)], near, 0.045);
+}
+
+function rear(part: Part, near: boolean): void {
+  rearOutside(part, near);
+  valley(part, near);
+  rearInside(part, near);
+  openTail(part, rearSkin(near).last, near, 0.045);
 }
 
 /** The roll hoop: two inlets side by side, one at the front of each ridge, above the headrest. */
@@ -184,34 +212,164 @@ function twinHoop(part: Part, near: boolean): void {
   part.cap('Trim', deep, [0, 0, 1]);
 }
 
-/** The bridge from cover to cover, and the fin on the cover. */
-function tail(part: Part, near: boolean): void {
-  // Its ends sink into the covers, but not so far that they show in the wheel arches.
-  const bridge = ([[0, 0, 0], [0.525, 0.56, 0.05]] as const).map(([lead, trail, back]): Vec3[] => [[lead, 0.665, -1.66 - back], [lead, 0.7, -1.74 - back], [trail, 0.72, -2.2], [trail, 0.685, -2.2]]);
-  part.band((side) => (side === 1 ? 'Paint2' : side === 3 ? 'Trim' : 'Paint'), bridge[0]!, bridge[1]!);
-  const fin = (d: number): Vec3[] => [[0.66 + d, 0.74, -1.42], [0.79 + d, 1.04, -2.12], [0.8 + d, 1.05, -2.4], [0.7 + d, 0.8, -2.29], [0.65 + d, 0.66, -2.26]];
-  if (near) part.slab('Paint2', fin(-0.012), fin(0.012));
-  else for (const out of [1, -1]) part.cap('Paint2', fin(0.012 * out).slice(0, 4), [out, 0, 0]);
+/** The bridge from cover to cover. Its ends sink into the covers, but not so far that they show in the wheel arches. */
+function bridge(part: Part, end = false): void {
+  const sections = ([[0, 0, 0], [0.525, 0.56, 0.05]] as const).map(([lead, trail, back]): Vec3[] => [[lead, 0.665, -1.66 - back], [lead, 0.7, -1.74 - back], [trail, 0.72, -2.2], [trail, 0.685, -2.2]]);
+  part.band((side) => (side === 1 ? 'Paint2' : side === 3 ? 'Trim' : 'Paint'), sections[0]!, sections[1]!);
+  if (end) part.cap('Trim', sections[1]!, [1, 0, 0]);
+}
+
+/** The fin on the cover. */
+function fin(part: Part, near: boolean): void {
+  const side = (d: number): Vec3[] => [[0.66 + d, 0.74, -1.42], [0.79 + d, 1.04, -2.12], [0.8 + d, 1.05, -2.4], [0.7 + d, 0.8, -2.29], [0.65 + d, 0.66, -2.26]];
+  if (near) part.slab('Paint2', side(-0.012), side(0.012));
+  else for (const out of [1, -1]) part.cap('Paint2', side(0.012 * out).slice(0, 4), [out, 0, 0]);
 }
 
 function body(detail: Detail): Part {
   const near = detail === 'near';
   const half = new Part();
   tub(half, near);
+  nose(half, tubRows(near)[0]!);
   frontCover(half, near);
   frontWing(half, near);
   wingRoot(half, near);
   rear(half, near);
   twinHoop(half, near);
-  tail(half, near);
+  bridge(half);
+  fin(half, near);
   floor(half, near);
   if (near) {
     frontArms(half, 0.17);
     mirror(half);
   }
   const whole = half.mirrored();
-  driver(whole, detail, { x: 0, y: 0.81, z: 0.05 });
+  driver(whole, detail, DRIVER);
   return whole;
 }
 
 export const delta = (detail: Detail): CarNode[] => assemble(body(detail), detail);
+
+/** Where the car comes apart: behind the number plates on the flanks, and behind the wheel arches. The nose comes off at the front of the tub. */
+const CUT = { cover: -1.05, tail: -1.95, floor: -1.9 };
+/** The dark walls stand this far inside their piece, so that they don't show through the seams. */
+const INSET = 0.002;
+
+/**
+ * The same near car in pieces, for when it is damaged. `Core` never breaks; the names of the others are in damage.ts.
+ * Every piece stays in its place and has the paint it has on the whole car. What a missing piece leaves open is closed with dark walls.
+ * The seam between a rear cover and the middle runs along the ridge. So each fin goes with the cover it stands on, and
+ * the bridge, which goes with the tail, still rests on the walls of the V when a cover is gone.
+ * `under_nose` and `under_tail` are the metal parts those were fixed to, only there when they are damaged.
+ */
+export function deltaParts(): CarNode[] {
+  const make = (...builders: ((part: Part) => void)[]) => {
+    const part = new Part();
+    for (const build of builders) build(part);
+    return part;
+  };
+  const { deck, last } = rearSkin(true);
+  const [flankFront, coverSkin] = make((p) => rearOutside(p, true)).cut(2, CUT.cover);
+  const [valleyFront, valleyTail] = make((p) => valley(p, true)).cut(2, CUT.tail);
+  const [archCover, inside] = make((p) => rearInside(p, true)).cut(0, 0.53);
+  const [insideCore, insideTail] = inside.cut(2, CUT.tail);
+  const [floorFront, floorTail] = make((p) => floor(p, true)).cut(2, CUT.floor);
+
+  /** Where a rear cover meets the middle of the car, front to rear. */
+  const seam = deck.map((row) => row[RIDGE]!);
+  const end = seam.at(-1)!;
+  /** The end of the car: the part of it on the cover, and the part on the tail. Below the cover its dark wall goes with the tail, or it would hang in the air. */
+  const lip = WING.hem(end[2]);
+  const [endCover, endTail] = [new Part(), new Part()];
+  for (const [material, points] of make((p) => openTail(p, last, true, 0.045)).faces) {
+    for (let i = 0; i < points.length; i += 3) {
+      const corners = points.slice(i, i + 3) as [Vec3, Vec3, Vec3];
+      // The paint is thicker at the ridge, so a straight cut would leave a corner of it on the wrong piece.
+      const outside = corners.some(([x]) => x > end[0] + 0.045);
+      (outside ? endCover : endTail).wound(material, ...corners);
+    }
+  }
+  const [endUpper, endWall] = endCover.cut(1, lip);
+
+  /** A dark wall across the car, from `tops` (from the outside to the middle) down to `foot`. */
+  const across = (part: Part, tops: readonly Vec3[], foot: number, out: 1 | -1) => {
+    for (let i = 1; i < tops.length; i++) {
+      const [a, b] = [tops[i - 1]!, tops[i]!].map(([x, y, z]): Vec3 => [Math.max(0, x - INSET), y - INSET, z - out * INSET]) as [Vec3, Vec3];
+      part.cap('Trim', [[a[0], foot, a[2]], a, b, [b[0], foot, b[2]]], [0, 0, out]);
+    }
+  };
+  /** The outline a cut left, from the outside to the middle. */
+  const outline = (part: Part, z: number) => part.cornersAt(2, z).toSorted((a, b) => b[0] - a[0] || a[1] - b[1]);
+  const seamAt = (z: number): Vec3 => [REARDECK.ridgeX(z), REARDECK.ridge(z), z];
+  /** A dark wall along the car, under the seam. `out`: whether it is seen from the wheel's side or from the middle. */
+  const along = (part: Part, from: number, to: number, foot: (z: number) => number, out: 1 | -1) => {
+    const tops = [seamAt(from), ...seam.filter(([, , z]) => z < from && z > to), seamAt(to)];
+    for (let i = 1; i < tops.length; i++) {
+      const [a, b] = [tops[i - 1]!, tops[i]!].map(([x, y, z]): Vec3 => [x, y - INSET, z]) as [Vec3, Vec3];
+      part.cap('Trim', [[a[0], foot(a[2]), a[2]], a, b, [b[0], foot(b[2]), b[2]]], [out, 0, 0]);
+    }
+  };
+  /** The lower edge of the rear cover: the wheel arch, or the hem. */
+  const arch = (z: number) => (Math.abs(z - REAR.z) < ARCH ? RADIUS + Math.sqrt(ARCH ** 2 - (z - REAR.z) ** 2) : WING.hem(z));
+  /** Behind here the tail is open, so its walls show from both sides. */
+  const open = end[2] + 0.13;
+
+  // The nose, with the whole front wing, whose end hides in the wheel cover.
+  const root = tubRows(true)[0]!;
+  const bulkhead = (part: Part, out: 1 | -1) => part.cap('Trim', root.map(([x, y, z]): Vec3 => [x * 0.99, y + (0.27 - y) * 0.01, z - out * INSET]), [0, 0, out]);
+  const nosePart = make((p) => nose(p, root), (p) => frontWing(p, true));
+  bulkhead(nosePart, -1);
+  nosePart.cap('Trim', [[0.76, 0.085, 2.2], [0.76, 0.113, 2.188], [0.76, 0.24, 1.96], [0.76, 0.195, 1.98]], [1, 0, 0]);
+
+  // The front wheel cover, and the end of its arm, which hides in the tub.
+  const coverFront = make((p) => frontCover(p, true));
+  coverFront.cap('Trim', [[0.222, 0.42, 1.34], [0.222, 0.4575, 1.23], [0.222, 0.49, 0.9], [0.222, 0.4175, 1.23]], [-1, 0, 0]);
+
+  // The rear wheel cover, with its fin.
+  const coverRear = make((p) => fin(p, true)).add(coverSkin).add(archCover).add(endUpper);
+  const coverCut = outline(coverSkin, CUT.cover);
+  across(coverRear, coverCut, WING.hem(CUT.cover), 1);
+  for (const out of [1, -1] as const) along(coverRear, CUT.cover, end[2], arch, out); // Also seen from below, under the hem.
+
+  // The tail: the end of the V, the bridge and the diffuser.
+  const tail = make((p) => bridge(p, true)).add(valleyTail).add(insideTail).add(endTail).add(endWall).add(floorTail);
+  const tailCut = outline(valleyTail, CUT.tail);
+  across(tail, tailCut, 0.08, 1);
+  along(tail, CUT.tail, open, () => 0.1, 1);
+  for (const out of [1, -1] as const) along(tail, open, end[2], () => lip, out);
+
+  const core = make(mirror, (p) => frontArms(p, 0.17), (p) => tub(p, true), (p) => wingRoot(p, true), (p) => twinHoop(p, true));
+  core.add(flankFront).add(valleyFront).add(insideCore).add(floorFront);
+  // Without the nose: the bulkhead.
+  bulkhead(core, 1);
+  // Without a rear cover: the end of the flank, and the side of the car beside the wheel.
+  across(core, coverCut, WING.hem(CUT.cover), -1);
+  along(core, CUT.cover + 0.02, CUT.tail, () => 0.1, 1); // From inside the flank, so that no gap is left at its end.
+  // Without the tail: the bulkhead.
+  across(core, tailCut, 0.08, -1);
+  core.cap('Trim', [[0, 0.045, CUT.floor], [0.5, 0.045, CUT.floor], [0.5, 0.08, CUT.floor], [0, 0.08, CUT.floor]], [0, 0, -1]);
+
+  const front = root[0]![2];
+  const underNose = make((p) => p.slab('Metal', [[0, 0.2, front], [0.1, 0.2, front], [0.1, 0.32, front], [0, 0.32, front]], [[0, 0.19, 1.9], [0.065, 0.19, 1.9], [0.065, 0.27, 1.9], [0, 0.27, 1.9]]));
+  // The gearbox with its struts, and a rain light on its end.
+  const underTail = make((p) => {
+    p.slab('Metal', [[0, 0.15, CUT.tail], [0.15, 0.15, CUT.tail], [0.15, 0.36, CUT.tail], [0, 0.36, CUT.tail]], [[0, 0.17, -2.15], [0.09, 0.17, -2.15], [0.09, 0.31, -2.15], [0, 0.31, -2.15]]);
+    p.bar('Metal', [0.4, 0.38, CUT.tail], [0.07, 0.28, -2.12], 0.035, 0.03);
+    p.bar('Metal', [0.4, 0.14, CUT.tail], [0.07, 0.2, -2.12], 0.035, 0.03);
+    p.cap('Taillight', [[0, 0.2, -2.153], [0.045, 0.2, -2.153], [0.045, 0.28, -2.153], [0, 0.28, -2.153]], [0, 0, -1]);
+  });
+
+  const whole = core.mirrored();
+  driver(whole, 'near', DRIVER);
+  return [
+    { name: 'Core', part: whole },
+    { name: 'nose', part: nosePart.mirrored() },
+    { name: 'coverFL', part: coverFront },
+    { name: 'coverFR', part: coverFront.flipped() },
+    { name: 'coverRL', part: coverRear },
+    { name: 'coverRR', part: coverRear.flipped() },
+    { name: 'tail', part: tail.mirrored() },
+    { name: 'under_nose', part: underNose.mirrored() },
+    { name: 'under_tail', part: underTail.mirrored() },
+  ];
+}
