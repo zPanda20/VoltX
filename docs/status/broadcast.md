@@ -21,7 +21,7 @@ The race as television would show it, in `src/race/`. The page is `race.html`; `
 
 ## Good to know
 - Nothing here touches the race: `tests/broadcast.test.ts` checks that a race watched live in uneven steps is the same race.
-- Events of a live race can arrive after their own time (an overtake counts once it has held). `CaptionQueue` reads the ones it hasn't seen instead of looking for those at the current time.
+- Events of a live race can arrive after their own time (an overtake counts once it has held). The buffer sorts them in among the earlier ones, so `CaptionQueue` knows the events it has read by themselves, not by their place in the list.
 - The camera rig divides by the time that passed, so a frame with none (paused) moves it on by 1/240 s instead.
 - In the console: `voltx.goTo(40)` stops the page's clock and shows 40 s, `voltx.goTo(40, 6)` stays with the seventh car on the grid, `voltx.run(2)` lets two seconds pass, `voltx.skip()` goes to the results. They draw only the last frame: a cloud machine without a graphics card takes minutes otherwise.
 - Not measured: frames per second on a laptop. The cloud machine has no graphics card. The picture is the plain viewer's, plus the graphics, which are page elements.

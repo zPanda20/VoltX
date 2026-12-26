@@ -91,7 +91,9 @@ export const CAPTION = { show: 3.2, least: 1.4, stale: 6 };
  * ones it hasn't read yet instead of looking for those at the current time.
  */
 export class CaptionQueue {
-  private read = 0;
+  /** A live race sorts a late event in among the ones before it, so they are known by themselves, not by their place. */
+  private readonly read = new Set<RaceEvent>();
+  private count = -1;
   private waiting: { caption: Caption; t: number }[] = [];
   /** On screen now. */
   shown: Caption | null = null;
@@ -104,7 +106,8 @@ export class CaptionQueue {
 
   /** Forget everything up to now: after a jump in playback. */
   skip(events: readonly RaceEvent[]): void {
-    this.read = events.length;
+    for (const event of events) this.read.add(event);
+    this.count = events.length;
     this.waiting = [];
     this.shown = null;
   }
@@ -115,14 +118,18 @@ export class CaptionQueue {
    * @param speed race seconds per second seen
    */
   update(events: readonly RaceEvent[], t: number, seen: number, speed = 1): Caption | null {
-    for (; this.read < events.length; this.read++) {
-      const event = events[this.read]!;
+    // Nothing is ever taken out of the list, so the same length means nothing new.
+    for (const event of events.length === this.count ? [] : events) {
+      if (this.read.has(event)) continue;
+      this.read.add(event);
       const caption = captionFor(event, this.drivers, this.laps);
       if (!caption) continue;
       // The best lap falls many times as the field ends its second lap: only the last one is news.
       if (event.type === 'fastest-lap') this.waiting = this.waiting.filter((w) => w.caption.label !== caption.label);
-      this.waiting.push({ caption, t: event.t });
+      // One the race only knew of after its time is news from now, not from then: or it would be stale on arrival.
+      this.waiting.push({ caption, t: Math.max(event.t, t) });
     }
+    this.count = events.length;
     this.shownFor += seen;
     if (this.shown && this.shownFor >= CAPTION.show) this.shown = null;
     // Too old to be news.

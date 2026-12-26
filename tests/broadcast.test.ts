@@ -75,6 +75,37 @@ test('captions come one at a time, the bigger first, and a late event still gets
   assert.equal(queue.update(events, 151, 1), null);
 });
 
+test('in a live race every event is read once, also one that is sorted in late', () => {
+  const live = new LiveRace(ctx, standInSetup(6, 3));
+  const view = live.buffer;
+  const queue = new CaptionQueue(drivers, 3);
+  const shown: string[] = [];
+  let last: unknown = null;
+  let late = 0;
+  let known = 0;
+  let newest: unknown;
+  for (let t = 0; !live.finished || t < view.endTime; t += 1 / 30) {
+    live.runTo(t + 1.5);
+    // Events the race only knew of after their own time land before ones already read.
+    if (known && view.events[known - 1] !== newest) late++;
+    known = view.events.length;
+    newest = view.events[known - 1];
+    // One frame is long enough here for each caption to be replaced by the next that waits.
+    const caption = queue.update(view.events, t, 1.5);
+    if (caption && caption !== last) shown.push(`${caption.label}: ${caption.text}`);
+    last = caption;
+  }
+  assert.ok(late > 0, 'the race had events that were sorted in late');
+  const due = (type: string, label: string) => [view.events.filter((e) => e.type === type && captionFor(e, drivers, 3)).length, shown.filter((words) => words.startsWith(label)).length];
+  for (const [type, label] of [['lead', 'New leader'], ['spin', 'Spin'], ['finish', 'Winner'], ['lap', 'Final lap'], ['lights-out', 'Lights out']] as const) {
+    const [events, captions] = due(type, label);
+    assert.ok(captions! <= events!, `${label}: ${captions} captions for ${events} events`);
+  }
+  assert.deepEqual(due('lead', 'New leader')[0], due('lead', 'New leader')[1], 'every change of the lead is told');
+  assert.equal(shown.filter((words) => words.startsWith('Winner')).length, 1);
+  assert.equal(shown.filter((words) => words.startsWith('Final lap')).length, 1);
+});
+
 test('watching a race live, at any speed, is the same race, and its tower and results add up', () => {
   const setup = standInSetup(5, 2);
   const plain = createRace(ctx, setup, { frames: 'none' });

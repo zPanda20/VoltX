@@ -33,6 +33,8 @@ export const hurtOf = (parts: Parts): 0 | 1 | 2 => Math.max(0, ...PARTS.map((par
  */
 export function towerRows(view: TimelineView, t: number, order: readonly Standing[], interval: boolean): TowerRow[] {
   const leaderLap = order[0]?.lap ?? 0;
+  /** The biggest gap so far down the order. Off the grid a car can be measured a moment ahead of the one in front. */
+  let behind = 0;
   return order.map((s, i) => {
     const damage = unpackParts(sampleChannel(view, t, s.car, 'damage'));
     let gap: string;
@@ -41,7 +43,11 @@ export function towerRows(view: TimelineView, t: number, order: readonly Standin
     else if (s.onBranch && !s.finished) gap = 'Pit';
     else if (s.gap === null) gap = '';
     else if (!s.finished && leaderLap - s.lap > 1) gap = `+${leaderLap - s.lap - 1} lap${leaderLap - s.lap > 2 ? 's' : ''}`;
-    else gap = gapWords(interval ? s.gap - (order[i - 1]!.gap ?? 0) : s.gap);
+    else {
+      const before = behind;
+      behind = Math.max(behind, s.gap);
+      gap = gapWords(interval ? behind - before : behind);
+    }
     return {
       car: s.car,
       position: s.position,
