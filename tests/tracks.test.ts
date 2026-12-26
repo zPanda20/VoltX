@@ -4,8 +4,9 @@ import { barriersOf, createRace, createRaceContext, initPhysics, raceChecksum, s
 import { buildCameraSpots, REACH, trackWorld } from 'race-manager-3d-engine/director';
 import { street } from '../rules/street/index.ts';
 import { standInSetup } from '../src/viewer/standIn.ts';
-import { monaco, tempelhof, tempelhofClockwise } from '../tracks/index.ts';
+import { bern, monaco, tempelhof, tempelhofClockwise } from '../tracks/index.ts';
 import { buildTempelhof, wallRoom } from '../tracks/scenery/tempelhof.ts';
+import { buildBern } from '../tracks/scenery/bern.ts';
 import { buildMonaco } from '../tracks/scenery/monaco.ts';
 import * as THREE from 'three';
 import { startLightLegs } from '../tracks/scenery/roadside.ts';
@@ -137,9 +138,9 @@ function stopOnce(): RulesPlugin<{ work: number; stopped: boolean }> {
   };
 }
 
-test('no TV camera at Tempelhof films through the debris fence right in front of its lens', () => {
-  for (const def of BOTH_WAYS) {
-    const scene = buildTempelhof(def);
+test('no TV camera at Tempelhof or Bern films through the debris fence right in front of its lens', () => {
+  for (const def of [...BOTH_WAYS, bern]) {
+    const scene = def === bern ? buildBern() : buildTempelhof(def);
     const fences: THREE.Object3D[] = [];
     scene.group.traverse((o) => void (o.name === 'Fence' && fences.push(o)));
     assert.ok(fences.length > 0);
@@ -179,5 +180,65 @@ test('24 cars race Tempelhof both ways under VoltX\'s rules, the same way every 
     assert.ok(first.finished, def.id);
     assert.ok(first.cars.filter((c) => c.finished).length >= 22, `${def.id}: most of the field finishes`);
     assert.equal(raceChecksum(run()), raceChecksum(first));
+  }
+});
+
+test('Bern is the 2019 lap with its real hills, 24 grid slots well before the finish line, and a pit lane', () => {
+  const track = new Track(bern);
+  assert.ok(Math.abs(track.lapLength - 2716) < 5, `lap ${track.lapLength}`);
+  assert.equal(track.gridSlots().length, 24);
+  assert.ok(track.paths.pit);
+  const heights = Array.from({ length: 543 }, (_, i) => track.heightOn('main', i * 5, ...track.paths.main.pointAt(i * 5)));
+  const range = Math.max(...heights) - Math.min(...heights);
+  assert.ok(range > 55 && range < 58, `height range ${range}`);
+});
+
+test('Bern\'s scenery builds, clear of the road, and leaves the road at the height the race has it', () => {
+  const scene = buildBern();
+  const race = new Track(bern);
+  for (const name of ['Ground', 'Land', 'City', 'Streets', 'Roadside', 'PitLane', 'Trackside', 'Trees', 'Crowd', 'Fence', 'Boards', 'TyreWalls'])
+    assert.ok(scene.group.getObjectByName(name), name);
+  for (let s = 0; s < race.lapLength; s += 7) {
+    const [x, z] = race.paths.main.pointAt(s);
+    assert.ok(Math.abs(scene.track.heightAt(x, z) - race.heightAt(x, z)) < 0.05, `height at ${s}`);
+  }
+  const { main } = scene.track.paths;
+  const barriers = barriersOf(scene.track, wallRoom);
+  for (let i = 0; i < main.count; i++) assert.ok(Math.min(barriers.left[i]!, barriers.right[i]!) > main.halves[i]! - 0.01, `at ${i}`);
+  assert.ok(buildCameraSpots(scene.track, trackWorld(scene.track, scene.solids)).length > 0);
+});
+
+test('24 cars all use the pit lane and finish at Bern', () => {
+  // Contact can retire a car on any circuit. This seed has no retirement, so all 24 are seen to the flag.
+  const race = createRace(createRaceContext(new Track(bern), stopOnce()), standInSetup(2, 3), { frames: 'none' });
+  while (!race.finished && race.tick < 60 * 900) step(race);
+  assert.equal(race.cars.filter((c) => c.state === 'retired').length, 0, 'cars that retired');
+  assert.equal(race.cars.filter((c) => c.ext.stopped).length, 24, 'cars that stopped in their box');
+  assert.equal(race.cars.filter((c) => c.finished && c.path === 'main').length, 24, 'cars that finished');
+});
+
+test('24 cars race Bern under VoltX\'s rules, the same way every time', () => {
+  const ctx = createRaceContext(new Track(bern), street);
+  const run = () => {
+    const race = createRace(ctx, standInSetup(1, 3), { frames: 'none' });
+    while (!race.finished && race.tick < 60 * 900) step(race);
+    return race;
+  };
+  const first = run();
+  assert.ok(first.finished);
+  assert.ok(first.cars.filter((c) => c.finished).length >= 22, 'most of the field finishes');
+  assert.equal(raceChecksum(run()), raceChecksum(first));
+});
+
+test('no TV camera at Bern stands inside a building', () => {
+  const scene = buildBern();
+  scene.group.updateMatrixWorld(true);
+  // Fences, people and tyres are things a camera is meant to look past.
+  const walls = scene.group.children.filter((o) => !['Fence', 'Crowd', 'TyreWalls'].includes(o.name));
+  for (const spot of buildCameraSpots(scene.track, trackWorld(scene.track, scene.solids))) {
+    const eye = new THREE.Vector3(spot.x, spot.y, spot.z);
+    const aim = new THREE.Vector3(spot.aimX, spot.aimY, spot.aimZ);
+    const ray = new THREE.Raycaster(eye, aim.sub(eye).normalize(), 0, 2);
+    assert.equal(ray.intersectObjects(walls, true).length, 0, `${spot.id}: a wall right in front of the lens`);
   }
 });

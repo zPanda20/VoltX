@@ -67,11 +67,11 @@ export function buildMonaco(): Scene {
   const plain = roads.getObjectByName('Ground') as THREE.Mesh;
   plain.removeFromParent();
   plain.geometry.dispose();
-  const sea = buildSea(land.sea, SKY);
+  const sea = buildSea(land.sea!, SKY);
   sea.name = 'Sea';
   const group = new THREE.Group();
   group.name = 'Monaco';
-  group.add(sea, land.ground, land.roof, roads, ...buildRoadside(track), ...town.meshes, pits.group);
+  group.add(sea, land.ground, land.roof!, roads, ...buildRoadside(track), ...town.meshes, pits.group);
 
   return {
     track,
