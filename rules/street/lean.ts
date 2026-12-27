@@ -89,11 +89,17 @@ export function leanings(race: R): void {
   }
 }
 
+/**
+ * How fast the two come together (m/s), `across` being how far the other is to the right. Each car's own speed across the
+ * road: side by side round a bend they point in different directions, and that is not a hit.
+ */
+export const closing = (car: Pick<C, 'dDot'>, other: Pick<C, 'dDot'>, across: number): number => (car.dDot - other.dDot) * Math.sign(across);
+
 function follow(race: R, car: C, leaning: Leaning): void {
   const other = race.cars[leaning.car]!;
   if (!leaning.done) {
     const { along, across } = seenFrom(car, other);
-    leaning.force = Math.max(leaning.force, ((car.vx - other.vx) * -car.tz + (car.vz - other.vz) * car.tx) * Math.sign(across));
+    leaning.force = Math.max(leaning.force, closing(car, other, across));
     if (Math.abs(across) < vehicle.width + 0.12 && Math.abs(along) < vehicle.length) leaning.touch += TICK;
     if (leaning.touch >= numbers.touch) decide(race, car, other, across > 0 ? 1 : -1, leaning.force);
     if (leaning.touch >= numbers.touch || race.t - leaning.since > numbers.longest || !alongside(car, other, numbers.room + 1)) leaning.done = true;

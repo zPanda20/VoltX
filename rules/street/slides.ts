@@ -13,7 +13,7 @@ import config from '../../config/street.json' with { type: 'json' };
 import { breakPart } from './damage.ts';
 import type { StreetCar, StreetRace } from './index.ts';
 
-const { slides: numbers } = config;
+const { slides: numbers, vehicle } = config;
 
 /** One slide, from the moment it starts. */
 export interface Sliding {
@@ -35,6 +35,8 @@ export interface Sliding {
   /** When the tail steps out (null: not yet known), and how far (rad); 0 once it has. */
   snapAt: number | null;
   angle: number;
+  /** The same of a slide that is showing (rad), or 0: the car stays far enough from the wall for its tail. */
+  tail: number;
   /** When the driver loses it for good, or null when it is caught. */
   losesAt: number | null;
 }
@@ -46,6 +48,18 @@ type C = Car<StreetCar>;
 const SNAP = 1.5;
 /** Room to the edge of the road from the middle of a car (m), as in the engine. */
 const EDGE = 1.1;
+
+/** Half a car's diagonal (m), and its angle to the side of the car. */
+const CORNER = dmath.hypot(vehicle.length / 2, vehicle.width / 2);
+const ACROSS = dmath.atan2(vehicle.width / 2, vehicle.length / 2);
+/** Of a snap about this much shows: the engine eases into it. */
+const SHOWS = 0.75;
+
+/** How far out the corner of a car stands whose tail is out this far (m). */
+const reach = (snap: number): number => Math.max(EDGE, CORNER * dmath.sin(snap * SHOWS + ACROSS));
+
+/** The furthest the tail can be out with this much road beside the middle of the car (rad). A little always shows, even right beside the wall. */
+const fits = (room: number): number => Math.max(numbers.atWall, (dmath.atan2(room, Math.sqrt(Math.max(0, CORNER * CORNER - room * room))) - ACROSS) / SHOWS);
 
 const between = (from: number, to: number, share: number): number => from + (to - from) * share;
 
@@ -73,6 +87,7 @@ export function shoved(race: R, car: C, dir: number, force: number, loss: number
     loss,
     snapAt: race.t,
     angle,
+    tail: 0,
     losesAt: loses ? race.t + numbers.losesAfter : null,
   };
   if (big) race.event('slide', [car.idx], angle, 'hit');
@@ -104,6 +119,7 @@ function mistake(race: R, car: C): void {
     // In the bend, not on the way there. Running wide, it twitches as the driver pulls it back from the wall.
     snapAt: tail ? race.t + numbers.mistakeAfter : null,
     angle: tail ? between(numbers.mistakeFrom, numbers.mistakeTo, race.rng()) : numbers.twitch,
+    tail: 0,
     losesAt: null,
   };
   car.mistakeTimer = 0;
@@ -125,7 +141,12 @@ export function slideAlong(race: R, car: C, target: DriveTarget): void {
       target.follow = false;
       target.d = slide.dir * half;
     }
-  } else target.d = Math.max(-half, Math.min(half, target.d + slide.dir * slide.metres));
+  } else {
+    // The tail needs its room too.
+    const side = race.pathOf(car).halfAt(car.s) - reach(slide.tail);
+    target.d = slide.dir * Math.min(side, slide.dir * target.d + slide.metres);
+    target.d = Math.max(-half, Math.min(half, target.d));
+  }
   // Less than it drives now, step after step: that is hard braking, from about 95 to 45 km/h in the middle of the field.
   if (slide.hit && slows(race, slide)) target.v *= 1 - slide.loss;
 }
@@ -151,7 +172,13 @@ export function slides(race: R): void {
       car.snapT = SNAP - numbers.quick;
       // The tail goes the way the car is pushed, so the nose points the other way.
       car.snapAngle = slide.dir * slide.angle;
+      slide.tail = slide.angle;
       slide.angle = 0;
+    }
+    // The wall is in the way of a tail that goes out further than there is road.
+    if (slide.tail && car.snapT > 0) {
+      const most = fits(race.pathOf(car).halfAt(car.s) - slide.dir * car.d);
+      if (Math.abs(car.snapAngle) > most) car.snapAngle = slide.dir * most;
     }
     if (slide.losesAt !== null && race.t >= slide.losesAt) lose(race, car, slide);
     else if (race.t >= slide.until) car.ext.slide = null;
