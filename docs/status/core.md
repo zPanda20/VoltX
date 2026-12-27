@@ -15,6 +15,7 @@
 - Form on the day: each car is a little easier or harder on the battery, so a car from the back half of the grid can win. Measured: 1 in 15 over 1,700 races (115 wins), and only 1 in 27 at Monaco on the reviewer's seeds. Luke first chose about 1 in 10, then said 1 in 15 is fine for now. Before it was 4 in 320. `npm run drama` shows the share, without a target.
 - `shared/street.ts`: the types between the lanes (frames' channels, events, live calls, results, qualifying). Each frame now also carries the team's call.
 - Qualifying: groups, then a shootout, as sessions the broadcast view can show (`rules/street/qualifying.ts`, exported through `shared/street.ts`). The cars begin each session in the pit lane, line up at the pit exit and are sent out one after the other (Luke's ask, 2026-12-27). The plain viewer runs it without a picture and races on its grid; `?grid=drawn` gives the old stand-in grid.
+- Slides (Luke, 2026-12-27, `rules/street/slides.ts`, rules version 13): the angle of a hip check matches the hit, a hard one kicks the tail out at once and is sometimes lost into a spin or the wall. A driver's mistake is a caught slide or a run out to the wall, at corners and in qualifying too. Pulling out to pass takes about 0.75 s, or is a quick flick. No engine change.
 
 ## Next
 - A car that breaks something in the last laps only loses speed.
