@@ -15,8 +15,9 @@
     "trainGap": 0.25, "trainRoom": 6.2, "closing": 0.15, "opens": 0.5, "chain": 0.3,
     "passFrom": 500, "passDrop": 28, "passSpare": 0, "spendAll": 0.02, "finaleUnder": 0.003, "yieldFrom": 10, "yieldBeside": 3, "yieldSpare": 0.005, "passLift": 0.3, "attackGap": 50,
     "rolling": 0.2, "air": 3.75, "towSaving": 0.6, "towReach": 30, "towFor": 1, "towWide": 3, "form": 0.1, "callKeeps": 0.03, "keepFor": 2, "attackLift": 0.1, "regen": 0.4, "regenMost": 5,
-    "zoneDrop": 6, "liftStep": 20, "leastLift": 50, "longestLift": 400, "liftFrom": 35, "liftFull": 55, "liftShare": 0.6, "airSlows": 0.25, "liftAbove": 0.3, "opening": 12, "launch": 1.5
+    "zoneDrop": 6, "liftStep": 20, "leastLift": 50, "longestLift": 400, "liftFrom": 35, "liftFull": 55, "liftShare": 0.6, "airSlows": 0.25, "liftAbove": 0.3, "opening": 12
   },
+  "battle": { "alongside": 6, "across": 1.4, "room": 2.6, "tighter": 0.8, "nerve": 0.02, "beaten": 3.6, "gaining": 0.5, "answerFor": 15, "answerFrom": 16 },
   "lean": {
     "perSecond": 0.5, "room": 1.2, "overlap": 0.8, "by": 0.8, "touch": 0.35, "longest": 2.5, "settle": 5, "pause": 6,
     "works": 0.65, "backfires": 0.3, "wall": 0.3, "knock": 0.9, "loss": 0.12
@@ -35,7 +36,7 @@
     "offLinePenaltyInside": 0.04, "offLinePenaltyOutside": 0.04,
     "contactSpeedLoss": 0.2, "contactMinClosing": 1, "spinChance": 0.2, "contactPunctureChance": 0.05,
     "failureRate": 0.01, "damageFailureFactor": 0.02,
-    "reactionBase": 0.18, "reactionSpread": 0.25, "launchSpread": 0.1,
+    "reactionBase": 0.18, "reactionSpread": 0.3, "launchSpread": 0.25,
     "jumpStartChance": 0.003, "jumpStartPenalty": 5, "stallChance": 0.004, "wheelspinChance": 0.08,
     "hairpinDrift": 0.05
   }

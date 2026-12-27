@@ -78,7 +78,7 @@ export function leanings(race: R): void {
   for (const car of race.cars) {
     const { leaning } = car.ext;
     if (leaning) follow(race, car, leaning);
-    else if (car.passSide && race.t > car.ext.calm) {
+    else if ((car.passSide || car.ext.battle.foe >= 0) && race.t > car.ext.calm) {
       const other = canLeanOn(race, car);
       if (other && stuck(car, other) && race.rng() < numbers.perSecond * (car.aggr / 75) * TICK) startLeaning(race, car, other);
     }
