@@ -1,5 +1,5 @@
 /** The pit wall: both cars of the player's team during the race, with their live calls. */
-import { sampleCar, type Entry, type Race, type Standing } from 'race-manager-3d-engine';
+import { FLAG, sampleCar, type Entry, type Race, type Standing } from 'race-manager-3d-engine';
 import { makeOf } from '../../data/makes.ts';
 import type { StreetCar, StreetRace } from '../../rules/street/index.ts';
 import { CALLS, type EnergyCall } from '../../shared/street.ts';
@@ -50,7 +50,7 @@ export class PitWall {
     this.lines = cars.map((car, i) => {
       const { driver } = entries[car]!;
       const { colors } = makeOf(driver.team);
-      const calls = new CarCalls(car, (command) => live.send(command));
+      const calls = new CarCalls(car, (command) => live.send(command), plans[i]?.repairs === 'never');
       const box = document.createElement('section');
       const key = (k: number) => `<kbd>${KEYS[i]?.[k]?.slice(3) ?? ''}</kbd>`;
       box.innerHTML = `<button class="who" title="Stay with this car"><span class="place"></span>${teamBar(colors)}${plate(driver.number, colors)}<strong>${esc(driver.name)}</strong><span class="cell"><i></i></span><b class="pct"></b></button>
@@ -70,7 +70,6 @@ export class PitWall {
           button.blur();
         };
       });
-      if (plans[i]?.repairs === 'never') calls.setBox('stay', now());
       return { car, calls, pace: new BatteryPace(), box, buttons };
     });
     live.onRefused = (command, reason) => {
@@ -96,7 +95,7 @@ export class PitWall {
       this.events = events.length;
       for (const { car, calls } of this.lines) {
         const stops = events.filter((e) => e.type === 'pit-out' && e.cars[0] === car).length;
-        if (stops > (this.stops[car] ?? 0)) calls.stopped();
+        if (stops > (this.stops[car] ?? 0)) calls.stopped(this.live.simulated);
         this.stops[car] = stops;
       }
     }
@@ -123,14 +122,16 @@ export class PitWall {
 
       const racing = !over && t > view.startTime;
       setText(part('near'), racing && !row.inPit ? this.neighbours(order, at) : '');
-      const laps = sampleCar(view, t, car).progress / this.lapLength;
+      const { progress, flags } = sampleCar(view, t, car);
+      const laps = progress / this.lapLength;
+      const flat = (flags & FLAG.puncture) > 0;
       const lasts = racing ? pace.update(row.energy, laps) : null;
       const toGo = view.laps - laps;
       setText(part('battery'), racing ? `${planWords(this.overPlan(car))}${lasts === null ? '' : `, lasts ${lasts.toFixed(1)} of ${toGo.toFixed(1)} laps`}` : '');
       setClass(part('battery'), 'short', lasts !== null && lasts < toGo - SHORT);
 
-      setText(part('damage'), over ? '' : damageWords(row.damage));
-      setText(part('stop'), row.hurt && !over ? `Box ${standsFor(row.damage)} s` : 'Box');
+      setText(part('damage'), over ? '' : damageWords(row.damage, flat));
+      setText(part('stop'), (row.hurt || flat) && !over ? `Box ${standsFor(row.damage, flat)} s` : 'Box');
 
       const [save, hold, attack, lean, boxIn, stay] = buttons as [HTMLButtonElement, HTMLButtonElement, HTMLButtonElement, HTMLButtonElement, HTMLButtonElement, HTMLButtonElement];
       const on: [HTMLButtonElement, boolean][] = [[save, calls.energy === 'save'], [hold, calls.energy === 'hold'], [attack, calls.energy === 'attack'], [lean, calls.leaning], [boxIn, calls.box === 'in'], [stay, calls.box === 'stay']];

@@ -42,11 +42,11 @@ body.race { --mine: #e9ff5a; }
 #results tr.mine .pos { background: var(--mine); color: #0b0f16; }
 
 /* The pit wall, on the right above the map. */
-#pit-wall { position: absolute; right: 16px; top: 14px; width: 290px; display: grid; gap: 8px; z-index: 1; }
+#pit-wall { position: absolute; right: 16px; top: 14px; width: 290px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; z-index: 1; }
 #pit-wall section { background: var(--panel); }
 #pit-wall p { margin: 0; padding: 0 10px; min-height: 1.35em; line-height: 1.35; font-size: 0.82rem; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #pit-wall p.short { color: var(--warn); }
-#pit-wall p.damage { color: var(--bad); }
+#pit-wall p.damage { color: var(--bad); white-space: normal; }
 #pit-wall p.damage:empty { display: none; }
 #pit-wall p.note { padding-bottom: 5px; color: #fff; }
 #pit-wall button { border: 0; background: var(--panel-2); color: #fff; cursor: pointer; }
@@ -83,16 +83,31 @@ body.playing #map { bottom: 50px; }
   #pit-wall p { padding: 0 6px; font-size: 0.74rem; }
   #pit-wall :is(.energy, .orders) { padding: 4px 4px 0; gap: 2px; }
   #pit-wall :is(.energy, .orders) button { height: 38px; padding: 0 1px; font-size: 0.74rem; white-space: normal; line-height: 1.05; }
-  body.race.playing { --clear: 300px; --most: 8; }
+  body.race.playing { --clear: 330px; --most: 8; }
   body.playing #card { display: none; }
+  /* Two lines, always: the panel must not jump as the words grow. */
+  #pit-wall p.battery { min-height: 2.7em; white-space: normal; }
   body.playing #credits { top: 4px; bottom: auto; right: 6px; width: auto; max-width: 52vw; }
   body.playing #map { bottom: auto; }
-  body.playing #caption { bottom: 268px; }
-  body.playing #lights { bottom: 268px; }
+  body.playing :is(#caption, #lights) { bottom: 330px; }
 }
 @media (max-height: 500px) and (min-width: 701px) {
-  #pit-wall { top: 6px; }
-  #pit-wall :is(.near, kbd) { display: none; }
+  /* All six calls in one row, so that both cars end above the controls. */
+  #pit-wall { top: 6px; width: 320px; gap: 4px; }
+  #pit-wall section { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #pit-wall section > :is(p, .who) { grid-column: 1 / -1; }
+  #pit-wall .who { height: 26px; margin-bottom: 1px; }
+  #pit-wall :is(.energy, .orders) { padding: 2px 3px 3px; gap: 2px; }
+  #pit-wall :is(.energy, .orders) button { height: 34px; padding: 0 1px; font-size: 0.74rem; white-space: normal; line-height: 1.05; }
+  #pit-wall p { font-size: 0.74rem; }
+  #pit-wall p.note { padding-bottom: 2px; }
+  #pit-wall p.note:empty, #pit-wall :is(.near, kbd) { display: none; }
+  body.playing #caption { left: 282px; translate: 0 0; max-width: calc(100vw - 622px); height: auto; flex-direction: column; font-size: 0.82rem; }
+  body.playing #caption :is(b, span) { padding: 4px 8px; }
   body.playing :is(#map, #card) { display: none; }
-  body.playing #credits { right: 290px; width: auto; max-width: 24vw; }
+  body.playing #credits { left: 282px; right: auto; bottom: 50px; width: auto; max-width: 24vw; text-align: left; }
+}
+/* Between a phone and a laptop there is no room for a caption beside the pit wall. */
+@media (min-width: 701px) and (max-width: 1100px) and (min-height: 501px) {
+  body.playing #caption { top: auto; bottom: 130px; }
 }

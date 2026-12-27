@@ -20,7 +20,11 @@ export class CarCalls {
   constructor(
     readonly car: number,
     private readonly send: (command: Command) => void,
-  ) {}
+    /** The plan says to keep going with broken parts: that holds from the grid, and again after every stop. */
+    private readonly staysOut = false,
+  ) {
+    if (staysOut) this.setBox('stay', 0);
+  }
 
   /** A hip check has been called, and nobody has been alongside yet. */
   get leaning(): boolean {
@@ -76,9 +80,10 @@ export class CarCalls {
     } else this.order('lean', null, now, () => (this.leanUntil = -1));
   }
 
-  /** It has left the pits: that order is done. */
-  stopped(): void {
+  /** It has left the pits: that order is done, and the plan holds again. */
+  stopped(now: number): void {
     this.box = null;
+    if (this.staysOut) this.setBox('stay', now);
   }
 
   /** A word about the last call, or ''. */

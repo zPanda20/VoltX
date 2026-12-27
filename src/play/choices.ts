@@ -1,7 +1,6 @@
 /** What a team decides before the race, and the words for it. No page, so the tests can read it. */
 import config from '../../config/street.json' with { type: 'json' };
-import { PARTS, type EnergyCall, type EnergyPlan, type Parts, type StreetCalls } from '../../shared/street.ts';
-import { partWords } from '../race/story.ts';
+import { PARTS, type EnergyCall, type EnergyPlan, type Part, type Parts, type StreetCalls } from '../../shared/street.ts';
 
 export interface CarPlan {
   energy: EnergyPlan;
@@ -44,15 +43,18 @@ export function planWords(over: number): string {
   return pct === 0 ? 'On plan' : `${Math.abs(pct)}% ${pct > 0 ? 'over' : 'under'} plan`;
 }
 
-/** What is wrong with the car, the worst first, or ''. */
-export function damageWords(parts: Parts): string {
-  const at = (level: number, word: string) => PARTS.filter((part) => parts[part] === level).map((part) => `${partWords(part)} ${word}`);
-  const words = [...at(2, 'broken'), ...at(1, 'bent')].join(', ');
+/** Shorter than the captions' words: the pit wall is narrow. */
+const SHORT: Record<Part, string> = { nose: 'nose', coverFL: 'front left cover', coverFR: 'front right cover', coverRL: 'rear left cover', coverRR: 'rear right cover', tail: 'tail' };
+
+/** What is wrong with the car, the worst first, or ''. `flat`: it has a puncture. */
+export function damageWords(parts: Parts, flat = false): string {
+  const at = (level: number, word: string) => PARTS.filter((part) => parts[part] === level).map((part) => `${SHORT[part]} ${word}`);
+  const words = [...(flat ? ['puncture'] : []), ...at(2, 'broken'), ...at(1, 'bent')].join(', ');
   return words && `${words[0]!.toUpperCase()}${words.slice(1)}`;
 }
 
-/** Seconds the car would stand in its box: what the rules count for the parts, without a puncture. */
-export function standsFor(parts: Parts): number {
-  const { repair } = config.damage;
-  return PARTS.reduce((sum, part) => sum + (parts[part] ? repair[part === 'nose' || part === 'tail' ? part : 'cover'][parts[part] - 1]! : 0), config.pit.stand);
+/** Seconds the car would stand in its box: what the rules count for the parts and a new tire. */
+export function standsFor(parts: Parts, flat = false): number {
+  const { repair, tire } = config.damage;
+  return PARTS.reduce((sum, part) => sum + (parts[part] ? repair[part === 'nose' || part === 'tail' ? part : 'cover'][parts[part] - 1]! : 0), config.pit.stand + (flat ? tire : 0));
 }

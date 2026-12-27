@@ -16,9 +16,9 @@ before(async () => {
 });
 
 /** A live race with calls for this car, moved on in frames as the page does. */
-function playing(car: number, laps = 3) {
+function playing(car: number, laps = 3, staysOut = false) {
   const live = new LiveRace(ctx, standInSetup(5, laps));
-  const calls = new CarCalls(car, (command) => live.send(command));
+  const calls = new CarCalls(car, (command) => live.send(command), staysOut);
   live.onRefused = (command, reason) => calls.refused(command, reason, live.simulated);
   const run = (until: number, stop = () => false) => {
     while (live.simulated < until && !live.finished && !stop()) {
@@ -87,16 +87,25 @@ test('a call the rules refuse is taken back and explained', () => {
   assert.equal(calls.words(11), 'It is in the pits already');
   assert.equal(calls.words(20), '');
   calls.setBox('stay', 20);
-  calls.stopped();
+  calls.stopped(30);
   assert.equal(calls.box, null, 'after a stop the driver decides again');
 });
 
-test('the plan goes in with the entry, and staying out holds from the grid', () => {
+test('the plan goes in with the entry, and staying out holds from the grid and after a stop', () => {
   assert.deepEqual(entryCalls({ ...newPlan(), energy: 'late' }), { plan: 'late' });
-  const { live, calls, run, ext } = playing(7);
-  calls.setBox('stay', live.simulated);
+  const { live, calls, run, ext } = playing(7, 3, true);
   run(1);
   assert.equal(ext().told, 'stay');
+  // The stand-in loop has no pit lane: the rules' own answer to a car leaving one.
+  calls.setBox('in', live.simulated);
+  run(2);
+  assert.equal(ext().told, 'box');
+  street.onBranchOut!(live.race as never, live.race.cars[7] as never, 'pit' as never);
+  assert.equal(ext().told, null);
+  calls.stopped(live.simulated);
+  run(3);
+  assert.equal(ext().told, 'stay');
+  assert.equal(calls.box, 'stay');
 });
 
 test('how long the battery lasts comes from the last lap', () => {
@@ -115,6 +124,7 @@ test('the words', () => {
 test('damage in words, and the stop as long as the rules make it', () => {
   assert.equal(damageWords(whole()), '');
   const parts = { ...whole(), nose: 1 as const, coverFL: 2 as const, tail: 2 as const };
-  assert.equal(damageWords(parts), 'Front left wheel cover broken, rear end broken, nose bent');
-  assert.equal(standsFor(parts), config.pit.stand + repairTime({ ext: { parts }, puncture: false } as never));
+  assert.equal(damageWords(parts), 'Front left cover broken, tail broken, nose bent');
+  assert.equal(damageWords(parts, true).split(',')[0], 'Puncture');
+  for (const puncture of [false, true]) assert.equal(standsFor(parts, puncture), config.pit.stand + repairTime({ ext: { parts }, puncture } as never));
 });

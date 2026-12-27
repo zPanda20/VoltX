@@ -132,6 +132,8 @@ async function start(loading: HTMLElement, note: HTMLElement) {
   full.hidden = !document.fullscreenEnabled;
   full.onclick = () => void (document.fullscreenElement ? document.exitFullscreen() : body.requestFullscreen());
   addEventListener('keydown', (pressed) => {
+    // The plan is a form: its keys are its own.
+    if (document.getElementById('plan')) return;
     if (pressed.target instanceof HTMLSelectElement || pressed.ctrlKey || pressed.metaKey || pressed.altKey) return;
     if (!pressed.repeat && pitWall?.press(pressed.code)) return;
     if (pressed.key === ' ') {
