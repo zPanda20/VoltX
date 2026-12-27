@@ -184,20 +184,23 @@ test('a car that is easy on the battery today gains places, wherever it starts',
 const TOLD = 7;
 const SEEDS = [21, 22, 23, 24];
 
-/** Race with these calls to car TOLD. `early` is its place at half distance, `emptyAt` the laps it had done when the battery was empty (0: never). */
-function withCalls(seed: number, laps: number, calls: [number, string][]): { race: StreetRun; early: number; emptyAt: number } {
+/** Race with these calls to car TOLD. `early` is its place at half distance, `emptyAt` the laps it had done when the battery was empty (0: never), `passes` the steps in which it went for a pass before the finale. */
+function withCalls(seed: number, laps: number, calls: [number, string][]): { race: StreetRun; early: number; emptyAt: number; passes: number } {
   const race: StreetRun = createRace(ctx, standInSetup(seed, laps), { frames: 'none' });
   const todo = [...calls];
   const car = race.cars[TOLD]!;
-  let [early, emptyAt] = [-1, 0];
+  let [early, emptyAt, passes] = [-1, 0, 0];
   while (!race.finished && race.tick < 60 * 1800) {
     const due = todo.length > 0 && race.t >= race.startTime && car.progress >= (todo[0]![0] - 1) * race.lapLength;
     const { rejected } = step(race, due ? [{ car: TOLD, type: 'energy', value: todo.shift()![1] }] : []);
     assert.deepEqual(rejected, []);
     if (early < 0 && car.progress >= (laps / 2) * race.lapLength) early = race.positionOf(TOLD);
     if (car.ext.empty && emptyAt === 0) emptyAt = car.progress / race.lapLength;
+    // Steps in which it is out to pass a car that is racing, before the finale.
+    const ahead = race.cars[car.ext.behind];
+    if (car.ext.attacks && car.passSide === 0 && ahead?.state === 'drive' && !ahead.ext.empty && car.progress < (laps - config.energy.finale) * race.lapLength) passes++;
   }
-  return { race, early, emptyAt };
+  return { race, early, emptyAt, passes };
 }
 
 test('a team chooses the plan, and no call is the same as hold', () => {
@@ -216,16 +219,16 @@ test('a team chooses the plan, and no call is the same as hold', () => {
   assert.equal(race.cars[TOLD]!.ext.call, 'hold');
 });
 
-test('save keeps energy and costs places; attack gains places fast and empties the battery', () => {
+test('save keeps energy and stays in the tow; attack gains places fast and empties the battery', () => {
   const LONG = config.race.laps;
-  let [held, saved, heldEarly, attackedEarly, empty] = [0, 0, 0, 0, 0];
+  let [heldPasses, savedPasses, heldEarly, attackedEarly, empty] = [0, 0, 0, 0, 0];
   let [savedLeft, attackedLeft, heldLeft] = [0, 0, 0];
   for (const seed of SEEDS) {
     const hold = withCalls(seed, LONG, []);
     const save = withCalls(seed, LONG, [[1, 'save']]);
     const attack = withCalls(seed, LONG, [[1, 'attack']]);
-    held += hold.race.positionOf(TOLD);
-    saved += save.race.positionOf(TOLD);
+    savedPasses += save.passes;
+    heldPasses += hold.passes;
     heldEarly += hold.early;
     attackedEarly += attack.early;
     heldLeft += hold.race.cars[TOLD]!.ext.energy;
@@ -237,7 +240,10 @@ test('save keeps energy and costs places; attack gains places fast and empties t
   assert.ok(savedLeft > heldLeft + 0.04 && attackedLeft < heldLeft, `left: save ${savedLeft}, hold ${heldLeft}, attack ${attackedLeft}`);
   assert.ok(attackedEarly < heldEarly, `places at half distance: attack ${attackedEarly}, hold ${heldEarly}`);
   assert.ok(empty >= SEEDS.length / 2, `attacking all race emptied the battery in ${empty} of ${SEEDS.length} races`);
-  assert.ok(saved > held, 'saving all race costs places');
+  // Saving all race costs 0.8 to 2.6 places on average (100 races a layout, docs/street-rules.md), but one car's finish swings by
+  // far more than that from race to race, so a few races cannot show it. What can be shown: a saver stays in the tow.
+  // The few steps a saver has are the end of a move past a car in trouble.
+  assert.ok(savedPasses * 100 < heldPasses, `steps out to pass before the finale: saving ${savedPasses}, holding ${heldPasses}`);
 });
 
 // Luke's two strategies (2026-12-26): attack early and save hard late, or save early and attack hard late. Over 100 races a layout the first

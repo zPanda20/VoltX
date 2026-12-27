@@ -31,17 +31,19 @@ What the calls are worth over eight laps, from 8th and 17th on the grid, 100 rac
 
 | Calls | Monaco | Bern | Tempelhof | Clockwise |
 |---|---|---|---|---|
-| Hold | 12.6 | 12.8 | 13.2 | 12.1 |
-| Attack three laps, then hold | 12.2 | 14.4 | 13.6 | 13.1 |
-| Attack three laps, then save | 13.5 | 15.2 | 14.0 | 14.3 |
-| Save five laps, then attack | 13.9 | 15.4 | 14.0 | 14.0 |
-| Attack all race | 18.8 | 21.4 | 20.7 | 21.0 |
+| Hold | 12.9 | 13.0 | 12.3 | 12.6 |
+| Attack three laps, then hold | 11.7 | 14.7 | 13.8 | 13.1 |
+| Attack three laps, then save | 13.6 | 15.4 | 14.3 | 13.7 |
+| Save five laps, then attack | 13.1 | 15.1 | 13.7 | 14.3 |
+| Save all race | 13.7 | 15.6 | 13.8 | 14.7 |
+| Attack all race | 19.9 | 21.1 | 21.2 | 20.9 |
 
-- An attacking car gains places fast: after three laps it is 9th at Monaco and Tempelhof and 7th at Bern and clockwise, from 13th. Attacking all race it is 6th or 7th after six laps, and then the battery is empty, on lap 7 or 8 in 74 to 92 races of 100. It finishes near the back.
-- After three laps of attack the car is behind its plan, has to lift for longer and is passed again: it ends 0.4 places ahead of holding at Monaco and 0.4 to 1.6 behind elsewhere.
-- A saver loses two to four places in five laps and wins about two back in the last three. It ends 0.8 to 2.6 places behind holding, with 3 to 4% of the battery unused.
+- An attacking car gains places fast: after three laps it is 8th at Monaco and Tempelhof and 6th or 7th at Bern and clockwise, from 13th. Attacking all race it is 5th to 7th after six laps, and then the battery is empty, on lap 7 or 8 in 75 to 91 races of 100. It finishes near the back.
+- After three laps of attack the car is behind its plan, has to lift for longer and is passed again: it ends 1.2 places ahead of holding at Monaco and 0.5 to 1.7 behind elsewhere.
+- A saver loses one to four places in five laps and wins about two back in the last three. It ends 0.2 places behind holding at Monaco and 1.4 to 2.1 behind elsewhere, with 2 to 4% of the battery unused.
+- One car's finish swings by far more than these averages from race to race: the same car on twelve days finished between 3rd and 23rd whatever it was told. So a few races say nothing about a call.
 
-**Open:** Luke wants both to be possible strategies, attack early and save hard late, or save early and attack hard late. Both can be driven and neither is far off, but holding is still a little better on most layouts. The test "saving first and attacking later beats holding" is in `tests/energy.test.ts`, marked as not yet met. The other teams' drivers only hold for now.
+**Open:** Luke wants both to be possible strategies, attack early and save hard late, or save early and attack hard late. Both can be driven and neither is far off, but holding is still a little better except at Monaco. Luke accepted that for now (2026-12-27); they are tuned again with the call buttons, in milestone 3. The tests "saving first and attacking later beats holding" and "attacking first and saving later beats holding" are in `tests/energy.test.ts`, marked as not yet met. The other teams' drivers only hold for now.
 
 ## Qualifying
 
@@ -74,7 +76,7 @@ The rules only ever take a car off the power. They never slow it harder than rol
 | `yieldBeside`, `yieldSpare`, `yieldFrom` | A driver rolls for a car that has pulled out beside it (within `yieldBeside` m) with `yieldSpare` more over its plan. Before this, 95 of 100 passing moves were squeezed out at the corner whatever the energy. A car told to attack is let by from `yieldFrom` m. Letting everyone by from that far broke the pack |
 | `overtakeAttemptPerSecond` | The engine starts a pass by chance, and only from under 20 m. At 0.6 the chance came seconds after the car had closed in, too late for the corner |
 
-**Cars close to the leader.** In single file the cars are 0.6 to 0.8 s apart: that is the 6 m they keep in the slowest corner, and they keep that time on the straights. So at best seven or eight cars are within 5 s, and every break in the line costs some. The eight that the old driving had came from a leader crawling with the pack two wide behind it. Luke chose full power and a target of 6 (December 2026). What opened the breaks, counted among the first nine cars: driver mistakes (about five a race) and cars that had attacked until they were short of energy. So `mistakeRate` is 0.004 (was 0.01), `mistakeSpeedLoss` 0.1 (was 0.15). Samples under 100 races swing this number by about one car. In races of eight laps the field spreads with the distance, so Luke had the cars counted at half distance instead of three quarters (2026-12-27), with the target still 6. Over 100 races there: Bern 7.9, clockwise 6.8, Tempelhof 6.1, Monaco 5.6.
+**Cars close to the leader.** In single file the cars are 0.6 to 0.8 s apart: that is the 6 m they keep in the slowest corner, and they keep that time on the straights. So at best seven or eight cars are within 5 s, and every break in the line costs some. The eight that the old driving had came from a leader crawling with the pack two wide behind it. Luke chose full power and a target of 6 (December 2026). What opened the breaks, counted among the first nine cars: driver mistakes (about five a race) and cars that had attacked until they were short of energy. So `mistakeRate` is 0.002 (was 0.01), `mistakeSpeedLoss` 0.1 (was 0.15). Samples under 100 races swing this number by about one car. In races of eight laps the field spreads with the distance, so Luke had the cars counted at half distance instead of three quarters (2026-12-27), with the target still 6. Over 100 races there: Bern 7.9, clockwise 6.8, Tempelhof 6.1, Monaco 5.6. Luke wanted Monaco at 6 before anything merged: with half the mistakes and a leader that eases off more (`ease` 0.4, was 0.3) it is 6.4 over 200 races, Bern 9.2, Tempelhof 7.0, clockwise 7.8.
 
 **Wins from the back half of the grid** are rare: 5 in 500 races at five laps, and 0 to 8% by layout at eight laps (60 races each). It is not the car's form: a car in 16th that needs a fifth less energy, or one with clearly more pull at speed, gains about one place a lap and comes home with energy it could not burn. At near full pace there is no faster to go, and a train lets one car past per braking zone. Not solved: longer races helped a little (Luke chose eight laps).
 
