@@ -118,6 +118,8 @@ test('the rules never slow a car harder than rolling does', () => {
       if (car.finished) return;
       looked++;
       // Beside another car, the inside of a bend is the tighter way round: that is the corner's doing.
+      const { cornerLeast, cornerMost } = config.battle;
+      assert.ok(cornerLeast >= 0.85 && cornerMost <= 1.15 && car.ext.battle.corner >= cornerLeast && car.ext.battle.corner <= cornerMost, `car ${car.idx} takes the bend at ${car.ext.battle.corner} of its speed`);
       assert.ok(target.v >= Math.min(corner * (1 - partsSlow(car.ext.parts)) * car.ext.battle.corner, rolling(car)) - 1e-9 || car.path === 'pit', `car ${car.idx} at ${race.t} s: ${car.v} to ${target.v} m/s`);
     },
   };

@@ -12,7 +12,7 @@ const { vehicle, battle: numbers } = config;
 
 /** One car's part of this. */
 export interface Battling {
-  /** Cars side by side with it, to its left and its right. */
+  /** Lanes taken beside it, to its left and its right: two cars nose to tail there are one lane. */
   left: number;
   right: number;
   /** How far the furthest ahead of them is ahead of it (m), and which car that is, or -1. */
@@ -49,6 +49,19 @@ const fighting = (car: C): boolean => onLap(car) && !car.ext.empty && car.off <=
 /** Is anyone beside it? */
 export const beside = (car: C): boolean => car.ext.battle.left + car.ext.battle.right > 0;
 
+/** The lanes these cars take: one for each that is a lane's width further out than the last one counted. */
+function lanes(across: number[]): number {
+  across.sort((a, b) => a - b);
+  let count = 0;
+  let last = -Infinity;
+  for (const metres of across) {
+    if (metres - last < numbers.across) continue;
+    count++;
+    last = metres;
+  }
+  return count;
+}
+
 /** Once a step: who is beside whom. */
 export function findBattles(race: R): void {
   const lap = race.lapLength;
@@ -57,19 +70,23 @@ export function findBattles(race: R): void {
   for (const car of race.cars) Object.assign(car.ext.battle, { left: 0, right: 0, behind: 0, foe: -1, corner: 1 });
   for (const car of on) {
     const own = car.ext.battle;
+    /** How far across the road the cars beside it are (m), by side. */
+    const lefts: number[] = [];
+    const rights: number[] = [];
     for (const other of on) {
       if (other === car || other.path !== car.path) continue;
       let along = other.s - car.s;
       if (car.path === 'main' && Math.abs(along) > lap / 2) along -= Math.sign(along) * lap;
       const across = other.d - car.d;
       if (Math.abs(along) > numbers.alongside || Math.abs(across) < numbers.across) continue;
-      if (across > 0) own.right++;
-      else own.left++;
+      (across > 0 ? rights : lefts).push(Math.abs(across));
       if (along > own.behind) {
         own.behind = along;
         own.foe = other.idx;
       }
     }
+    own.left = lanes(lefts);
+    own.right = lanes(rights);
     // It was beside a car that has got away: now it wants the place back.
     const foe = foes[car.idx]!;
     if (foe >= 0 && !beside(car) && race.cars[foe]!.progress > car.progress) {
@@ -139,7 +156,8 @@ export function battle(race: R, car: C, target: DriveTarget, mayAnswer: boolean)
   if (Math.abs(k) >= BEND) {
     // Half the road's difference each: the inside car goes slower, the outside one can go faster.
     const inside = Math.sign(k) * (own.left - own.right);
-    own.corner = 1 + own.nerve - (numbers.tighter * Math.abs(k) * inside * numbers.room) / 2;
+    // Within limits: in a tight bend with several lanes taken, the sum would halve one car's speed and add half to another's.
+    own.corner = Math.max(numbers.cornerLeast, Math.min(numbers.cornerMost, 1 + own.nerve - (numbers.tighter * Math.abs(k) * inside * numbers.room) / 2));
     target.v *= own.corner;
   }
   // Unless it is still gaining on the other: then it brakes later and may yet be level by the bend.
