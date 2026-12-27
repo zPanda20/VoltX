@@ -232,11 +232,13 @@ export function useEnergy(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>
   const work = Math.floor(lap) + from + (map.spent[Math.floor(at) + 1]! - from) * (at % 1);
   const ahead = Math.max(0.03, Math.min(1, laps - work));
   e.spare = e.energy - planned(e.plan, Math.min(1, work / laps), laps);
-  // A call moves what the driver lifts for, less and less in the last lap: nothing is worth saving past the flag.
-  const kept = callKeeps(e.call) * Math.max(0, Math.min(1, laps - work - ahead));
+  // A call moves what the driver lifts for, less and less over the last `keepFor` laps and a lap: nothing is worth saving past the flag.
+  const kept = callKeeps(e.call) * Math.max(0, Math.min(1, (laps - work - ahead) / numbers.keepFor));
   const share = ((e.energy - kept - planned(e.plan, Math.min(1, (work + ahead) / laps), laps)) * map.battery) / (ahead * map.lap);
   // A driver knows how thirsty the car is today.
-  e.lift = liftFor(map, (share * mood(race, car, laps - work, e.spare)) / e.uses);
+  const lift = liftFor(map, (share * mood(race, car, laps - work, e.spare)) / e.uses);
+  // Told to attack, a driver forgets the plan and lifts for a share of what it would, until the finale: then it wants to get home. Told to save, it lifts for more.
+  e.lift = e.call === 'attack' && !inFinale(race, car) ? lift * numbers.attackLift : e.call === 'save' ? lift + numbers.saveLift : lift;
 }
 
 /**
