@@ -1,5 +1,5 @@
 /** The pit wall: both cars of the player's team during the race, with their live calls. */
-import { FLAG, sampleCar, type Entry, type Race, type Standing } from 'race-manager-3d-engine';
+import { FLAG, sampleCar, type Entry, type Race, type RaceEvent, type Standing } from 'race-manager-3d-engine';
 import { makeOf } from '../../data/makes.ts';
 import type { StreetCar, StreetRace } from '../../rules/street/index.ts';
 import { CALLS, type EnergyCall } from '../../shared/street.ts';
@@ -10,10 +10,10 @@ import { BatteryPace, CarCalls } from './calls.ts';
 import { CALL_WORDS, damageWords, planWords, standsFor, type CarPlan } from './choices.ts';
 import './play.css';
 
-/** Keys for the first and the second car, by their place on the keyboard: save, hold, attack, hip check, box, stay out. */
+/** Keys for the first and the second car, by their place on the keyboard: save, hold, attack, hip check, dive, let past, box, stay out. */
 const KEYS = [
-  ['KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT', 'KeyY'],
-  ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyH'],
+  ['KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT', 'KeyY', 'KeyU', 'KeyI'],
+  ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK'],
 ] as const;
 /** Less than this short of the flag (laps) is within what the next laps can still save. */
 const SHORT = 0.15;
@@ -28,9 +28,8 @@ interface Line {
 
 export class PitWall {
   private readonly lines: Line[];
-  private events = 0;
-  /** Stops seen so far for each car. */
-  private readonly stops: number[] = [];
+  /** Events told to the calls already. Late ones land among earlier ones, so a count would miss some. */
+  private readonly told = new Set<RaceEvent>();
 
   /**
    * @param cars the player's, as places in `entries`
@@ -56,13 +55,13 @@ export class PitWall {
       box.innerHTML = `<button class="who" title="Stay with this car"><span class="place"></span>${teamBar(colors)}${plate(driver.number, colors)}<strong>${esc(driver.name)}</strong><span class="cell"><i></i></span><b class="pct"></b></button>
         <p class="near"></p><p class="battery"></p><p class="damage"></p>
         <div class="energy" role="group" aria-label="Battery">${CALLS.map((call, k) => `<button data-call="${call}" title="${CALL_WORDS[call].hint}">${CALL_WORDS[call].label}${key(k)}</button>`).join('')}</div>
-        <div class="orders"><button title="Lean on the next car that is alongside">Hip check${key(3)}</button><button title="Come in for repairs"><span class="stop">Box</span>${key(4)}</button><button title="Stay out, whatever is broken">Stay out${key(5)}</button></div>
+        <div class="orders"><button title="Lean on the next car that is alongside">Hip check${key(3)}</button><button title="Go for the car ahead at the next heavy corner. Works a bit over half the time, costs battery, and can go wrong">Dive${key(4)}</button><button title="Swap places: let the teammate behind come past">Let past${key(5)}</button><button title="Come in for repairs. Again: take it back"><span class="stop">Box</span>${key(6)}</button><button title="Stay out, whatever is broken. Again: the driver decides">Stay out${key(7)}</button></div>
         <p class="note" aria-live="polite"></p>`;
       host.append(box);
       box.querySelector<HTMLElement>('.who')!.onclick = () => follow(car);
       const buttons = [...box.querySelectorAll<HTMLButtonElement>('.energy button, .orders button')];
       const now = () => live.simulated;
-      const actions = [...CALLS.map((call: EnergyCall) => () => calls.setEnergy(call, now())), () => calls.toggleLean(now()), () => calls.setBox('in', now()), () => calls.setBox('stay', now())];
+      const actions = [...CALLS.map((call: EnergyCall) => () => calls.setEnergy(call, now())), () => calls.toggleLean(now()), () => calls.callDive(now()), () => calls.toggleSwap(now()), () => calls.setBox('in', now()), () => calls.setBox('stay', now())];
       buttons.forEach((button, k) => {
         button.onclick = () => {
           actions[k]!();
@@ -91,12 +90,11 @@ export class PitWall {
   /** Before the race is moved on: orders that wait for their moment. */
   order(): void {
     const { events } = this.live.buffer;
-    if (events.length !== this.events) {
-      this.events = events.length;
-      for (const { car, calls } of this.lines) {
-        const stops = events.filter((e) => e.type === 'pit-out' && e.cars[0] === car).length;
-        if (stops > (this.stops[car] ?? 0)) calls.stopped(this.live.simulated);
-        this.stops[car] = stops;
+    if (events.length !== this.told.size) {
+      for (const event of events) {
+        if (this.told.has(event)) continue;
+        this.told.add(event);
+        for (const { calls } of this.lines) calls.happened(event, this.live.simulated);
       }
     }
     for (const { calls } of this.lines) calls.update(this.live.simulated);
@@ -133,12 +131,11 @@ export class PitWall {
       setText(part('damage'), over ? '' : damageWords(row.damage, flat));
       setText(part('stop'), (row.hurt || flat) && !over ? `Box ${standsFor(row.damage, flat)} s` : 'Box');
 
-      const [save, hold, attack, lean, boxIn, stay] = buttons as [HTMLButtonElement, HTMLButtonElement, HTMLButtonElement, HTMLButtonElement, HTMLButtonElement, HTMLButtonElement];
-      const on: [HTMLButtonElement, boolean][] = [[save, calls.energy === 'save'], [hold, calls.energy === 'hold'], [attack, calls.energy === 'attack'], [lean, calls.leaning], [boxIn, calls.box === 'in'], [stay, calls.box === 'stay']];
-      for (const [button, pressed] of on) {
-        if (button.getAttribute('aria-pressed') !== String(pressed)) button.setAttribute('aria-pressed', String(pressed));
+      const pressed = [...CALLS.map((call) => calls.energy === call), calls.leaning, calls.dive !== null, calls.swapping, calls.box === 'in', calls.box === 'stay'];
+      buttons.forEach((button, k) => {
+        if (button.getAttribute('aria-pressed') !== String(pressed[k])) button.setAttribute('aria-pressed', String(pressed[k]));
         button.disabled = over;
-      }
+      });
       const doing = doingWords(row);
       setText(part('note'), over ? '' : calls.words(now) || (doing === 'Battery' || doing.startsWith('Call:') ? '' : doing));
       setClass(box, 'followed', car === followed);

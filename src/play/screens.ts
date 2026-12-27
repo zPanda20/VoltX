@@ -4,7 +4,7 @@ import type { Chassis } from '../../assets/cars/cars.ts';
 import { makeOf, MAKES } from '../../data/makes.ts';
 import { LIVERIES } from '../../liveries/liveries.ts';
 import { el, esc, plate, teamBar } from '../race/graphics/dom.ts';
-import { ENERGY_PLANS, newPlan, ordinal, REPAIRS, type CarPlan, type Choice } from './choices.ts';
+import { AGGRESSION, ENERGY_PLANS, newPlan, ordinal, REPAIRS, type CarPlan, type Choice } from './choices.ts';
 import './play.css';
 
 const SHAPES: Record<Chassis, string> = { arrow: 'Arrow chassis', bruiser: 'Bruiser chassis', delta: 'Delta chassis' };
@@ -57,13 +57,14 @@ export function askPlan(host: HTMLElement, title: string, laps: number, lasts: n
   const columns = cars.map(({ car, entry: { driver } }, i) => {
     const { colors } = makeOf(driver.team);
     return `<section>${teamBar(colors)}<h3>${plate(driver.number, colors)}${esc(driver.name)}</h3><p>Starts ${car === 0 ? 'from pole' : ordinal(car + 1)}</p>
-      ${group(`energy-${i}`, 'Battery', ENERGY_PLANS, plans[i]!.energy)}${group(`repairs-${i}`, 'Repairs', REPAIRS, plans[i]!.repairs)}</section>`;
+      ${group(`energy-${i}`, 'Battery', ENERGY_PLANS, plans[i]!.energy)}${group(`aggression-${i}`, 'Aggression', AGGRESSION, plans[i]!.aggression)}${group(`repairs-${i}`, 'Repairs', REPAIRS, plans[i]!.repairs)}</section>`;
   });
   box.innerHTML = `<div class="sheet"><header><span>${esc(title)}</span><h2>Set the race plan</h2><p>Flat out, the battery lasts ${lasts.toFixed(1)} of the ${laps} laps. The drivers save the rest by lifting before the corners.</p></header>
     <div class="scroll"><div class="cars">${columns.join('')}</div></div>
     <footer><button class="primary">Start the race</button></footer></div>`;
   plans.forEach((plan, i) => {
     for (const input of box.querySelectorAll<HTMLInputElement>(`[name="energy-${i}"]`)) input.onchange = () => (plan.energy = input.value as CarPlan['energy']);
+    for (const input of box.querySelectorAll<HTMLInputElement>(`[name="aggression-${i}"]`)) input.onchange = () => (plan.aggression = input.value as CarPlan['aggression']);
     for (const input of box.querySelectorAll<HTMLInputElement>(`[name="repairs-${i}"]`)) input.onchange = () => (plan.repairs = input.value as CarPlan['repairs']);
   });
   const go = box.querySelector<HTMLElement>('footer button')!;

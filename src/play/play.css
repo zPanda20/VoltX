@@ -57,7 +57,10 @@ body.race { --mine: #e9ff5a; }
 #pit-wall .followed .who { box-shadow: inset 0 0 0 2px #fff; }
 #pit-wall :is(.energy, .orders) { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 5px 6px 0; }
 #pit-wall :is(.energy, .orders) button { height: 34px; padding: 0 4px; font-size: 0.86rem; font-weight: 600; white-space: nowrap; }
-#pit-wall .orders { padding-bottom: 5px; }
+/* Three orders on the track, and two about the pits under them. */
+#pit-wall .orders { grid-template-columns: repeat(6, 1fr); padding-bottom: 5px; }
+#pit-wall .orders button { grid-column: span 2; }
+#pit-wall .orders button:nth-child(n + 4) { grid-column: span 3; }
 #pit-wall .orders button { height: 30px; font-weight: 500; }
 #pit-wall button:not(:disabled):hover { filter: brightness(1.25); }
 #pit-wall button:disabled { opacity: 0.4; cursor: default; }
@@ -83,27 +86,29 @@ body.playing #map { bottom: 50px; }
   #pit-wall p { padding: 0 6px; font-size: 0.74rem; }
   #pit-wall :is(.energy, .orders) { padding: 4px 4px 0; gap: 2px; }
   #pit-wall :is(.energy, .orders) button { height: 38px; padding: 0 1px; font-size: 0.74rem; white-space: normal; line-height: 1.05; }
-  body.race.playing { --clear: 330px; --most: 8; }
+  body.race.playing { --clear: 372px; --most: 8; }
   body.playing #card { display: none; }
   /* Two lines, always: the panel must not jump as the words grow. */
   #pit-wall p.battery { min-height: 2.7em; white-space: normal; }
   body.playing #credits { top: 4px; bottom: auto; right: 6px; width: auto; max-width: 52vw; }
   body.playing #map { bottom: auto; }
-  body.playing :is(#caption, #lights) { bottom: 330px; }
+  body.playing :is(#caption, #lights) { bottom: 372px; }
 }
 @media (max-height: 500px) and (min-width: 701px) {
-  /* All six calls in one row, so that both cars end above the controls. */
-  #pit-wall { top: 6px; width: 320px; gap: 4px; }
-  #pit-wall section { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* All eight calls in one row, so that both cars end above the controls. */
+  #pit-wall { top: 6px; width: 344px; gap: 4px; }
+  #pit-wall section { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 5fr); }
   #pit-wall section > :is(p, .who) { grid-column: 1 / -1; }
   #pit-wall .who { height: 26px; margin-bottom: 1px; }
-  #pit-wall :is(.energy, .orders) { padding: 2px 3px 3px; gap: 2px; }
+  #pit-wall :is(.energy, .orders) { padding: 2px 1px 3px; gap: 2px; }
+  #pit-wall .orders { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  #pit-wall .orders button:nth-child(n) { grid-column: auto; }
   #pit-wall :is(.energy, .orders) button { height: 34px; padding: 0 1px; font-size: 0.74rem; white-space: normal; line-height: 1.05; }
   #pit-wall p { font-size: 0.74rem; }
   #pit-wall p.note { padding-bottom: 2px; }
   #pit-wall p.note:empty, #pit-wall :is(.near, kbd) { display: none; }
-  body.playing #caption { left: 282px; translate: 0 0; max-width: calc(100vw - 622px); height: auto; flex-direction: column; font-size: 0.82rem; }
-  body.playing #caption :is(b, span) { padding: 4px 8px; }
+  body.playing #caption { left: 282px; translate: 0 0; max-width: calc(100vw - 646px); height: auto; flex-direction: column; font-size: 0.82rem; }
+  body.playing #caption :is(b, span) { height: auto; padding: 4px 8px; white-space: normal; }
   body.playing :is(#map, #card) { display: none; }
   body.playing #credits { left: 282px; right: auto; bottom: 50px; width: auto; max-width: 24vw; text-align: left; }
 }

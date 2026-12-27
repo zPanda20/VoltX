@@ -125,6 +125,8 @@ export function doingWords(row: TowerRow): string {
   if (row.doing.inBox) return 'In the box';
   if (row.inPit) return 'In the pits';
   if (row.doing.leaning) return 'Hip check';
+  if (row.doing.diving) return 'Going to dive';
+  if (row.doing.swapping) return 'Letting past';
   if (row.doing.attacking) return 'Attacking';
   if (row.doing.rolling) return 'Lift and coast';
   if (row.hurt) return row.hurt === 2 ? 'Broken part' : 'Bent part';

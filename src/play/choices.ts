@@ -1,15 +1,16 @@
 /** What a team decides before the race, and the words for it. No page, so the tests can read it. */
 import config from '../../config/street.json' with { type: 'json' };
-import { PARTS, type EnergyCall, type EnergyPlan, type Part, type Parts, type StreetCalls } from '../../shared/street.ts';
+import { PARTS, type Aggression, type EnergyCall, type EnergyPlan, type Part, type Parts, type StreetCalls } from '../../shared/street.ts';
 
 export interface CarPlan {
   energy: EnergyPlan;
+  aggression: Aggression;
   /** Who decides about a stop for repairs. */
   repairs: 'driver' | 'never';
 }
-export const newPlan = (): CarPlan => ({ energy: 'even', repairs: 'driver' });
+export const newPlan = (): CarPlan => ({ energy: 'even', aggression: 'balanced', repairs: 'driver' });
 /** The part of a plan the rules take with the entry. The rest is ordered as the race begins. */
-export const entryCalls = (plan: CarPlan): StreetCalls => ({ plan: plan.energy });
+export const entryCalls = (plan: CarPlan): StreetCalls => ({ plan: plan.energy, aggression: plan.aggression });
 
 export interface Choice<T extends string> {
   value: T;
@@ -20,6 +21,11 @@ export const ENERGY_PLANS: Choice<EnergyPlan>[] = [
   { value: 'even', label: 'Even', hint: 'The same share of the battery every lap.' },
   { value: 'early', label: 'Early', hint: 'Uses more in the first half to fight for places, and saves later.' },
   { value: 'late', label: 'Late', hint: 'Saves in the first half, and has more left for the end.' },
+];
+export const AGGRESSION: Choice<Aggression>[] = [
+  { value: 'clean', label: 'Clean', hint: 'Tries fewer passes and hip checks, and makes fewer mistakes.' },
+  { value: 'balanced', label: 'Balanced', hint: "The driver's own way of racing." },
+  { value: 'hard', label: 'Hard', hint: 'Tries more passes and hip checks, and makes more mistakes.' },
 ];
 export const REPAIRS: Choice<CarPlan['repairs']>[] = [
   { value: 'driver', label: 'Driver decides', hint: 'Comes in when the damage would cost more time than the stop.' },
