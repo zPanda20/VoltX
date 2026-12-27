@@ -109,6 +109,7 @@ test('before the finale a pass takes a heavy braking zone and energy to spare', 
 
 test('the rules never slow a car harder than rolling does', () => {
   let looked = 0;
+  const most = Math.max(config.lean.loss * 1.3, config.knobs.mistakeSpeedLoss);
   // Asked at every car and step of a race: the speed the engine wants for the corner, and what the rules make of it.
   const watched: RulesPlugin<StreetCar, StreetRace> = {
     ...street,
@@ -120,7 +121,11 @@ test('the rules never slow a car harder than rolling does', () => {
       // Beside another car, the inside of a bend is the tighter way round: that is the corner's doing.
       const { cornerLeast, cornerMost } = config.battle;
       assert.ok(cornerLeast >= 0.85 && cornerMost <= 1.15 && car.ext.battle.corner >= cornerLeast && car.ext.battle.corner <= cornerMost, `car ${car.idx} takes the bend at ${car.ext.battle.corner} of its speed`);
-      assert.ok(target.v >= Math.min(corner * (1 - partsSlow(car.ext.parts)) * car.ext.battle.corner, rolling(car)) - 1e-9 || car.path === 'pit', `car ${car.idx} at ${race.t} s: ${car.v} to ${target.v} m/s`);
+      // A car that slides scrubs off speed, by no more than its slide says.
+      const { slide } = car.ext;
+      assert.ok(!slide || (slide.loss >= 0 && slide.loss <= most), `car ${car.idx} loses ${slide?.loss} of its speed in a slide`);
+      const scrubs = slide && race.t >= slide.slowsFrom && race.t < slide.slowsTo ? 1 - slide.loss : 1;
+      assert.ok(target.v >= Math.min(corner * (1 - partsSlow(car.ext.parts)) * car.ext.battle.corner, rolling(car)) * scrubs - 1e-9 || car.path === 'pit', `car ${car.idx} at ${race.t} s: ${car.v} to ${target.v} m/s`);
     },
   };
   const race = createRace<StreetCar, StreetRace>(createRaceContext(new Track(monaco), watched), standInSetup(7, LAPS), { frames: 'none' });

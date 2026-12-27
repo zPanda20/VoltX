@@ -3,16 +3,17 @@
  * and its own config, so Parc Fermé can take this folder as it is.
  *
  * So far: energy, tow, lift and coast, and when to go for a pass (energy.ts). The hip check is in lean.ts,
- * contact and damage in damage.ts, repairs in pits.ts.
+ * what it and a driver's mistake do to a car in slides.ts, contact and damage in damage.ts, repairs in pits.ts.
  * What each number in config/street.json does is in docs/street-rules.md.
  */
 import { drawStart, TICK, type Car, type Race, type RulesPlugin } from 'race-manager-3d-engine';
 import config from '../../config/street.json' with { type: 'json' };
-import { battle, beside, findBattles, inLaneAhead, newBattling, type Battling } from './battle.ts';
+import { battle, beside, findBattles, inLaneAhead, newBattling, pullOut, type Battling } from './battle.ts';
 import type { TimedRun } from './qualifying.ts';
 import { contact, packParts, partsSlow, slowed, whole, type Parts } from './damage.ts';
 import { canLeanOn, leanings, leanInto, startLeaning, type Leaning } from './lean.ts';
 import { driveInPit, pitLoss, stops, wantsRepair } from './pits.ts';
+import { slideAlong, slides, type Sliding } from './slides.ts';
 import { driving, inFinale, lifts, mapEnergy, opening, toPassing, CALLS, PLANS, rolling, useEnergy, type EnergyCall, type EnergyMap, type EnergyPlan } from './energy.ts';
 
 const { vehicle, asphalt, knobs, paceSpread } = config;
@@ -51,6 +52,8 @@ export interface StreetCar {
   parts: Parts;
   /** The hip check it is in, and until when it won't try another by itself. */
   leaning: Leaning | null;
+  /** It has been knocked off its line, or its driver made a mistake. */
+  slide: Sliding | null;
   calm: number;
   /** The live call about the pits, until its next stop. */
   told: 'box' | 'stay' | null;
@@ -113,7 +116,7 @@ const yields = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): boolean
 export const street: RulesPlugin<StreetCar, StreetRace> = {
   id: 'voltx-street',
   // Change this whenever the same race would come out differently.
-  version: '12',
+  version: '13',
   vehicle,
   surfaces: { asphalt },
   knobs,
@@ -138,7 +141,7 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
       aggression: entry.driver.ratings.aggression,
       style: 'balanced',
       start,
-      ext: { energy: 1, plan, call: 'hold', uses: 1 + config.energy.form * (2 * rng() - 1), lift: 0, spare: 0, tow: 0, speed: 0, empty: false, rolls: false, attacks: false, rolled: 0, behind: -1, leading: false, battle: newBattling(), parts: whole(), leaning: null, calm: 0, told: null, stop: null, stops: 0 },
+      ext: { energy: 1, plan, call: 'hold', uses: 1 + config.energy.form * (2 * rng() - 1), lift: 0, spare: 0, tow: 0, speed: 0, empty: false, rolls: false, attacks: false, rolled: 0, behind: -1, leading: false, battle: newBattling(), parts: whole(), leaning: null, slide: null, calm: 0, told: null, stop: null, stops: 0 },
     };
   },
 
@@ -154,6 +157,7 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
     }
     findBattles(race);
     leanings(race);
+    slides(race);
     stops(race);
   },
   onContact: contact,
@@ -198,6 +202,7 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
     target.v *= 1 - partsSlow(car.ext.parts);
     leanInto(car, target);
     // With a car beside it, a driver keeps to its own part of the road, and the inside of a bend is the slower way round.
+    pullOut(race, car);
     const backsOut = battle(race, car, target, !opening(race) && attacks(race, car));
     // Not alongside by the corner: tuck in behind again. Off the grid there is no line to tuck into yet.
     if (car.passSide && !opening(race) && toPassing(race, car) > config.energy.passFrom) {
@@ -232,12 +237,16 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
     if (car.ext.rolls) target.v = 0;
     if (car.ext.empty) target.v = Math.min(target.v, 8);
     target.v = Math.min(allowed, Math.max(target.v, rolling(car)));
+    slideAlong(race, car, target);
   },
   /**
    * Passes are made on the way into a heavy braking zone. Until the end nears, going past costs the tow, so only a
    * driver with energy to spare over its own plan does it.
    */
-  mayPass: (race, car, other) => other.state !== 'drive' || other.ext.empty || slowed(other) > slowed(car) + config.damage.lame || attacks(race, car),
+  mayPass: (race, car, other) =>
+    // Running wide, a driver has other things to do.
+    (car.ext.slide?.edgeFrom ?? null) === null &&
+    (other.state !== 'drive' || other.ext.empty || slowed(other) > slowed(car) + config.damage.lame || attacks(race, car)),
   channelValues: (_race, car) => [car.ext.energy, packParts(car.ext.parts), CALLS.indexOf(car.ext.call), doing(car)],
   result: (_race, car) => ({ energy: car.ext.energy, plan: car.ext.plan, call: car.ext.call, parts: car.ext.parts, stops: car.ext.stops }),
 

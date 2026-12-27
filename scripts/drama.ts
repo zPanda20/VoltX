@@ -192,7 +192,7 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
       if (at[i] === undefined && c.progress >= mark && race.racing(c)) at[i] = race.t;
       // Looked at ten times a second: from one step to the next the speed wobbles a little.
       if (race.tick % LOOK) return;
-      if (c.state === 'spin' || c.mistakeTimer > 0) troubleAt[i] = race.t;
+      if (c.state === 'spin' || c.ext.slide) troubleAt[i] = race.t;
       const slowing = ((speed[i]! - c.v) * TICKS) / LOOK;
       speed[i] = c.v;
       const run = coast[i]!;
@@ -204,7 +204,7 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
             lifts.push(run.metres);
             losses.push(run.lost);
           }
-          if (clearRoad(race, i) && c.mistakeTimer <= 0 && race.t - hitAt[i]! > 3 && race.baseSpeed(c) > c.v + 5) count.early++;
+          if (clearRoad(race, i) && !c.ext.slide && race.t - hitAt[i]! > 3 && race.baseSpeed(c) > c.v + 5) count.early++;
         }
         run.braking = true;
       } else if (slowing > 0.2) {

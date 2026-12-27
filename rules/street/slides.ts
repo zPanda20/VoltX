@@ -1,0 +1,170 @@
+/**
+ * Cars that slide. Two things start one: losing a hip check (lean.ts), and a driver's mistake.
+ *
+ * A hip check that was only a lean gives the car a nudge and a small twitch. The harder the bodies met, the further the
+ * tail steps out. From `hard` on it is a big slide that the driver has to catch by steering against it, and now and then
+ * doesn't: then the car spins, and it may go into the wall.
+ *
+ * The angle is the engine's own snap (`snapT`, `snapAngle`): the tail steps out, comes back and swings a little the other
+ * way, and the front wheels steer against it. The rules only say when, how far and to which side.
+ */
+import { dmath, type Car, type DriveTarget, type Race } from 'race-manager-3d-engine';
+import config from '../../config/street.json' with { type: 'json' };
+import { breakPart } from './damage.ts';
+import type { StreetCar, StreetRace } from './index.ts';
+
+const { slides: numbers } = config;
+
+/** One slide, from the moment it starts. */
+export interface Sliding {
+  /** Which way the car goes: +1 to the right, -1 to the left. */
+  dir: number;
+  /** Race time at which it began, from and to which it costs speed, and at which the driver has it back. */
+  since: number;
+  slowsFrom: number;
+  slowsTo: number;
+  until: number;
+  /** How far across the road it is carried (m). */
+  metres: number;
+  /** Or it runs all the way to the edge of the road, from here on (its progress, m); else null. */
+  edgeFrom: number | null;
+  /** Share of its speed it loses. */
+  loss: number;
+  /** When the tail steps out (null: not yet known), and how far (rad); 0 once it has. */
+  snapAt: number | null;
+  angle: number;
+  /** When the driver loses it for good, or null when it is caught. */
+  losesAt: number | null;
+}
+
+type R = Race<StreetCar, StreetRace>;
+type C = Car<StreetCar>;
+
+/** The engine's snap: out for 0.9 s, then back for 0.6 s. */
+const SNAP = 1.5;
+/** Room to the edge of the road from the middle of a car (m), as in the engine. */
+const EDGE = 1.1;
+
+const between = (from: number, to: number, share: number): number => from + (to - from) * share;
+
+/** How hard the bodies met, from 0 for a lean to 1 at `hard` m/s and above. */
+export const hardness = (force: number): number => Math.max(0, Math.min(1, (force - numbers.soft) / (numbers.hard - numbers.soft)));
+
+/** Pushed off its line by a hip check. `force`: how fast the bodies came together (m/s). */
+export function shoved(race: R, car: C, dir: number, force: number, loss: number, seconds: number): void {
+  const share = hardness(force);
+  const big = share >= 1;
+  const { ratings } = car.entry.driver;
+  // A driver with good hands saves more of them.
+  const loses = big && race.rng() < numbers.lost * (1.5 - (ratings.racecraft + ratings.consistency) / 200);
+  const angle = big ? between(numbers.bigFrom, numbers.bigTo, race.rng()) : numbers.twitch + (numbers.bigFrom - numbers.twitch) * share * share;
+  car.ext.slide = {
+    dir,
+    since: race.t,
+    // First the car jumps, then it loses speed: or it would drop back before anyone sees why.
+    slowsFrom: race.t + numbers.slowsAfter,
+    slowsTo: race.t + numbers.slowsAfter + seconds,
+    until: race.t + numbers.slowsAfter + seconds,
+    metres: between(numbers.metres, numbers.metresHard, share),
+    edgeFrom: null,
+    loss,
+    snapAt: race.t,
+    angle,
+    losesAt: loses ? race.t + numbers.losesAfter : null,
+  };
+  if (big) race.event('slide', [car.idx], angle, 'hit');
+}
+
+/**
+ * The engine has drawn a mistake as the car came to a corner: too fast in. Either the tail steps out in the bend and the
+ * driver catches it, or the car runs wide on the way out and all but touches the wall.
+ */
+function mistake(race: R, car: C): void {
+  const tail = race.rng() < numbers.mistakeTail;
+  // The engine asks where a corner begins, so it is the next one whose middle comes up.
+  const { corners, path } = race.line(car);
+  const ahead = (s: number) => (((s - car.s) % path.length) + path.length) % path.length;
+  const toApex = Math.min(...corners.map(({ apex }) => ahead(apex)));
+  car.ext.slide = {
+    dir: car.mistakeDir,
+    since: race.t,
+    slowsFrom: race.t,
+    slowsTo: race.t + car.mistakeTimer,
+    // Running wide ends at the edge of the road (see slides).
+    until: race.t + car.mistakeTimer + (tail ? 0 : numbers.wideFor),
+    metres: 3.5,
+    edgeFrom: tail ? null : car.progress + toApex,
+    loss: car.mistakeLoss,
+    // In the bend, not on the way there. Running wide, it twitches as the driver pulls it back from the wall.
+    snapAt: tail ? race.t + numbers.mistakeAfter : null,
+    angle: tail ? between(numbers.mistakeFrom, numbers.mistakeTo, race.rng()) : numbers.twitch,
+    losesAt: null,
+  };
+  car.mistakeTimer = 0;
+}
+
+/** In `drive`, after everything else: where a sliding car goes, and what it costs. */
+export function slideAlong(race: R, car: C, target: DriveTarget): void {
+  const { slide } = car.ext;
+  if (!slide) return;
+  const half = race.pathOf(car).halfAt(car.s) - EDGE;
+  if (slide.edgeFrom !== null) {
+    if (car.progress >= slide.edgeFrom) {
+      // Off its line altogether: that would hold it in the bend.
+      target.follow = false;
+      target.d = slide.dir * half;
+    }
+  } else target.d = Math.max(-half, Math.min(half, target.d + slide.dir * slide.metres));
+  if (race.t >= slide.slowsFrom && race.t < slide.slowsTo) target.v *= 1 - slide.loss;
+}
+
+/** Once a step, before the cars drive. */
+export function slides(race: R): void {
+  for (const car of race.cars) {
+    if (car.mistakeTimer > 0) mistake(race, car);
+    const { slide } = car.ext;
+    if (!slide) continue;
+    if (car.state !== 'drive' || car.finished) {
+      // A lost one goes on until the car stands: the wall may still be in its way.
+      if (car.state !== 'spin' || slide.losesAt === null) car.ext.slide = null;
+      else hitsWall(race, car, slide);
+      continue;
+    }
+    if (slide.edgeFrom !== null && slide.snapAt === null && slide.dir * car.d > race.pathOf(car).halfAt(car.s) - EDGE - numbers.near) {
+      slide.snapAt = race.t;
+      slide.until = race.t + numbers.backAfter;
+    }
+    if (slide.angle && slide.snapAt !== null && race.t >= slide.snapAt) {
+      // Not from the very start of the engine's snap: it has to show while the other car is still there.
+      car.snapT = SNAP - numbers.quick;
+      // The tail goes the way the car is pushed, so the nose points the other way.
+      car.snapAngle = slide.dir * slide.angle;
+      slide.angle = 0;
+    }
+    if (slide.losesAt !== null && race.t >= slide.losesAt) lose(race, car, slide);
+    else if (race.t >= slide.until) car.ext.slide = null;
+  }
+}
+
+/** The driver doesn't catch it: round it goes, still moving the way it was pushed. */
+function lose(race: R, car: C, slide: Sliding): void {
+  race.startSpin(car, slide.dir * between(numbers.spinFrom, numbers.spinTo, race.rng()));
+  const across = slide.dir * numbers.outward;
+  car.vx += -car.tz * across;
+  car.vz += car.tx * across;
+  race.event('spin', [car.idx], car.lap, 'hip check');
+}
+
+/** A spinning car that meets the wall breaks what it hits it with. */
+function hitsWall(race: R, car: C, slide: Sliding): void {
+  // The engine has just stopped it there.
+  if (!car.onWall || slide.metres === 0) return;
+  slide.metres = 0;
+  const side = car.d > 0 ? 1 : -1;
+  // Where the wall is, seen from the car: ahead or behind, and left or right.
+  const ahead = side * (-car.tz * dmath.sin(car.yaw) + car.tx * dmath.cos(car.yaw));
+  const right = side * (car.tz * dmath.cos(car.yaw) + car.tx * dmath.sin(car.yaw));
+  const part = Math.abs(ahead) > 0.7 ? (ahead > 0 ? 'nose' : 'tail') : right > 0 ? (ahead > 0 ? 'coverFR' : 'coverRR') : ahead > 0 ? 'coverFL' : 'coverRL';
+  breakPart(race, car, part, race.rng() < numbers.wallBreaks ? 2 : 1);
+  race.event('barrier', [car.idx], numbers.outward);
+}
