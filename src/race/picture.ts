@@ -73,8 +73,9 @@ export class Picture {
   /**
    * The cars of a session, and a director for it. The cars of the session before are thrown away.
    * @param view needs its first frame
+   * @param favour cars the director shows a little more often: the player's
    */
-  async show(setup: RaceSetup, view: TimelineView): Promise<void> {
+  async show(setup: RaceSetup, view: TimelineView, favour: number[] = []): Promise<void> {
     const chassisOf = (i: number) => makeOf(setup.entries[i]!.driver.team).chassis;
     for (const chassis of new Set(setup.entries.map((_, i) => chassisOf(i)))) {
       if (this.templates.has(chassis)) continue;
@@ -96,7 +97,7 @@ export class Picture {
     });
     const track = this.world.track;
     this.rig = new CameraRig(this.stage, track, this.spots, this.effects);
-    this.director = new LiveDirector(view, track, this.spots, [], STREET_DIRECTOR);
+    this.director = new LiveDirector(view, track, this.spots, favour, STREET_DIRECTOR);
     this.shot = this.director.shot;
     this.rig.cutTo(this.shot.cam, this.shot.spot);
     this.rig.snap();

@@ -28,6 +28,7 @@ export class Tower {
     private readonly list: HTMLOListElement,
     entries: readonly Entry[],
     pick: (car: number) => void,
+    mine: readonly number[] = [],
   ) {
     list.innerHTML = '';
     this.rows = entries.map(({ driver }, i) => {
@@ -35,6 +36,7 @@ export class Tower {
       const li = document.createElement('li');
       li.innerHTML = `<span class="pos"></span>${teamBar(make.colors)}${plate(driver.number, make.colors)}<span class="code">${esc(driver.code)}</span><span class="moved"></span><span class="hurt" title="Damage"></span><span class="cell" title="Battery. Green: lift and coast. Orange: attacking."><i></i></span><span class="pct"></span><span class="gap"></span>`;
       li.title = `${driver.name}, ${make.name}`;
+      setClass(li, 'mine', mine.includes(i));
       li.onclick = () => pick(i);
       list.append(li);
       const q = (c: string) => li.querySelector(`.${c}`)!;
