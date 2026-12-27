@@ -9,7 +9,7 @@
   },
   "paceSpread": 0.015,
   "energy": {
-    "usable": 38.5, "raceKm": 100, "thirst": 0.655, "paper": 1.04, "leastSaving": 0.03, "racePower": 300, "qualifyingPower": 350, "dragArea": 1.1, "regenPower": 600, "reserve": 0.006, "keep": 0.4, "planLean": 0.08,
+    "usable": 38.5, "raceKm": 100, "thirst": 0.665, "paper": 1.04, "leastSaving": 0.03, "racePower": 300, "qualifyingPower": 350, "dragArea": 1.1, "regenPower": 600, "reserve": 0.015, "keep": 0.4, "planLean": 0.12,
     "ease": 0.4, "chase": 0.5, "chaseUnder": 0.4, "losing": 40, "most": 0.1,
     "finale": 1.3, "finaleSpare": -0.25, "finaleLift": 0,
     "trainGap": 0.25, "trainRoom": 6.2, "closing": 0.15, "opens": 0.5, "chain": 0.3,

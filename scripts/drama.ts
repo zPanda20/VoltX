@@ -329,7 +329,7 @@ function report(races: RaceNumbers[], compared: RaceNumbers[], flat: number) {
     [`Cars out of their grid place ${START} s after the lights`, '', avg('moved').toFixed(1), null],
     ['Cars side by side at any moment, from lap 2 on', '', avg('beside').toFixed(1), null],
     ['Off power before a braking zone', '30 m or more', `${avg('lift').toFixed(0)} m`, avg('lift') >= 30],
-    ['A clean race lap against a lap flat out, over a full race distance', asked === 'monaco' ? '110 to 160 s' : '', `${lost.toFixed(0)} s (${(lost / fullRace).toFixed(2)} s a lap of ${flat.toFixed(1)} s, ${fullRace.toFixed(0)} laps)`, asked === 'monaco' ? lost >= 110 && lost <= 160 : null],
+    ['A clean race lap against a lap flat out, over a full race distance', asked === 'monaco' ? '120 to 160 s' : '', `${lost.toFixed(0)} s (${(lost / fullRace).toFixed(2)} s a lap of ${flat.toFixed(1)} s, ${fullRace.toFixed(0)} laps)`, asked === 'monaco' ? lost >= 120 && lost <= 160 : null],
     ['The same, before every braking zone', '', `${avg('liftAll').toFixed(0)} m`, null],
     ['Braking on a clear road without a corner', '', avg('early').toFixed(1), null],
     ['Overtakes on cars in trouble', '', avg('easy').toFixed(1), null],
