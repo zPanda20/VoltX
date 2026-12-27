@@ -29,7 +29,7 @@ export interface StreetCar {
   lift: number;
   /** 0 in clean air to 1 right behind another car. */
   tow: number;
-  /** Battery above what the plan wants by now. */
+  /** Battery above what the plan wants by now, as a share of what the race makes everyone save: on a track that asks for little saving, a little is a lot. */
   spare: number;
   /** Speed a step ago. */
   speed: number;
@@ -116,7 +116,7 @@ const yields = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): boolean
 export const street: RulesPlugin<StreetCar, StreetRace> = {
   id: 'voltx-street',
   // Change this whenever the same race would come out differently.
-  version: '13',
+  version: '14',
   vehicle,
   surfaces: { asphalt },
   knobs,

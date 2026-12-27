@@ -3,8 +3,9 @@ import { before, test } from 'node:test';
 import { createRace, createRaceContext, initPhysics, raceChecksum, raceRecord, raceResults, replayRace, step, Track, type Car, type Race, type RaceContext, type RulesPlugin } from 'race-manager-3d-engine';
 import config from '../config/street.json' with { type: 'json' };
 import { partsSlow } from '../rules/street/damage.ts';
-import { driving, rolling, toPassing } from '../rules/street/energy.ts';
+import { driving, pull, rolling, toPassing } from '../rules/street/energy.ts';
 import { street, type StreetCar, type StreetRace } from '../rules/street/index.ts';
+import { qualify } from '../rules/street/qualifying.ts';
 import { GRID, standInSetup } from '../src/viewer/standIn.ts';
 import { monaco, tempelhof, tempelhofClockwise } from '../tracks/index.ts';
 
@@ -27,10 +28,56 @@ test('flat out the battery does not reach the flag, and lifting does', () => {
   const race = start(1);
   step(race);
   const { battery, lap, shares } = race.state.energy!;
-  // At full power the saving comes from lifting alone, so the battery is bigger than when the pack drove on half power (was 1.3).
+  // How far it falls short is Luke's choice (2026-12-27): enough that the pack races for the tow.
   assert.ok(lap * LAPS > battery * 1.2, 'flat out it is empty well before the end');
   for (let i = 1; i < shares.length; i++) assert.ok(shares[i]! <= shares[i - 1]!, 'a longer lift never costs more');
   assert.ok(shares.at(-1)! * lap * LAPS < battery, 'even without a tow');
+});
+
+test('the battery is the share of a real one for the distance, so a short race is saved for like a long one', () => {
+  const need = (laps: number) => {
+    const race = createRace(ctx, standInSetup(1, laps), { frames: 'none' });
+    step(race);
+    return race.state.energy!;
+  };
+  const [short, long] = [need(4), need(30)];
+  assert.ok(Math.abs(long.battery / short.battery - 30 / 4) < 1e-9, 'the battery grows with the distance');
+  assert.ok(Math.abs(long.flat - short.flat) < 1e-9 && Math.abs(long.saving - short.saving) < 1e-9, 'and the share to save stays the same');
+  // 30 laps of Monaco are a full race: the whole battery, in the paper car's kilowatt-hours.
+  const kwh = (long.battery * config.vehicle.mass * config.energy.thirst) / 3.6e6;
+  assert.ok(Math.abs(kwh - config.energy.usable) < 0.5, `a full race has ${kwh} kWh`);
+});
+
+test('a lap in the race takes from the battery what the lap on paper says', () => {
+  const kept = { ...config.energy };
+  // Nobody lifts: flat out, as the paper lap is driven.
+  Object.assign(config.energy, { leastLift: 0, finaleLift: 0, longestLift: 0, ease: 0 });
+  try {
+    const setup = standInSetup(1, 5);
+    const race: StreetRun = createRace(ctx, { ...setup, entries: [setup.entries[4]!] }, { frames: 'none' });
+    const car = race.cars[0]!;
+    // The first lap round has the start in it.
+    drive(race, () => car.lap >= 2);
+    const before = car.ext.energy;
+    drive(race, () => car.lap >= 3);
+    const { battery, lap } = race.state.energy!;
+    const used = ((before - car.ext.energy) * battery) / car.ext.uses;
+    assert.ok(Math.abs(used / lap - 1) < 0.03, `the race takes ${used / lap} of the paper lap`);
+  } finally {
+    Object.assign(config.energy, kept);
+  }
+});
+
+test('a clean qualifying lap at Monaco takes 1:28.5 to 1:30.9', () => {
+  // Luke's target, 2026-12-27: flat out, on the motor's qualifying power.
+  const { sessions } = qualify(new Track(monaco), { seed: 1, laps: LAPS, entries: standInSetup(1, LAPS).entries });
+  const laps = sessions[0]!.laps.map((lap) => lap.time).filter((time): time is number => time !== null);
+  assert.ok(laps.length >= 4);
+  const quickest = Math.min(...laps);
+  assert.ok(quickest >= 88.5 && quickest <= 90.9, `the quickest lap of the first group is ${quickest} s`);
+  // The middle of the group as well: a lap with a mistake may be slower.
+  const middle = laps.sort((x, y) => x - y)[laps.length >> 1]!;
+  assert.ok(middle <= 90.9, `the middle lap is ${middle} s`);
 });
 
 test('everyone gets home, and the winner has little left', () => {
@@ -53,7 +100,10 @@ test('everyone drives at full power, and a tow is worth speed', () => {
     top = Math.max(top, lead.v);
     return race.t > race.startTime + 60;
   });
-  assert.ok(flat.t > 0 && top > 0.8 * config.vehicle.maxSpeed / Math.sqrt(1 + config.energy.airSlows), `the leader reached ${top} m/s`);
+  // Where the motor and the air are even in clean air: no street has the straight for it, but the leader gets most of the way.
+  let most = 0;
+  while (pull(most, 0) > 0) most++;
+  assert.ok(flat.t > 0 && top > 0.7 * most, `the leader reached ${top} m/s of ${most}`);
 });
 
 test('a car in a tow rolls on for longer', () => {
@@ -172,7 +222,9 @@ test('off the grid the field gets up to speed and races side by side into the fi
   }
 });
 
-test('a car that is easy on the battery today gains places, wherever it starts', () => {
+// Luke, 2026-12-27, on the card "Pick how much a car's battery luck on the day may differ": a spread of 5%, with which a lucky
+// car no longer gains places from the back, and this is marked as not met. With 10% it held, and 9 to 11% of the cars ran dry.
+test('a car that is easy on the battery today gains places, wherever it starts', { todo: 'not met with a spread of 5%, by Luke\'s choice' }, () => {
   // The same races twice: once as drawn, once with the form of every car turned round.
   const gained = (turned: boolean) => {
     let thrifty = 0;
