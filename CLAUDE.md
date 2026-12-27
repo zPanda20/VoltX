@@ -70,7 +70,7 @@ A browser racing manager for quick, small electric single-seaters on tight stree
 
 - Maker names, badges and colors live in `data/makes.json`, each real one with a stand-in. One setting swaps them all.
 - No real name in code, model node names or track data.
-- Liveries never carry a maker's badge or name; the game adds badges. A livery built around a real brand needs a fictional version.
+- A livery may carry its maker's badge and name, and is then worn only with the real names; otherwise the game adds badges. A livery built around a real brand needs a fictional version.
 - Liveries belong to the team's seat. Helmets belong to the driver.
 
 | Real | Stand-in | Real | Stand-in |
