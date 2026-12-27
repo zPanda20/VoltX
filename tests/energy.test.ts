@@ -102,8 +102,9 @@ test('before the finale a pass takes a heavy braking zone and energy to spare', 
   // The tow pulls a car alongside, so one that is a little worse off than the car ahead still goes (`passSpare` is below zero). Far worse off it stays.
   assert.ok(!street.mayPass!(race, at(near, config.energy.passSpare - 0.01), them), 'too far behind the other');
   assert.ok(!street.mayPass!(race, at(far, 0.05), them), 'no corner to do it into');
+  // Off the grid nobody has saved anything yet, and everyone races for places (Luke, 2026-12-27).
   race.t = race.startTime + 1;
-  assert.ok(!street.mayPass!(race, at(near, 0.05), them), 'not on the run to the first corner');
+  assert.ok(street.mayPass!(race, at(far, -0.05), them), 'on the run to the first corners anyone goes');
 });
 
 test('the rules never slow a car harder than rolling does', () => {
@@ -116,7 +117,10 @@ test('the rules never slow a car harder than rolling does', () => {
       street.drive!(race, car, target);
       if (car.finished) return;
       looked++;
-      assert.ok(target.v >= Math.min(corner * (1 - partsSlow(car.ext.parts)), rolling(car)) - 1e-9 || car.path === 'pit', `car ${car.idx} at ${race.t} s: ${car.v} to ${target.v} m/s`);
+      // Beside another car, the inside of a bend is the tighter way round: that is the corner's doing.
+      const { cornerLeast, cornerMost } = config.battle;
+      assert.ok(cornerLeast >= 0.85 && cornerMost <= 1.15 && car.ext.battle.corner >= cornerLeast && car.ext.battle.corner <= cornerMost, `car ${car.idx} takes the bend at ${car.ext.battle.corner} of its speed`);
+      assert.ok(target.v >= Math.min(corner * (1 - partsSlow(car.ext.parts)) * car.ext.battle.corner, rolling(car)) - 1e-9 || car.path === 'pit', `car ${car.idx} at ${race.t} s: ${car.v} to ${target.v} m/s`);
     },
   };
   const race = createRace<StreetCar, StreetRace>(createRaceContext(new Track(monaco), watched), standInSetup(7, LAPS), { frames: 'none' });
@@ -130,29 +134,31 @@ test('the same race at Monaco comes out the same, also as a replay', () => {
   assert.equal(raceChecksum(replayRace(ctx, JSON.parse(JSON.stringify(raceRecord(race))))), raceChecksum(race));
 });
 
-test('off the grid the field gets up to speed and folds into the racing line, both ways round Tempelhof', () => {
+test('off the grid the field gets up to speed and races side by side into the first corners, both ways round Tempelhof', () => {
   for (const def of [tempelhof, tempelhofClockwise]) {
     const on = createRaceContext(new Track(def), street);
-    const line = on.lines.main!;
     const speeds: number[] = [];
-    const off: number[] = [];
+    const beside: number[] = [];
+    const later: number[] = [];
     for (const seed of [1, 2, 3]) {
       const race: StreetRun = createRace(on, standInSetup(seed, LAPS), { frames: 'none' });
       drive(race, (race) => {
         const t = race.t - race.startTime;
-        for (const car of race.cars) {
-          if (t <= 0 || race.tick % 6 || car.state !== 'drive') continue;
-          speeds.push(car.v);
-          // By now the columns have had time to fold, and nobody is trying to pass yet.
-          if (t > 6 && t < config.energy.opening) off.push(Math.abs(car.d - line.d[car.i]!));
-        }
+        if (t <= 0 || race.tick % 6) return false;
+        const fighting = race.cars.filter((car) => car.ext.battle.left + car.ext.battle.right > 0).length;
+        // Until Luke asked for battles (2026-12-27) the two columns had folded into one line by now.
+        if (t > 6 && t < config.energy.opening) beside.push(fighting);
+        if (t > 30) later.push(fighting);
+        for (const car of race.cars) if (car.state === 'drive') speeds.push(car.v);
         return t > 40;
       });
     }
     const mean = (list: number[]) => list.reduce((sum, n) => sum + n, 0) / list.length;
-    // Before the lift was held to speed it was 52 and 56 km/h, and about a metre off the line.
+    // Before the lift was held to speed it was 52 and 56 km/h.
     assert.ok(mean(speeds) * 3.6 > 68, `${def.id}: ${mean(speeds) * 3.6} km/h`);
-    assert.ok(mean(off) < 0.4, `${def.id}: ${mean(off)} m off the line`);
+    assert.ok(mean(beside) >= 10, `${def.id}: ${mean(beside)} cars side by side on the run to the first corners`);
+    // And it sorts itself out: the field does not stay two wide.
+    assert.ok(mean(later) < mean(beside) / 2, `${def.id}: still ${mean(later)} side by side after half a minute`);
   }
 });
 

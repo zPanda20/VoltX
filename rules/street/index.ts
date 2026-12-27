@@ -8,6 +8,7 @@
  */
 import { drawStart, TICK, type Car, type Race, type RulesPlugin } from 'race-manager-3d-engine';
 import config from '../../config/street.json' with { type: 'json' };
+import { battle, beside, findBattles, inLaneAhead, newBattling, type Battling } from './battle.ts';
 import type { TimedRun } from './qualifying.ts';
 import { contact, packParts, partsSlow, slowed, whole, type Parts } from './damage.ts';
 import { canLeanOn, leanings, leanInto, startLeaning, type Leaning } from './lean.ts';
@@ -44,6 +45,8 @@ export interface StreetCar {
   behind: number;
   /** In front, and in no hurry: see mood(). */
   leading: boolean;
+  /** The cars beside it, and how it races them (battle.ts). */
+  battle: Battling;
   /** What is broken. */
   parts: Parts;
   /** The hip check it is in, and until when it won't try another by itself. */
@@ -72,11 +75,13 @@ const needs = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): number =
 const told = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): boolean => car.ext.call === 'attack' && !inFinale(race, car);
 
 /**
- * Would it go for the car ahead here? Not on the run to the first corner: nobody has saved anything yet. A pass costs
- * energy, so a driver goes when it has some over its plan. Told to save it stays in the tow; told to attack it always goes.
+ * Would it go for the car ahead here? Off the grid everyone does: nobody has saved anything yet, and places are there to
+ * be had. After that a pass costs energy, so a driver goes when it has some over its plan. Told to save it stays in the
+ * tow; told to attack it always goes.
  */
 const attacks = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): boolean =>
-  !opening(race) && toPassing(race, car) <= config.energy.passFrom && (told(race, car) || ((car.ext.call !== 'save' || inFinale(race, car)) && car.ext.spare > needs(race, car)));
+  opening(race) ||
+  (toPassing(race, car) <= config.energy.passFrom && (told(race, car) || ((car.ext.call !== 'save' || inFinale(race, car)) && car.ext.spare > needs(race, car))));
 
 /**
  * The share of its lift an attacker keeps: the more it has over its plan, the longer it stays on the power while the
@@ -94,7 +99,9 @@ const yields = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): boolean
   if (told(race, car)) return false;
   const { yieldFrom, yieldBeside, yieldSpare } = config.energy;
   for (const other of race.cars) {
-    if (other.passSide === 0 || other.passTarget !== car.idx || other.state !== 'drive' || other.ext.empty) continue;
+    // The car that has pulled out for it, or the one it is racing side by side.
+    const comes = (other.passSide !== 0 && other.passTarget === car.idx) || (other.ext.battle.foe === car.idx && other.path === car.path);
+    if (other === car || !comes || other.state !== 'drive' || other.ext.empty) continue;
     const gap = car.progress - other.progress;
     if (gap < -config.vehicle.length - 1) continue;
     // An attacker is let by as it closes in; anyone else only once it is alongside, or the whole train behind pays for it.
@@ -106,7 +113,7 @@ const yields = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): boolean
 export const street: RulesPlugin<StreetCar, StreetRace> = {
   id: 'voltx-street',
   // Change this whenever the same race would come out differently.
-  version: '11',
+  version: '12',
   vehicle,
   surfaces: { asphalt },
   knobs,
@@ -131,7 +138,7 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
       aggression: entry.driver.ratings.aggression,
       style: 'balanced',
       start,
-      ext: { energy: 1, plan, call: 'hold', uses: 1 + config.energy.form * (2 * rng() - 1), lift: 0, spare: 0, tow: 0, speed: 0, empty: false, rolls: false, attacks: false, rolled: 0, behind: -1, leading: false, parts: whole(), leaning: null, calm: 0, told: null, stop: null, stops: 0 },
+      ext: { energy: 1, plan, call: 'hold', uses: 1 + config.energy.form * (2 * rng() - 1), lift: 0, spare: 0, tow: 0, speed: 0, empty: false, rolls: false, attacks: false, rolled: 0, behind: -1, leading: false, battle: newBattling(), parts: whole(), leaning: null, calm: 0, told: null, stop: null, stops: 0 },
     };
   },
 
@@ -145,6 +152,7 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
       // What drive() left a step ago. A car that spins or stops isn't asked, so it is checked here.
       car.ext.rolled = racing(car) && car.ext.rolls ? car.ext.rolled + TICK : 0;
     }
+    findBattles(race);
     leanings(race);
     stops(race);
   },
@@ -189,21 +197,27 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
     if (car.path === 'pit') return driveInPit(race, car, target);
     target.v *= 1 - partsSlow(car.ext.parts);
     leanInto(car, target);
-    // Not alongside by the corner: tuck in behind again.
-    if (car.passSide && toPassing(race, car) > config.energy.passFrom) {
+    // With a car beside it, a driver keeps to its own part of the road, and the inside of a bend is the slower way round.
+    const backsOut = battle(race, car, target, !opening(race) && attacks(race, car));
+    // Not alongside by the corner: tuck in behind again. Off the grid there is no line to tuck into yet.
+    if (car.passSide && !opening(race) && toPassing(race, car) > config.energy.passFrom) {
       const other = race.cars[car.passTarget]!;
       if (other.state === 'drive' && !other.ext.empty && other.progress - car.progress > config.vehicle.length / 2) car.passSide = 0;
     }
     // What the corner ahead allows. The rules only ever take off the power: nothing below slows a car harder than rolling does.
     const allowed = target.v;
-    const ahead = race.cars[car.ext.behind];
-    const attacking = !!ahead && (car.passSide !== 0 || (ahead.progress - car.progress < config.energy.attackGap && attacks(race, car)));
-    car.ext.attacks = attacking;
+    // The car it queues behind is the next one in its own lane: one in another lane is a car to race.
+    const ahead = inLaneAhead(race, car);
+    // Told to save, a driver does not fight a car beside it: it lifts as its battery wants, and lets one that is ahead go.
+    const saves = car.ext.call === 'save' && !inFinale(race, car) && !opening(race);
+    const attacking = (beside(car) && !saves) || (!!ahead && (car.passSide !== 0 || (ahead.progress - car.progress < config.energy.attackGap && attacks(race, car))));
+    // Off the grid everyone races everyone: that is not worth a sign on the screen.
+    car.ext.attacks = attacking && !opening(race);
     // Everyone drives at full power. In clean air that is worth a little less than in a tow.
     target.v = Math.min(target.v, driving(car));
-    // In a train a driver keeps the tow but not the bumper: it closes in gently, and rolls when it gets too close. Off the grid that
-    // starts after `launch` seconds: the two columns then fold into one line.
-    if (ahead && !attacking && car.path === ahead.path && race.t > race.startTime + config.energy.launch) {
+    // In a train a driver keeps the tow but not the bumper: it closes in gently, and rolls when it gets too close. Off the grid
+    // nobody queues: the columns race each other until the corners sort them out.
+    if (ahead && !attacking && !opening(race)) {
       // At low speed that is never so little that the engine takes them for side by side: then neither gets to the racing line.
       const { trainGap, trainRoom, closing } = config.energy;
       const room = ahead.progress - car.progress - Math.max(trainRoom, trainGap * car.v);
@@ -214,7 +228,7 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
     const alone = lifts(race, car, attacking ? car.ext.lift * spends(race, car) : Math.max(inFinale(race, car) ? config.energy.finaleLift : config.energy.leastLift, car.ext.lift));
     car.ext.rolls = !opening(race) && (alone || (!!ahead?.ext.rolls && !attacking && car.v > ahead.v - 1 && ahead.progress - car.progress < config.energy.chain * car.v));
     // Or it lets a car with more in hand go.
-    if (!car.ext.rolls && !opening(race) && yields(race, car)) car.ext.rolls = true;
+    if (!car.ext.rolls && !opening(race) && (backsOut || yields(race, car))) car.ext.rolls = true;
     if (car.ext.rolls) target.v = 0;
     if (car.ext.empty) target.v = Math.min(target.v, 8);
     target.v = Math.min(allowed, Math.max(target.v, rolling(car)));

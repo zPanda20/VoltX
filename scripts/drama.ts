@@ -28,6 +28,8 @@ const TICKS = 60;
 const LOOK = 6;
 /** Braking that starts this close to where a car on its own would brake is for the corner (m). Further back it is for a queue. */
 const NEAR = 50;
+/** Seconds after the lights at which the start is looked at: the field is at the first corners. */
+const START = 10;
 
 function option<T extends number | string>(name: string, usual: T): T {
   const at = process.argv.indexOf(name);
@@ -96,6 +98,11 @@ interface RaceNumbers {
   lane: number[];
   /** Cars that ran out. */
   empty: number;
+  /** Cars with another beside them `START` seconds after the lights, and cars that are not in their grid place then. */
+  besideStart: number;
+  moved: number;
+  /** Cars with another beside them, on average from the second lap on. */
+  beside: number;
   plan: string;
 }
 
@@ -132,6 +139,8 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
   const cameIn = race.cars.map(() => 0);
   const lane: number[] = [];
   let secondLap = Infinity;
+  const start = { beside: -1, moved: 0 };
+  const besides: number[] = [];
   const count = { overtakes: 0, leads: 0, lateOvertakes: 0, lateLeads: 0, easy: 0, early: 0, side: 0, other: 0, spins: 0, out: 0, retired: 0, empty: 0, leans: 0, gained: 0, cost: 0, touched: 0, touchGained: 0, broken: 0, stops: 0 };
   // Twenty minutes is far longer than it takes.
   while (!race.finished && race.tick < TICKS * 60 * 20) {
@@ -172,6 +181,13 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
         if (e.t - hitAt[e.cars[0]!]! < 5) count.out++;
       }
     }
+    const fighting = () => race.cars.filter((c) => c.state === 'drive' && !c.finished && c.ext.battle.left + c.ext.battle.right > 0).length;
+    if (start.beside < 0 && race.t >= race.startTime + START) {
+      start.beside = fighting();
+      // Entry order is grid order.
+      start.moved = race.cars.filter((c) => race.positionOf(c.idx) !== c.idx).length;
+    }
+    if (race.tick % LOOK === 0 && race.t >= secondLap) besides.push(fighting());
     race.cars.forEach((c, i) => {
       if (at[i] === undefined && c.progress >= mark && race.racing(c)) at[i] = race.t;
       // Looked at ten times a second: from one step to the next the speed wobbles a little.
@@ -208,6 +224,9 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
     minutes: race.cars[winner.car]!.finishTime / 60,
     ...count,
     lane,
+    besideStart: start.beside,
+    moved: start.moved,
+    beside: mean(besides),
     close: at.filter((t) => t !== undefined && t <= first + 5).length - 1,
     poleWins: winner.car === 0,
     backWins: winner.car >= race.cars.length / 2,
@@ -245,7 +264,7 @@ const mean = (list: number[]) => list.reduce((sum, n) => sum + n, 0) / list.leng
 const share = (list: boolean[]) => (100 * list.filter(Boolean).length) / list.length;
 
 function report(races: RaceNumbers[], compared: RaceNumbers[]) {
-  const avg = (key: 'overtakes' | 'leads' | 'close' | 'side' | 'other' | 'spins' | 'out' | 'retired' | 'lift' | 'lifted' | 'minutes' | 'left' | 'empty' | 'lateOvertakes' | 'lateLeads' | 'easy' | 'early' | 'field' | 'liftAll' | 'leans' | 'broken' | 'stops' | 'thrift') => mean(races.map((r) => r[key]));
+  const avg = (key: 'overtakes' | 'leads' | 'close' | 'side' | 'other' | 'spins' | 'out' | 'retired' | 'lift' | 'lifted' | 'minutes' | 'left' | 'empty' | 'lateOvertakes' | 'lateLeads' | 'easy' | 'early' | 'field' | 'liftAll' | 'leans' | 'broken' | 'stops' | 'thrift' | 'besideStart' | 'moved' | 'beside') => mean(races.map((r) => r[key]));
   const part = (key: 'gained' | 'cost' | 'touched', list = races) => (100 * list.reduce((sum, r) => sum + r[key], 0)) / Math.max(1, list.reduce((sum, r) => sum + r.leans, 0));
   const plans = PLANS.map((plan) => [plan, share(races.map((r) => r.plan === plan))] as const);
   const most = Math.max(...plans.map(([, won]) => won));
@@ -262,6 +281,10 @@ function report(races: RaceNumbers[], compared: RaceNumbers[]) {
     // Luke first chose about 1 in 10, then said 1 in 15 is fine for now. No target here until Luke sets one in docs/DIVISION_OF_WORK.md.
     ['Winner starts in the back half of the grid', '', `${share(races.map((r) => r.backWins)).toFixed(0)}%`, null],
     ["The winner's car among the 24 for being easy on the battery, 1 the easiest", '', avg('thrift').toFixed(1), null],
+    // Luke asked for different starts and battles off the grid (2026-12-27). No targets until Luke sets some.
+    [`Cars side by side ${START} s after the lights`, '', avg('besideStart').toFixed(1), null],
+    [`Cars out of their grid place ${START} s after the lights`, '', avg('moved').toFixed(1), null],
+    ['Cars side by side at any moment, from lap 2 on', '', avg('beside').toFixed(1), null],
     ['Off power before a braking zone', '30 m or more', `${avg('lift').toFixed(0)} m`, avg('lift') >= 30],
     ['The same, before every braking zone', '', `${avg('liftAll').toFixed(0)} m`, null],
     ['Braking on a clear road without a corner', '', avg('early').toFixed(1), null],
