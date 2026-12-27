@@ -15,7 +15,7 @@ Only edit files your lane owns. For anything else, write `docs/requests/<your-la
 | **Conditions** | `rules/street/conditions/` (yellows, rain, tires) | After M2 | Opus |
 | **Teams and season** | `data/`, `src/season/` | After M3 (`data/makes.json` earlier) | Sonnet |
 | **Engine** | the engine repo, one thread at a time | When needed | Opus |
-| **Review** | nothing, read only | Every PR | Opus |
+| **Review** | nothing, read only | PRs that need it (see `docs/ORGANIZATION.md`) | Opus |
 | **Luke** | `CLAUDE.md`, `docs/ORGANIZATION.md`, this file | | |
 
 Core owns `shared/` (types between lanes) and `package.json`; others ask. Each lane also owns its own tests, status file and request file.
