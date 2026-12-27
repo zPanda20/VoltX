@@ -5,12 +5,14 @@ How `rules/street/` races, for whoever tunes it. The numbers are in `config/stre
 ## Energy
 
 - **The battery** holds `budget` times what the race costs flat out. Nobody can drive flat out to the flag. The rules work out the cost of a lap at the start, by driving one car round the track on paper, so another track needs no new numbers.
+- **Full power, always (Luke, December 2026).** Nobody drives on part of the power to save: as in Formula E the cars save by lifting and coasting. Before this the pack drove on half its power and the leader on a fifth, and a race lap took 30% longer than a lap flat out. Now it is about 5 to 8%. The one time a car uses less power is in a train, where the car ahead holds it up and the tow makes up for it.
 - **Lift and coast:** a car comes off the power before a braking zone and rolls into it. How far before follows from what is left and what the plan wants left, between `leastLift` (`finaleLift` near the end) and `longestLift` metres.
+- **Where it pays:** rolling saves most at the end of a fast straight. So the lift counts in full only before a zone the cars reach at `liftFull` m/s or more, and not at all under `liftFrom`. On paper that costs a third of the lap time that equal lifts everywhere do. Nobody rolls for more than `liftShare` of the road since the last corner.
 - **Only at speed:** a car lifts only while it is `liftAbove` of the zone's speed drop above the corner's speed, and only for the next zone. Without that, a lift of 200 m covers the whole gap between two corners, and the field crawled at 45 km/h through the first corners of Tempelhof.
 - **Off the line** nobody lifts, passes or saves for `opening` seconds.
 - **Regeneration** wins back `regen` of the energy of braking, up to `regenMost` m/s² of it.
-- **The tow** makes the air thinner behind another car (`towSaving`, within `towReach` metres). It saves energy and gives no speed: the engine's own `slipstream` is 0, because its push hid the lifting.
-- **Plans:** even, early (spends first) and late (saves first). `planLean` says how far they differ halfway. All of them keep something for the finale, whose laps cost `keep` times an average one. A driver passes when it is further ahead of its own plan than the car in front, so early planners race at the front and late ones sit in the pack.
+- **The tow** makes the air thinner behind another car, within `towReach` metres or `towFor` seconds, whichever is longer, and `towWide` metres to the side. It saves energy (`towSaving`) and it gives speed: `vehicle.maxSpeed` is the top speed of a car in a tow, and in clean air the wind takes `airSlows` of the pull off. The engine's own `slipstream` stays 0: it raises the speed a car aims for but not its pull, so it does nothing below top speed. Keep `towSaving` at `airSlows` x `vehicle.accel` / `air`: then full power costs the same in a tow as in clean air. With less, a towed car goes faster, pays for the extra speed and ends up using more than the paper lap says.
+- **Plans:** even, early (spends first) and late (saves first). `planLean` says how far they differ halfway. All of them keep something for the finale, whose laps cost `keep` times an average one. Flat out a lap costs 1 / `budget` of an average one, so `keep` has to stay under that, by as much as a leader may have saved (`most`): at 1.31 the plan kept more than a car can burn, and the winner came home with 3.5%. A driver passes when it is not too far behind the car in front in what it has over its own plan (`passSpare`), so early planners race at the front and late ones sit in the pack.
 - **Form on the day:** each car takes up to `form` more or less from the battery than an average one, drawn for the race and not known from the grid. Its driver plans with it. A car that is easy on the battery has energy to spare all race long, passes more than it is passed, and can come through from the back. Without it places changed hands all the time but nobody climbed far: 4 winners in 320 came from the back half of the grid. With `form` 0.1 it is 1 in 15 over 1,700 races. Luke first chose about 1 in 10, then said 1 in 15 is fine for now. It is no help for whoever is behind: a thirsty car at the back stays there.
 - **Empty:** the car crawls at 8 m/s and anyone may pass it.
 
@@ -20,20 +22,28 @@ A team can choose a car's plan before the race (`calls.plan`: even, early or lat
 
 In the race a team gives each car one of three calls, with the command `energy`. No call is the same as hold.
 
-- **Hold:** the driver follows the plan, as every car without a team does.
-- **Save:** the driver lifts for `callKeeps` of the battery more than the plan wants and stays in the tow: it goes past nobody but a car in trouble. Others find it harder to pass, because it has more to spare than they have.
-- **Attack:** the driver lifts for `callKeeps` less, goes for a pass with that much less in hand, and uses full power as long as the battery is not more than `callKeeps` under the plan. After that it is an ordinary car that is short of energy.
-- In the last lap the amount fades to nothing: nothing is worth saving past the flag.
+- **Hold:** the driver follows the plan, as every car without a team does. It goes for a pass when it has more in the battery than its plan wants (`passSpare`), and the more it has, the later it comes off the power for it (`spendAll`, down to `passLift` of its lift).
+- **Save:** the driver lifts for `callKeeps` of the battery more than the plan wants and stays in the tow: it goes past nobody but a car in trouble. Over the last `keepFor` laps the amount fades to nothing, and in the finale a saver races like everyone else: nothing is worth saving past the flag.
+- **Attack:** the driver forgets the plan. It lifts for only `attackLift` of what the plan wants, goes for every pass and stays on the power for it. Others let it by (`yieldFrom`). It ends with the finale: from there the car has to get home on what is left.
+- A driver lets a car go that has pulled out beside it with `yieldSpare` more in hand: fighting costs both of them energy.
 
-What it is worth over five laps, in places against hold, from 8th and 17th on the grid (the review of PR 25, 160 races at Monaco and 40 on each other layout):
+What the calls are worth over eight laps, from 8th and 17th on the grid, 100 races on each layout. The place is the average at the flag; hold is the car left alone.
 
 | Calls | Monaco | Bern | Tempelhof | Clockwise |
 |---|---|---|---|---|
-| Save two laps, then attack | +1.5 | +2.5 | 0.0 | +2.4 |
-| Attack all race | +0.6 | +2.5 | +2.3 | +0.6 |
-| Save all race | -2.8 to -4.0 on every layout | | | |
+| Hold | 12.9 | 13.0 | 12.3 | 12.6 |
+| Attack three laps, then hold | 11.7 | 14.7 | 13.8 | 13.1 |
+| Attack three laps, then save | 13.6 | 15.4 | 14.3 | 13.7 |
+| Save five laps, then attack | 13.1 | 15.1 | 13.7 | 14.3 |
+| Save all race | 13.7 | 15.6 | 13.8 | 14.7 |
+| Attack all race | 19.9 | 21.1 | 21.2 | 20.9 |
 
-Open for the tuning in M3: the timing only matters at Monaco and clockwise. At Bern and Tempelhof attacking all race does as well or better, so there is no reason to save there. The other teams' drivers only hold for now.
+- An attacking car gains places fast: after three laps it is 8th at Monaco and Tempelhof and 6th or 7th at Bern and clockwise, from 13th. Attacking all race it is 5th to 7th after six laps, and then the battery is empty, on lap 7 or 8 in 75 to 91 races of 100. It finishes near the back.
+- After three laps of attack the car is behind its plan, has to lift for longer and is passed again: it ends 1.2 places ahead of holding at Monaco and 0.5 to 1.7 behind elsewhere.
+- A saver loses one to four places in five laps and wins about two back in the last three. It ends 0.2 places behind holding at Monaco and 1.4 to 2.1 behind elsewhere, with 2 to 4% of the battery unused.
+- One car's finish swings by far more than these averages from race to race: the same car on twelve days finished between 3rd and 23rd whatever it was told. So a few races say nothing about a call.
+
+**Open:** Luke wants both to be possible strategies, attack early and save hard late, or save early and attack hard late. Both can be driven and neither is far off, but holding is still a little better except at Monaco. Luke accepted that for now (2026-12-27); they are tuned again with the call buttons, in milestone 3. The tests "saving first and attacking later beats holding" and "attacking first and saving later beats holding" are in `tests/energy.test.ts`, marked as not yet met. The other teams' drivers only hold for now.
 
 ## Qualifying
 
@@ -54,15 +64,21 @@ The rules only ever take a car off the power. They never slow it harder than rol
 
 | Numbers | What they do |
 |---|---|
-| `power`, `leadPower` | The share of its power a car uses in the pack and in front. All of it goes to passing and the start. The difference is what makes a pass work. `powerGain` adds some for a driver who is ahead of the plan, down to `leastPower` for one behind it |
-| `ease`, `most` | The leader has no tow, so it plans to save and lets others come past, unless it has more than `most` to spare |
-| `chase`, `losing` | A driver more than `losing` metres back spends more to get the tow back |
-| `finale` | For this many laps before the flag everyone races with what is left: from `finalePower` up, more in a tow (`finaleTow`) and with energy saved (`finaleGain`). `finaleSpare` is `passSpare` for these laps |
-| `trainGap`, `closing`, `chain` | How close a car follows (seconds), how gently it closes in, and from how near it rolls when the car ahead rolls |
-| `trainRoom`, `opens`, `launch` | At low speed `trainGap` is only a few metres. The engine takes a car less than 6 m ahead and to one side for a car alongside, and keeps the two off each other's line. So the gap is never planned under `trainRoom` metres, a driver who is closer drops back by `opens`, and off the grid that begins after `launch` seconds. That folds the two columns of the grid into one line, on the racing line |
+| `ease`, `most` | The leader has no tow, so it plans to save, rolls earlier and lets others come past, unless it has more than `most` to spare. Nobody wants to lead: that is what keeps the pack together |
+| `chase`, `losing`, `chaseUnder` | A driver more than `losing` metres back spends more to get the tow back, until it is `chaseUnder` behind its plan. That limit was `most` at first, which is the leader's and far too tight: a break in the pack then stayed open |
+| `finale` | For this many laps before the flag everyone races with what is left and nobody has to lift (`finaleLift`). `finaleSpare` is `passSpare` for these laps |
+| `trainGap`, `closing`, `chain` | How close a car follows (seconds), how gently it closes in, and from how near it rolls when the car ahead rolls. Held up like that it uses less power, and the tow keeps its pace |
+| `trainRoom`, `opens`, `launch` | At low speed `trainGap` is only a few metres. The engine takes a car less than 6 m ahead and to one side for a car alongside, and keeps the two off each other's line. So the gap is never planned under `trainRoom` metres, a driver who is closer drops back by `opens`, and off the grid that begins after `launch` seconds. That folds the two columns of the grid into one line. `vehicle.followGap` is the engine's own distance and has to allow it |
 | `passFrom`, `passDrop` | A pass starts at most `passFrom` metres before a corner that takes `passDrop` m/s of speed or more |
-| `passSpare` | Before the finale only a driver this much further ahead of its plan than the other goes past |
-| `passLift`, `attackGap` | A car that passes, or is within `attackGap` metres and about to, lifts only this share of what its battery needs. It stays on the power while the others roll |
+| `passSpare` | Before the finale only a driver with more than this over its own plan goes for a pass. It is 0: a pass costs energy, so a driver behind its plan stays in the tow |
+| `passLift`, `attackGap` | A car that passes, or is within `attackGap` metres and about to, lifts only this share of what its battery needs. It stays on the power while the others roll, and that is where most passes are made |
+| `spendAll`, `finaleUnder` | How much later a driver comes off the power for a pass: with nothing over its plan it lifts as always and passes with the tow alone, with `spendAll` over it lifts for only `passLift` of that. In the finale it may end `finaleUnder` short. Without this a third of the field ran dry |
+| `yieldBeside`, `yieldSpare`, `yieldFrom` | A driver rolls for a car that has pulled out beside it (within `yieldBeside` m) with `yieldSpare` more over its plan. Before this, 95 of 100 passing moves were squeezed out at the corner whatever the energy. A car told to attack is let by from `yieldFrom` m. Letting everyone by from that far broke the pack |
+| `overtakeAttemptPerSecond` | The engine starts a pass by chance, and only from under 20 m. At 0.6 the chance came seconds after the car had closed in, too late for the corner |
+
+**Cars close to the leader.** In single file the cars are 0.6 to 0.8 s apart: that is the 6 m they keep in the slowest corner, and they keep that time on the straights. So at best seven or eight cars are within 5 s, and every break in the line costs some. The eight that the old driving had came from a leader crawling with the pack two wide behind it. Luke chose full power and a target of 6 (December 2026). What opened the breaks, counted among the first nine cars: driver mistakes (about five a race) and cars that had attacked until they were short of energy. So `mistakeRate` is 0.002 (was 0.01), `mistakeSpeedLoss` 0.1 (was 0.15). Samples under 100 races swing this number by about one car. In races of eight laps the field spreads with the distance, so Luke had the cars counted at half distance instead of three quarters (2026-12-27), with the target still 6. Over 100 races there: Bern 7.9, clockwise 6.8, Tempelhof 6.1, Monaco 5.6. Luke wanted Monaco at 6 before anything merged: with half the mistakes and a leader that eases off more (`ease` 0.4, was 0.3) it is 6.4 over 200 races, Bern 9.2, Tempelhof 7.0, clockwise 7.8.
+
+**Wins from the back half of the grid** are rare: 5 in 500 races at five laps, and 0 to 8% by layout at eight laps (60 races each). It is not the car's form: a car in 16th that needs a fifth less energy, or one with clearly more pull at speed, gains about one place a lap and comes home with energy it could not burn. At near full pace there is no faster to go, and a train lets one car past per braking zone. Not solved: longer races helped a little (Luke chose eight laps).
 
 `version` in `rules/street/index.ts` goes up whenever the same race would come out differently.
 
@@ -90,7 +106,7 @@ The rules only ever take a car off the power. They never slow it harder than rol
 
 - Repairs take time (Luke). A stop costs the drive through at 60 km/h (`speed`), `stand` seconds, and the seconds in the table for everything that is broken.
 - Drivers come in when the damage would cost more until the flag than the stop does (`choice` in `pits.ts`). What it costs a lap is worked out for each track by driving a slower car round it on paper: in corners damage matters, where the car is short of power it hardly does. What a stop loses is worked out the same way (`pitLoss`), because the pit lanes differ: Bern's costs about twice what the others do. In a full field a repaired car catches up part of that, because the pack ahead drives to save energy: `wonBack`, measured in 1,680 races of 24 cars at Monaco, Bern and Tempelhof, each run with and without the stop. A test holds the choice against the real race time.
-- In a race of five laps that means: a stop for a puncture pays while about two laps are left. At Monaco a broken nose pays on the first lap, at Tempelhof just about. At Bern one broken part hardly ever does. Bent parts and wheel covers alone never do. The live call `box` brings a car in, or with `false` keeps it out.
+- Measured in races of five laps, not yet again at eight: a stop for a puncture pays while about two laps are left. At Monaco a broken nose pays on the first lap, at Tempelhof just about. At Bern one broken part hardly ever does. Bent parts and wheel covers alone never do. The live call `box` brings a car in, or with `false` keeps it out.
 - One box a team. The second car waits behind the first.
 - A car that brakes too late for its box is repaired where it stops, a few metres on.
 

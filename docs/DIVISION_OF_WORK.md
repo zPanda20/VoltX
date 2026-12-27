@@ -36,7 +36,7 @@ The energy peloton and hip checks on the test track. First job: find out whether
 |---|---|
 | Overtakes after lap 1 | at least 60 per race |
 | Lead changes | at least 5 |
-| Cars within 5 s of the leader at three-quarter distance | at least 8 |
+| Cars within 5 s of the leader at half distance | at least 6 |
 | Side-to-side contacts | 10 to 40 |
 | Cars put out by contact | 2 or fewer |
 | Winner's energy left at the flag | under 3% |

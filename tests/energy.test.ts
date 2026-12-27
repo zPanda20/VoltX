@@ -3,7 +3,7 @@ import { before, test } from 'node:test';
 import { createRace, createRaceContext, initPhysics, raceChecksum, raceRecord, raceResults, replayRace, step, Track, type Car, type Race, type RaceContext, type RulesPlugin } from 'race-manager-3d-engine';
 import config from '../config/street.json' with { type: 'json' };
 import { partsSlow } from '../rules/street/damage.ts';
-import { rolling, toPassing } from '../rules/street/energy.ts';
+import { driving, rolling, toPassing } from '../rules/street/energy.ts';
 import { street, type StreetCar, type StreetRace } from '../rules/street/index.ts';
 import { GRID, standInSetup } from '../src/viewer/standIn.ts';
 import { monaco, tempelhof, tempelhofClockwise } from '../tracks/index.ts';
@@ -27,7 +27,8 @@ test('flat out the battery does not reach the flag, and lifting does', () => {
   const race = start(1);
   step(race);
   const { battery, lap, shares } = race.state.energy!;
-  assert.ok(lap * LAPS > battery * 1.3, 'flat out it is empty well before the end');
+  // At full power the saving comes from lifting alone, so the battery is bigger than when the pack drove on half power (was 1.3).
+  assert.ok(lap * LAPS > battery * 1.2, 'flat out it is empty well before the end');
   for (let i = 1; i < shares.length; i++) assert.ok(shares[i]! <= shares[i - 1]!, 'a longer lift never costs more');
   assert.ok(shares.at(-1)! * lap * LAPS < battery, 'even without a tow');
 });
@@ -40,6 +41,21 @@ test('everyone gets home, and the winner has little left', () => {
   assert.ok(energy >= 0 && energy < 0.06, `the winner has ${energy} left`);
 });
 
+test('everyone drives at full power, and a tow is worth speed', () => {
+  const race = drive(start(1), (race) => race.cars[0]!.v > 40);
+  const car = race.cars[0]!;
+  const with_ = (tow: number) => driving({ ...car, ext: { ...car.ext, tow } } as Car<StreetCar>);
+  assert.ok(with_(1) > with_(0) && with_(0) > car.v, 'more pull in a tow, and some in clean air');
+  // Flat out the leader of a race reaches the speed of a car alone, not a share of it.
+  let top = 0;
+  const flat = drive(start(3), (race) => {
+    const lead = race.cars[race.order[0]!]!;
+    top = Math.max(top, lead.v);
+    return race.t > race.startTime + 60;
+  });
+  assert.ok(flat.t > 0 && top > 0.8 * config.vehicle.maxSpeed / Math.sqrt(1 + config.energy.airSlows), `the leader reached ${top} m/s`);
+});
+
 test('a car in a tow rolls on for longer', () => {
   const race = drive(start(1), (race) => race.cars[0]!.v > 30);
   const car = race.cars[0]!;
@@ -49,12 +65,13 @@ test('a car in a tow rolls on for longer', () => {
 
 test('drivers spend by their plan', () => {
   // Over several races: in one, the cars' form on the day counts as much as their plan.
-  const cars = [1, 2, 3, 4, 5, 6].flatMap((seed) => drive(start(seed), (race) => race.cars[0]!.progress > race.lapLength * LAPS * 0.5).cars);
+  // Halfway is when the leader gets there: car 0 may have retired, and then the race would run to the flag.
+  const cars = [1, 2, 3, 4, 5, 6].flatMap((seed) => drive(start(seed), (race) => Math.max(...race.cars.map((c) => c.progress)) > race.lapLength * LAPS * 0.5).cars.filter((c) => c.state === 'drive'));
   const left = (plan: string) => {
     const these = cars.filter((c) => c.ext.plan === plan);
     return these.reduce((sum, c) => sum + c.ext.energy, 0) / these.length;
   };
-  assert.ok(left('early') < left('even') && left('even') < left('late'));
+  assert.ok(left('early') < left('even') && left('even') < left('late'), `left: early ${left('early')}, even ${left('even')}, late ${left('late')}`);
 });
 
 test('a car without energy crawls, says so once, and may be passed anywhere', () => {
@@ -82,7 +99,8 @@ test('before the finale a pass takes a heavy braking zone and energy to spare', 
   const near = places.find((s) => toPassing(race, at(s, 0)) < config.energy.passFrom)!;
   const far = places.find((s) => toPassing(race, at(s, 0)) > config.energy.passFrom)!;
   assert.ok(street.mayPass!(race, at(near, 0.05), them));
-  assert.ok(!street.mayPass!(race, at(near, 0), them), 'nothing to spare');
+  // The tow pulls a car alongside, so one that is a little worse off than the car ahead still goes (`passSpare` is below zero). Far worse off it stays.
+  assert.ok(!street.mayPass!(race, at(near, config.energy.passSpare - 0.01), them), 'too far behind the other');
   assert.ok(!street.mayPass!(race, at(far, 0.05), them), 'no corner to do it into');
   race.t = race.startTime + 1;
   assert.ok(!street.mayPass!(race, at(near, 0.05), them), 'not on the run to the first corner');
@@ -164,15 +182,25 @@ test('a car that is easy on the battery today gains places, wherever it starts',
 
 /** Car 8 on the grid, told what to do at the start of these laps. */
 const TOLD = 7;
-function withCalls(seed: number, laps: number, calls: [number, string][]): StreetRun {
+const SEEDS = [21, 22, 23, 24];
+
+/** Race with these calls to car TOLD. `early` is its place at half distance, `emptyAt` the laps it had done when the battery was empty (0: never), `passes` the steps in which it went for a pass before the finale. */
+function withCalls(seed: number, laps: number, calls: [number, string][]): { race: StreetRun; early: number; emptyAt: number; passes: number } {
   const race: StreetRun = createRace(ctx, standInSetup(seed, laps), { frames: 'none' });
   const todo = [...calls];
+  const car = race.cars[TOLD]!;
+  let [early, emptyAt, passes] = [-1, 0, 0];
   while (!race.finished && race.tick < 60 * 1800) {
-    const due = todo.length > 0 && race.t >= race.startTime && race.cars[TOLD]!.progress >= (todo[0]![0] - 1) * race.lapLength;
+    const due = todo.length > 0 && race.t >= race.startTime && car.progress >= (todo[0]![0] - 1) * race.lapLength;
     const { rejected } = step(race, due ? [{ car: TOLD, type: 'energy', value: todo.shift()![1] }] : []);
     assert.deepEqual(rejected, []);
+    if (early < 0 && car.progress >= (laps / 2) * race.lapLength) early = race.positionOf(TOLD);
+    if (car.ext.empty && emptyAt === 0) emptyAt = car.progress / race.lapLength;
+    // Steps in which it is out to pass a car that is racing, before the finale.
+    const ahead = race.cars[car.ext.behind];
+    if (car.ext.attacks && car.passSide === 0 && ahead?.state === 'drive' && !ahead.ext.empty && car.progress < (laps - config.energy.finale) * race.lapLength) passes++;
   }
-  return race;
+  return { race, early, emptyAt, passes };
 }
 
 test('a team chooses the plan, and no call is the same as hold', () => {
@@ -184,33 +212,57 @@ test('a team chooses the plan, and no call is the same as hold', () => {
   chosen.cars.forEach((car, i) => assert.equal(car.ext.plan, i === TOLD ? other : drawn.cars[i]!.ext.plan));
   assert.equal(chosen.cars[TOLD]!.ext.uses, drawn.cars[TOLD]!.ext.uses, 'the other draws stay as they were');
 
-  assert.equal(raceChecksum(withCalls(5, LAPS, [[1, 'hold']])), raceChecksum(drive(start(5), () => false)));
+  assert.equal(raceChecksum(withCalls(5, LAPS, [[1, 'hold']]).race), raceChecksum(drive(start(5), () => false)));
   const race = start(5);
   step(race);
   assert.equal(street.command!(race, race.cars[TOLD]!, { type: 'energy', value: 'faster', car: TOLD, tick: race.tick } as never), 'save, hold or attack');
   assert.equal(race.cars[TOLD]!.ext.call, 'hold');
 });
 
-test('save keeps energy and attack spends it; saving first and attacking later beats holding', () => {
-  const LONG = 5;
-  let [held, saved, attacked, timed] = [0, 0, 0, 0];
+test('save keeps energy and stays in the tow; attack gains places fast and empties the battery', () => {
+  const LONG = config.race.laps;
+  let [heldPasses, savedPasses, heldEarly, attackedEarly, empty] = [0, 0, 0, 0, 0];
   let [savedLeft, attackedLeft, heldLeft] = [0, 0, 0];
-  for (const seed of [21, 22, 23, 24]) {
-    const place = (race: StreetRun) => race.positionOf(TOLD);
+  for (const seed of SEEDS) {
     const hold = withCalls(seed, LONG, []);
     const save = withCalls(seed, LONG, [[1, 'save']]);
     const attack = withCalls(seed, LONG, [[1, 'attack']]);
-    held += place(hold);
-    saved += place(save);
-    attacked += place(attack);
-    timed += place(withCalls(seed, LONG, [[1, 'save'], [3, 'attack']]));
-    heldLeft += hold.cars[TOLD]!.ext.energy;
-    savedLeft += save.cars[TOLD]!.ext.energy;
-    attackedLeft += attack.cars[TOLD]!.ext.energy;
-    assert.ok(!attack.cars[TOLD]!.ext.empty, 'attacking all race does not empty the battery');
+    savedPasses += save.passes;
+    heldPasses += hold.passes;
+    heldEarly += hold.early;
+    attackedEarly += attack.early;
+    heldLeft += hold.race.cars[TOLD]!.ext.energy;
+    savedLeft += save.race.cars[TOLD]!.ext.energy;
+    attackedLeft += attack.race.cars[TOLD]!.ext.energy;
+    if (attack.emptyAt > 0) empty++;
+    assert.ok(attack.emptyAt === 0 || attack.emptyAt > LONG / 2, `attacking all race lasts past half distance, not ${attack.emptyAt} laps`);
   }
-  assert.ok(savedLeft > heldLeft + 0.04 && attackedLeft < savedLeft, `left: save ${savedLeft}, hold ${heldLeft}, attack ${attackedLeft}`);
-  // Whether it also beats attacking all race depends on the track and the day: on average it is about a place at Monaco.
-  assert.ok(timed < held && timed < saved && attacked < saved, `places: timed ${timed}, hold ${held}, attack ${attacked}, save ${saved}`);
-  assert.ok(saved > held, 'saving all race costs places');
+  assert.ok(savedLeft > heldLeft + 0.04 && attackedLeft < heldLeft, `left: save ${savedLeft}, hold ${heldLeft}, attack ${attackedLeft}`);
+  assert.ok(attackedEarly < heldEarly, `places at half distance: attack ${attackedEarly}, hold ${heldEarly}`);
+  assert.ok(empty >= SEEDS.length / 2, `attacking all race emptied the battery in ${empty} of ${SEEDS.length} races`);
+  // Saving all race costs 0.8 to 2.6 places on average (100 races a layout, docs/street-rules.md), but one car's finish swings by
+  // far more than that from race to race, so a few races cannot show it. What can be shown: a saver stays in the tow.
+  // The few steps a saver has are the end of a move past a car in trouble.
+  assert.ok(savedPasses * 100 < heldPasses, `steps out to pass before the finale: saving ${savedPasses}, holding ${heldPasses}`);
+});
+
+// Luke's two strategies (2026-12-26): attack early and save hard late, or save early and attack hard late. Over 100 races a layout the first
+// about matches holding except at Bern and the second is about a place behind. Both are kept here, as not yet met, until they win.
+// Luke accepted that for now (2026-12-27); they are tuned again with the call buttons, in milestone 3.
+test('saving first and attacking later beats holding', { todo: 'not met yet at eight laps' }, () => {
+  let [held, timed] = [0, 0];
+  for (const seed of SEEDS) {
+    held += withCalls(seed, config.race.laps, []).race.positionOf(TOLD);
+    timed += withCalls(seed, config.race.laps, [[1, 'save'], [6, 'attack']]).race.positionOf(TOLD);
+  }
+  assert.ok(timed < held, `places: timed ${timed}, hold ${held}`);
+});
+
+test('attacking first and saving later beats holding', { todo: 'not met yet at eight laps' }, () => {
+  let [held, timed] = [0, 0];
+  for (const seed of SEEDS) {
+    held += withCalls(seed, config.race.laps, []).race.positionOf(TOLD);
+    timed += withCalls(seed, config.race.laps, [[1, 'attack'], [4, 'save']]).race.positionOf(TOLD);
+  }
+  assert.ok(timed < held, `places: timed ${timed}, hold ${held}`);
 });

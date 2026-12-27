@@ -1,7 +1,8 @@
 /**
  * The plain viewer: runs a race in the page and shows it 1.5 s behind, through
- * the engine's director. ?seed=7&laps=5&track=tempelhof picks the race.
+ * the engine's director. ?seed=7&laps=8&track=tempelhof picks the race.
  */
+import config from '../../config/street.json' with { type: 'json' };
 import { createRace, createRaceContext, initPhysics, raceResults, sampleCar, sampleChannel, standingsAt, step, TICK, TimelineBuffer, Track, writeFrame } from 'race-manager-3d-engine';
 import { LiveDirector } from 'race-manager-3d-engine/director';
 import { AdaptiveResolution, CameraRig, CarField, createStage, Effects, RaceCar } from 'race-manager-3d-engine/render';
@@ -36,7 +37,7 @@ async function start() {
   });
   const world = await build();
   const track = world.track;
-  const drawn = standInSetup(wholeNumber('seed', 7, 0, 2 ** 31 - 1), wholeNumber('laps', 5, 1, 50));
+  const drawn = standInSetup(wholeNumber('seed', 7, 0, 2 ** 31 - 1), wholeNumber('laps', config.race.laps, 1, 50));
   const road = new Track(def);
   // Qualifying is run without a picture: this plain page only shows the race on the grid it made. ?grid=drawn skips it.
   const setup = new URLSearchParams(location.search).get('grid') === 'drawn' ? drawn : qualify(road, drawn).race.setup;

@@ -3,7 +3,7 @@
  * on the grid they made. Each session is simulated here while it is watched, and the picture runs a moment behind,
  * so that the director can cut to something just before it happens.
  *
- * ?track=bern&seed=7&laps=5 picks the event. ?from=race runs qualifying without showing it.
+ * ?track=bern&seed=7&laps=8 picks the event. ?from=race runs qualifying without showing it.
  * Space pauses, 1, 2 and 4 set the speed, Escape gives the picture back to the director.
  */
 import './race.css';
@@ -69,7 +69,7 @@ async function start(loading: HTMLElement, note: HTMLElement) {
   const track = trackId(params.get('track'));
   const entry = { ...TRACKS[track], name: TRACK_NAMES[track] ?? TRACKS[track].label };
   // Until the season says who drives: the stand-in field, in any order. Qualifying sets the grid.
-  const event: EventSetup = { seed: wholeNumber('seed', 7, 0, 2 ** 27), laps: wholeNumber('laps', 5, 1, 50), entries: standInSetup(0, 1).entries };
+  const event: EventSetup = { seed: wholeNumber('seed', 7, 0, 2 ** 27), laps: wholeNumber('laps', config.race.laps, 1, 50), entries: standInSetup(0, 1).entries };
   setText(note, `Loading ${entry.name}`);
 
   const body = document.body;
