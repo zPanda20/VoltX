@@ -314,6 +314,21 @@ test('save keeps energy and stays in the tow; attack gains places fast and empti
   assert.ok(savedPasses * 100 < heldPasses, `steps out to pass before the finale: saving ${savedPasses}, holding ${heldPasses}`);
 });
 
+test('three laps of attack gain places, and a driver can pay for them and get home', () => {
+  let [held, attacked, dry] = [0, 0, 0];
+  for (const seed of SEEDS) {
+    held += withCalls(seed, config.race.laps, []).early;
+    const { early, emptyAt, race } = withCalls(seed, config.race.laps, [[1, 'attack'], [4, 'save']]);
+    attacked += early;
+    if (emptyAt > 0) dry++;
+    // Back on its plan by the flag, or close to it.
+    assert.ok(race.cars[TOLD]!.state !== 'drive' || race.cars[TOLD]!.ext.spare > -0.15, `seed ${seed}: ${race.cars[TOLD]!.ext.spare} behind its plan`);
+  }
+  assert.ok(attacked < held, `places at half distance: attacked ${attacked}, held ${held}`);
+  // Before drivers could roll for longer to make up for it, half of these cars ran dry on the last lap.
+  assert.ok(dry <= 1, `${dry} of ${SEEDS.length} ran dry`);
+});
+
 // Luke's two strategies (2026-12-26): attack early and save hard late, or save early and attack hard late. Over 100 races a layout the first
 // about matches holding except at Bern and the second is about a place behind. Both are kept here, as not yet met, until they win.
 // Luke accepted that for now (2026-12-27); they are tuned again with the call buttons, in milestone 3.

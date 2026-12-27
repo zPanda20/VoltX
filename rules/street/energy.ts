@@ -81,7 +81,7 @@ const cost = (push: number, v: number) => (push > 0 ? push : -numbers.regen * Ma
  * brakes later: the way it needs is worked out from what a car on its own, flat out, takes. Only the next zone counts,
  * and only at speed: rolling saves most there, and a slow car that rolls holds everyone up and wins little back.
  */
-function zoneAt(zones: Zone[], s: number, v: number, lift: number, length: number): Zone | undefined {
+function zoneAt(zones: Zone[], s: number, v: number, lift: number, length: number, most = numbers.liftShare): Zone | undefined {
   let next: Zone | undefined;
   let left = Infinity;
   for (const zone of zones) {
@@ -93,7 +93,7 @@ function zoneAt(zones: Zone[], s: number, v: number, lift: number, length: numbe
   if (v <= speed + Math.max(1, numbers.liftAbove * drop)) return undefined;
   const way = (((end - brake) % length) + length) % length;
   const full = speed + drop;
-  return left <= Math.min(lift * worth, numbers.liftShare * room) + (way * (v * v - speed * speed)) / (full * full - speed * speed) ? next : undefined;
+  return left <= Math.min(lift * worth, most * room) + (way * (v * v - speed * speed)) / (full * full - speed * speed) ? next : undefined;
 }
 
 /** A lap on paper: the energy it takes from the battery (m²/s² for each kilogram), what the motor put in before braking won some back, and the seconds. */
@@ -294,13 +294,16 @@ export function useEnergy(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>
   const work = Math.floor(lap) + from + (map.spent[Math.floor(at) + 1]! - from) * (at % 1);
   const ahead = Math.max(0.03, Math.min(1, laps - work));
   e.spare = (e.energy - planned(e.plan, Math.min(1, work / laps), laps, map)) / map.saving;
+  // Whoever has attacked has to make up for it before anything else.
+  if (e.spare >= 0) e.owes = false;
+  else if (e.call === 'attack') e.owes = true;
   // A call moves what the driver lifts for, less and less over the last `keepFor` laps and a lap: nothing is worth saving past the flag.
-  const kept = callKeeps(e.call) * map.saving * Math.max(0, Math.min(1, (laps - work - ahead) / numbers.keepFor));
+  const kept = (e.owes ? 0 : callKeeps(e.call)) * map.saving * Math.max(0, Math.min(1, (laps - work - ahead) / numbers.keepFor));
   const share = ((e.energy - kept - planned(e.plan, Math.min(1, (work + ahead) / laps), laps, map)) * map.battery) / (ahead * map.lap);
   // A driver knows how thirsty the car is today.
   const lift = liftFor(map, (share * mood(race, car, laps - work, e.spare)) / e.uses);
   // Told to attack, a driver forgets the plan and lifts for a share of what it would, until the finale: then it wants to get home.
-  e.lift = e.call === 'attack' && !inFinale(race, car) ? lift * numbers.attackLift : lift;
+  e.lift = attacksOn(race, car) ? lift * numbers.attackLift : lift;
 }
 
 /**
@@ -354,12 +357,25 @@ export const alone = (car: Car): number => car.v + (pull(car.v, 0, numbers.quali
 /** The last part of the race, when everyone goes with what is left. */
 export const inFinale = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): boolean => car.progress > (race.setup.laps - numbers.finale) * race.lapLength;
 
+/** Told to attack, and still doing so: in the finale only a car that has saved for it. */
+export const attacksOn = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): boolean => car.ext.call === 'attack' && (!inFinale(race, car) || car.ext.spare > 0);
+
 /** The run to the first corner: nobody saves anything yet. */
 export const opening = (race: Race<StreetCar, StreetRace>): boolean => race.t < race.startTime + numbers.opening;
 
 /** Is it time to come off the power for the next corner, `lift` metres before braking? */
 export const lifts = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>, lift: number): boolean =>
-  car.path === 'main' && !!zoneAt(race.state.energy!.zones, car.s, car.v, lift, race.lapLength);
+  car.path === 'main' && !!zoneAt(race.state.energy!.zones, car.s, car.v, lift, race.lapLength, mostRolled(race, car));
+
+/**
+ * The most of the road to a corner that a driver rolls for. With an attack to pay for it is more than usual: the more there
+ * is to make up in every lap that is left, the longer.
+ */
+function mostRolled(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): number {
+  if (!car.ext.owes || attacksOn(race, car)) return numbers.liftShare;
+  const lapsLeft = Math.max(0.5, race.setup.laps - car.progress / race.lapLength);
+  return Math.min(numbers.owesMost, numbers.liftShare + (numbers.owesLift * Math.max(0, -car.ext.spare)) / lapsLeft);
+}
 
 /** How far it is to the next braking zone worth a pass (m). */
 export function toPassing(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): number {
