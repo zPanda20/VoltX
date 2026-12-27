@@ -222,7 +222,9 @@ test('off the grid the field gets up to speed and races side by side into the fi
   }
 });
 
-test('a car that is easy on the battery today gains places, wherever it starts', () => {
+// Luke, 2026-12-27, on the card "Pick how much a car's battery luck on the day may differ": a spread of 5%, with which a lucky
+// car no longer gains places from the back, and this is marked as not met. With 10% it held, and 9 to 11% of the cars ran dry.
+test('a car that is easy on the battery today gains places, wherever it starts', { todo: 'not met with a spread of 5%, by Luke\'s choice' }, () => {
   // The same races twice: once as drawn, once with the form of every car turned round.
   const gained = (turned: boolean) => {
     let thrifty = 0;
