@@ -7,12 +7,14 @@
 - The delta (Dallara), near and far. Luke picked its nose and its screen.
 - The driver is the one from the LMP900 cars in livery-garage (Luke's choice), copied into `assets/cars/build/driver.ts`.
 - All three cars can be damaged: six parts, each whole, bent or broken off (`assets/cars/README.md`, Damage).
+- Eight factory liveries from Luke's livery project are on four teams (`liveries/README.md`), with their race numbers.
 - `tests/cars.test.ts`: size, triangles, nodes, number plates, and that the files match the code.
 
 ## Left to do
 - The game doesn't show the damage yet: see `docs/requests/cars.md`.
 - Once PR 16 is in: a test that its list of parts and the one in `assets/cars/damage.ts` are the same, in the same order.
-- The livery template picture and a page to preview liveries. Nothing is painted yet.
+- The livery template picture and a page to preview liveries. The other eight teams have no painting.
+- Versions of the eight liveries without the makers' branding, for `"names": "standIn"`. Until then those cars show their team's colours.
 - Places for makers' badges on the body.
 
 ## Good to know

@@ -13,6 +13,7 @@ import { loadChassis, loadPieces } from '../../shared/cars.ts';
 import { TRACKS, trackId } from '../../shared/tracks.ts';
 import { damageFrom, DamageView } from '../../assets/cars/damage.ts';
 import { makeOf } from '../../data/makes.ts';
+import { outfit } from '../../liveries/outfit.ts';
 
 /** How far the picture runs behind the race, so the director can look ahead (s). */
 const DELAY = 1.5;
@@ -59,10 +60,8 @@ async function start() {
   const field = new CarField(stage.scene, effects, track);
   const cars = await Promise.all(
     setup.entries.map(async ({ driver }) => {
-      const { chassis, colors } = makeOf(driver.team);
-      const car = new RaceCar(templates.get(chassis)!);
-      const [paint, paint2] = colors;
-      await car.applyLivery({ paint, paint2 });
+      const car = new RaceCar(templates.get(makeOf(driver.team).chassis)!);
+      await car.applyLivery(outfit(driver.team, driver.number));
       car.setNumber(driver.number);
       return car;
     }),
