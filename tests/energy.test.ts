@@ -240,13 +240,23 @@ test('save keeps energy and costs places; attack gains places fast and empties t
   assert.ok(saved > held, 'saving all race costs places');
 });
 
-// Luke's two strategies (2026-12-26): attack early and save hard late, or save early and attack hard late. Neither beats holding
-// on these seeds yet, and over 100 races a layout the second is about a place behind. Kept here, as not yet met, until they do.
+// Luke's two strategies (2026-12-26): attack early and save hard late, or save early and attack hard late. Over 100 races a layout the first
+// about matches holding except at Bern and the second is about a place behind. Both are kept here, as not yet met, until they win.
+// Luke accepted that for now (2026-12-27); they are tuned again with the call buttons, in milestone 3.
 test('saving first and attacking later beats holding', { todo: 'not met yet at eight laps' }, () => {
   let [held, timed] = [0, 0];
   for (const seed of SEEDS) {
     held += withCalls(seed, config.race.laps, []).race.positionOf(TOLD);
     timed += withCalls(seed, config.race.laps, [[1, 'save'], [6, 'attack']]).race.positionOf(TOLD);
+  }
+  assert.ok(timed < held, `places: timed ${timed}, hold ${held}`);
+});
+
+test('attacking first and saving later beats holding', { todo: 'not met yet at eight laps' }, () => {
+  let [held, timed] = [0, 0];
+  for (const seed of SEEDS) {
+    held += withCalls(seed, config.race.laps, []).race.positionOf(TOLD);
+    timed += withCalls(seed, config.race.laps, [[1, 'attack'], [4, 'save']]).race.positionOf(TOLD);
   }
   assert.ok(timed < held, `places: timed ${timed}, hold ${held}`);
 });

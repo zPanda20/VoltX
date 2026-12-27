@@ -14,7 +14,7 @@
     "finale": 1.3, "finaleSpare": -0.05, "finaleLift": 0,
     "trainGap": 0.25, "trainRoom": 6.2, "closing": 0.15, "opens": 0.5, "chain": 0.3,
     "passFrom": 500, "passDrop": 28, "passSpare": 0, "spendAll": 0.02, "finaleUnder": 0.003, "yieldFrom": 10, "yieldBeside": 3, "yieldSpare": 0.005, "passLift": 0.3, "attackGap": 50,
-    "rolling": 0.2, "air": 3.75, "towSaving": 0.6, "towReach": 30, "towFor": 1, "towWide": 3, "form": 0.1, "callKeeps": 0.03, "keepFor": 2, "attackLift": 0.1, "saveLift": 0, "regen": 0.4, "regenMost": 5,
+    "rolling": 0.2, "air": 3.75, "towSaving": 0.6, "towReach": 30, "towFor": 1, "towWide": 3, "form": 0.1, "callKeeps": 0.03, "keepFor": 2, "attackLift": 0.1, "regen": 0.4, "regenMost": 5,
     "zoneDrop": 6, "liftStep": 20, "leastLift": 50, "longestLift": 400, "liftFrom": 35, "liftFull": 55, "liftShare": 0.6, "airSlows": 0.25, "liftAbove": 0.3, "opening": 12, "launch": 1.5
   },
   "lean": {

@@ -220,7 +220,7 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
   },
   /**
    * Passes are made on the way into a heavy braking zone. Until the end nears, going past costs the tow, so only a
-   * driver with energy to spare over the other one does it.
+   * driver with energy to spare over its own plan does it.
    */
   mayPass: (race, car, other) => other.state !== 'drive' || other.ext.empty || slowed(other) > slowed(car) + config.damage.lame || attacks(race, car),
   channelValues: (_race, car) => [car.ext.energy, packParts(car.ext.parts), CALLS.indexOf(car.ext.call), doing(car)],

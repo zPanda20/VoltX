@@ -18,7 +18,7 @@
 
 ## Next
 - A car that breaks something in the last laps only loses speed.
-- The calls are in the rules: `energy` (save, hold, attack), `lean` and `box`, and a team can choose the plan (`calls.plan`). The page has no buttons for them yet: that is the Play lane. Drivers without a team draw a plan and hold. Open for M3: at Bern and Tempelhof attacking all race is as good as saving first, so timing a call only matters at Monaco and clockwise.
+- The calls are in the rules: `energy` (save, hold, attack), `lean` and `box`, and a team can choose the plan (`calls.plan`). The page has no buttons for them yet: that is the Play lane. Drivers without a team draw a plan and hold. At eight laps attacking early about matches holding except at Bern, and saving early ends about a place behind (`docs/street-rules.md`, Calls from the team); Luke accepted that for now, to be tuned in M3.
 
 ## Good to know
 - Races are eight laps (Luke, 2026-12-26), set in `config/street.json` (`race.laps`): 13.5 minutes at Monaco. The cars drive at full power and save by lifting and coasting.
