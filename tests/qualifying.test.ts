@@ -164,3 +164,18 @@ test('a car that breaks down in its box does not keep the others waiting', () =>
   assert.equal(events.filter((e) => e.type === 'contact').length, 0);
   assert.equal(events.filter((e) => e.type === 'lap-time').length, 5);
 });
+
+test('a car that breaks down in the line at the pit exit is pushed aside, and the others wait for that', () => {
+  const race = createRace(createRaceContext(track, qualifying), nextSession(event(5), [])!.setup, { frames: 'none' });
+  const events: RaceEvent[] = [];
+  const broken = race.cars[1]!;
+  let inside = 0;
+  while (!race.finished && race.tick < 60 * 1800) {
+    const now = step(race).events;
+    events.push(...now);
+    if (now.some((e) => e.type === 'out' && e.cars[0] === 0)) race.fail(broken, 'retired');
+    if (broken.state === 'retired') for (const car of race.cars) if (car !== broken && car.path === 'pit' && Math.abs(car.s - broken.s) < 4.5 && Math.abs(car.d - broken.d) < 1.7) inside++;
+  }
+  assert.equal(inside, 0, `${inside} steps inside the broken car`);
+  assert.equal(events.filter((e) => e.type === 'lap-time').length, 5);
+});
