@@ -169,8 +169,10 @@ test('leaning needs a car alongside, and every try says how it ended', () => {
     if (type === 'lean') {
       tries++;
       const [car, other] = cars.map((i) => race.cars[i]!) as [StreetRun['cars'][0], StreetRun['cars'][0]];
-      // By itself a driver only tries it when the pass is stuck. The event comes a step later.
-      assert.ok(car.progress < other.progress + 0.1 && car.v < other.v + 0.5, `${car.v} against ${other.v} m/s`);
+      // By itself a driver only tries it when the pass is stuck: the rule asks for a car that is behind and slower. The event comes a
+      // step later, and beside another car in a tight bend the inside one gains more of the lap per metre driven: in that one step
+      // it can come out up to 0.2 m ahead although it is the slower one (seen at Monaco). So 0.3 m; the speed says it is stuck.
+      assert.ok(car.progress < other.progress + 0.3 && car.v < other.v + 0.5, `${car.v} against ${other.v} m/s`);
     }
     if (type === 'lean-over') ends.push(note!);
   });
