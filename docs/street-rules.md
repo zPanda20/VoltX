@@ -22,20 +22,26 @@ A team can choose a car's plan before the race (`calls.plan`: even, early or lat
 
 In the race a team gives each car one of three calls, with the command `energy`. No call is the same as hold.
 
-- **Hold:** the driver follows the plan, as every car without a team does.
-- **Save:** the driver lifts for `callKeeps` of the battery more than the plan wants and stays in the tow: it goes past nobody but a car in trouble. Others find it harder to pass, because it has more to spare than they have.
-- **Attack:** the driver lifts for `callKeeps` less and goes for a pass with that much less in hand. Everyone has full power now, so the call no longer adds any. The calls have not been tuned again for the new driving.
-- In the last lap the amount fades to nothing: nothing is worth saving past the flag.
+- **Hold:** the driver follows the plan, as every car without a team does. It goes for a pass when it has more in the battery than its plan wants (`passSpare`), and the more it has, the later it comes off the power for it (`spendAll`, down to `passLift` of its lift).
+- **Save:** the driver lifts for `callKeeps` of the battery more than the plan wants and stays in the tow: it goes past nobody but a car in trouble. Over the last `keepFor` laps the amount fades to nothing, and in the finale a saver races like everyone else: nothing is worth saving past the flag.
+- **Attack:** the driver forgets the plan. It lifts for only `attackLift` of what the plan wants, goes for every pass and stays on the power for it. Others let it by (`yieldFrom`). It ends with the finale: from there the car has to get home on what is left.
+- A driver lets a car go that has pulled out beside it with `yieldSpare` more in hand: fighting costs both of them energy.
 
-What it is worth over five laps, in places against hold, from 8th and 17th on the grid (the review of PR 25, 160 races at Monaco and 40 on each other layout):
+What the calls are worth over eight laps, from 8th and 17th on the grid, 100 races on each layout. The place is the average at the flag; hold is the car left alone.
 
 | Calls | Monaco | Bern | Tempelhof | Clockwise |
 |---|---|---|---|---|
-| Save two laps, then attack | +1.5 | +2.5 | 0.0 | +2.4 |
-| Attack all race | +0.6 | +2.5 | +2.3 | +0.6 |
-| Save all race | -2.8 to -4.0 on every layout | | | |
+| Hold | 12.6 | 12.8 | 13.2 | 12.1 |
+| Attack three laps, then hold | 12.2 | 14.4 | 13.6 | 13.1 |
+| Attack three laps, then save | 13.5 | 15.2 | 14.0 | 14.3 |
+| Save five laps, then attack | 13.9 | 15.4 | 14.0 | 14.0 |
+| Attack all race | 18.8 | 21.4 | 20.7 | 21.0 |
 
-Open for the tuning in M3: the timing only matters at Monaco and clockwise. At Bern and Tempelhof attacking all race does as well or better, so there is no reason to save there. The other teams' drivers only hold for now.
+- An attacking car gains places fast: after three laps it is 9th at Monaco and Tempelhof and 7th at Bern and clockwise, from 13th. Attacking all race it is 6th or 7th after six laps, and then the battery is empty, on lap 7 or 8 in 74 to 92 races of 100. It finishes near the back.
+- After three laps of attack the car is behind its plan, has to lift for longer and is passed again: it ends 0.4 places ahead of holding at Monaco and 0.4 to 1.6 behind elsewhere.
+- A saver loses two to four places in five laps and wins about two back in the last three. It ends 0.8 to 2.6 places behind holding, with 3 to 4% of the battery unused.
+
+**Open:** Luke wants both to be possible strategies, attack early and save hard late, or save early and attack hard late. Both can be driven and neither is far off, but holding is still a little better on most layouts. The test "saving first and attacking later beats holding" is in `tests/energy.test.ts`, marked as not yet met. The other teams' drivers only hold for now.
 
 ## Qualifying
 
@@ -97,7 +103,7 @@ The rules only ever take a car off the power. They never slow it harder than rol
 
 - Repairs take time (Luke). A stop costs the drive through at 60 km/h (`speed`), `stand` seconds, and the seconds in the table for everything that is broken.
 - Drivers come in when the damage would cost more until the flag than the stop does (`choice` in `pits.ts`). What it costs a lap is worked out for each track by driving a slower car round it on paper: in corners damage matters, where the car is short of power it hardly does. What a stop loses is worked out the same way (`pitLoss`), because the pit lanes differ: Bern's costs about twice what the others do. In a full field a repaired car catches up part of that, because the pack ahead drives to save energy: `wonBack`, measured in 1,680 races of 24 cars at Monaco, Bern and Tempelhof, each run with and without the stop. A test holds the choice against the real race time.
-- In a race of five laps that means: a stop for a puncture pays while about two laps are left. At Monaco a broken nose pays on the first lap, at Tempelhof just about. At Bern one broken part hardly ever does. Bent parts and wheel covers alone never do. The live call `box` brings a car in, or with `false` keeps it out.
+- Measured in races of five laps, not yet again at eight: a stop for a puncture pays while about two laps are left. At Monaco a broken nose pays on the first lap, at Tempelhof just about. At Bern one broken part hardly ever does. Bent parts and wheel covers alone never do. The live call `box` brings a car in, or with `false` keeps it out.
 - One box a team. The second car waits behind the first.
 - A car that brakes too late for its box is repaired where it stops, a few metres on.
 
