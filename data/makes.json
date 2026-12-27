@@ -11,7 +11,7 @@
     { "id": "yunfeng", "name": "NIO", "standIn": "Yunfeng", "chassis": "bruiser", "colors": ["#4cc3ea", "#26304a"] },
     { "id": "norrsken", "name": "Norrsken", "standIn": "Norrsken", "chassis": "delta", "colors": ["#7fb93c", "#26304a"] },
     { "id": "arclight", "name": "Arclight", "standIn": "Arclight", "chassis": "arrow", "colors": ["#6a2c91", "#e9e14a"] },
-    { "id": "raijin", "name": "Raijin", "standIn": "Raijin", "chassis": "bruiser", "colors": ["#f28c28", "#1f2328"] },
+    { "id": "wyvern", "name": "Dragon", "standIn": "Wyvern", "chassis": "bruiser", "colors": ["#131416", "#f06a2a"] },
     { "id": "cobre", "name": "Cobre", "standIn": "Cobre", "chassis": "delta", "colors": ["#b5623a", "#f0dcc0"] }
   ]
 }

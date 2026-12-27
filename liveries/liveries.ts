@@ -22,6 +22,8 @@ const pair = (team: string, numbers: [number, number], colors: [[string, string]
 export const LIVERIES: Livery[] = [
   ...pair('aurelle', [8, 9], [['#ffd60a', '#141518'], ['#141518', '#ffd60a']]),
   ...pair('ashcombe', [20, 51], [['#111416', '#38dcd7'], ['#38dcd7', '#111416']]),
+  ...pair('yunfeng', [88, 68], [['#5a5e63', '#62c8f0'], ['#62c8f0', '#5a5e63']]),
+  ...pair('wyvern', [6, 7], [['#f6f6f4', '#131416'], ['#131416', '#f6f6f4']]),
   ...pair('eisenwald', [33, 66], [['#f6f6f4', '#e2231a'], ['#f6f6f4', '#ffc800']]),
   ...pair('isarwerk', [27, 28], [['#f7f7f6', '#f5301f'], ['#f7f7f6', '#1f86e0']]),
 ];

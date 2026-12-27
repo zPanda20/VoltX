@@ -23,7 +23,7 @@ A browser racing manager for quick, small electric single-seaters on tight stree
 | Not in the first version | Online multiplayer. Money and car upgrades. |
 | Names | Mix of real and fictional, as in RallyX. All fictional when merged into Parc Fermé. |
 | Chassis | Spark, Lola, Dallara. Same size, similar design, clearly distinct. |
-| Powertrain makes | Renault, Audi, Jaguar, DS, Mahindra, NIO, Venturi, BMW (real); Arclight, Raijin, Norrsken, Cobre (fictional). One team each. |
+| Powertrain makes | Renault, Audi, Jaguar, DS, Mahindra, NIO, Venturi, BMW, Dragon (real); Arclight, Norrsken, Cobre (fictional). One team each. |
 | Garage only | Porsche, Nissan, Mercedes, Maserati, BYD, Lotus. |
 | Tracks | Mix of real and invented. |
 
@@ -83,7 +83,7 @@ A browser racing manager for quick, small electric single-seaters on tight stree
 | Jaguar | Ashcombe* | Maserati | Valdoro* |
 | DS | Orsay | BYD | Haiyan |
 | Mahindra | Vayu | Lotus | Thornby |
-| NIO | Yunfeng | | |
+| NIO | Yunfeng | Dragon | Wyvern |
 
 \* Already a marque in `zPanda20/Low-Poly-Car-Gen`; reuse its colors. Stand-ins are Default and not trademark checked.
 
