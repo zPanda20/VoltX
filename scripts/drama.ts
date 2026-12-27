@@ -22,8 +22,8 @@ import { PARC } from '../tracks/parc.ts';
 
 const TRACKS = { monaco, bern, tempelhof, 'tempelhof-clockwise': tempelhofClockwise, ...Object.fromEntries(Object.entries(PARC).map(([id, { def }]) => [id, def])) };
 
-/** About ten minutes at Monaco. The plan is 8 to 10. */
-const LAPS = option<number>('--laps', 5);
+/** Luke chose 8 laps (2026-12-26): about 13.6 minutes at Monaco. */
+const LAPS = option<number>('--laps', config.race.laps);
 const TICKS = 60;
 const LOOK = 6;
 /** Braking that starts this close to where a car on its own would brake is for the corner (m). Further back it is for a queue. */

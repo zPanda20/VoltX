@@ -17,11 +17,12 @@
 - Qualifying: groups, then a shootout, as sessions the broadcast view can show (`rules/street/qualifying.ts`, exported through `shared/street.ts`). The plain viewer runs it without a picture and races on its grid; `?grid=drawn` gives the old stand-in grid.
 
 ## Next
-- A car that breaks something in the last laps only loses speed. A stop is seldom worth it in five laps.
+- A car that breaks something in the last laps only loses speed.
 - The calls are in the rules: `energy` (save, hold, attack), `lean` and `box`, and a team can choose the plan (`calls.plan`). The page has no buttons for them yet: that is the Play lane. Drivers without a team draw a plan and hold. Open for M3: at Bern and Tempelhof attacking all race is as good as saving first, so timing a call only matters at Monaco and clockwise.
 
 ## Good to know
-- Races are five laps (Luke): 10.3 minutes at Monaco, 8.0 at Bern, 7.4 at Tempelhof.
+- Races are eight laps (Luke, 2026-12-26), set in `config/street.json` (`race.laps`): 13.5 minutes at Monaco. The cars drive at full power and save by lifting and coasting.
+- `index.html` is the broadcast view; the plain viewer is `viewer.html`.
 - The numbers are tuned on Monaco. At Bern and Tempelhof they pass too.
 - The lift is counted from the speed: from the last moment on power to where braking starts, at corners that take 28 m/s or more. `npm run drama` prints it for all corners too.
 - The finish is quiet: over a quarter of a race's overtakes, but less than one change of the lead at Monaco.
