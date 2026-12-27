@@ -17,12 +17,14 @@
 - Qualifying: groups, then a shootout, as sessions the broadcast view can show (`rules/street/qualifying.ts`, exported through `shared/street.ts`). The cars begin each session in the pit lane, line up at the pit exit and are sent out one after the other (Luke's ask, 2026-12-27). The plain viewer runs it without a picture and races on its grid; `?grid=drawn` gives the old stand-in grid.
 - Slides (Luke, 2026-12-27, `rules/street/slides.ts`, rules version 13): the angle of a hip check matches the hit, a hard one kicks the tail out at once and is sometimes lost into a spin or the wall. A driver's mistake is a caught slide or a run out to the wall, at corners and in qualifying too. Pulling out to pass takes about 0.75 s, or is a quick flick. No engine change.
 
+- Real Formula E pace and battery (Luke, 2026-12-27; `docs/street-rules.md`, Energy): a motor in kilowatts, 350 in qualifying and 300 in the race, air drag, regeneration up to 600 kW, and a battery that is the real one's share for the race distance. A clean qualifying lap at Monaco is about 1:29.3. Luke chose how much the race saves: clean race laps about 4 s off flat out, 120 to 160 s over 30 laps. `npm run drama` has a row for it and takes `--set block.name=value`.
+
 ## Next
 - A car that breaks something in the last laps only loses speed.
 - The calls are in the rules: `energy` (save, hold, attack), `lean` and `box`, and a team can choose the plan (`calls.plan`). The page has no buttons for them yet: that is the Play lane. Drivers without a team draw a plan and hold. At eight laps attacking early about matches holding except at Bern, and saving early ends about a place behind (`docs/street-rules.md`, Calls from the team); Luke accepted that for now, to be tuned in M3.
 
 ## Good to know
-- Races are eight laps (Luke, 2026-12-26), set in `config/street.json` (`race.laps`): 13.5 minutes at Monaco. The cars drive at full power and save by lifting and coasting.
+- Races are eight laps (Luke, 2026-12-26), set in `config/street.json` (`race.laps`): 12.6 minutes at Monaco. The cars drive at full power and save by lifting and coasting.
 - `index.html` is the broadcast view; the plain viewer is `viewer.html`.
 - The numbers are tuned on Monaco. At Bern and Tempelhof they pass too.
 - The lift is counted from the speed: from the last moment on power to where braking starts, at corners that take 28 m/s or more. `npm run drama` prints it for all corners too.

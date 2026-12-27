@@ -6,6 +6,7 @@
  *   npm run drama -- --laps 4      a shorter race
  *   npm run drama -- --track tempelhof-clockwise
  *   npm run drama -- --from 1001   other seeds than 1 to 200
+ *   npm run drama -- --set energy.thirst=0.6   try another number
  *
  * Only Luke changes a target. How each number is counted is said beside it.
  */
@@ -35,6 +36,13 @@ function option<T extends number | string>(name: string, usual: T): T {
   const at = process.argv.indexOf(name);
   if (at < 0) return usual;
   return (typeof usual === 'number' ? Number(process.argv[at + 1]) : process.argv[at + 1]) as T;
+}
+
+// Try other numbers without editing the file: --set energy.thirst=0.6,battle.beaten=5
+for (const pair of option<string>('--set', '').split(',').filter(Boolean)) {
+  const [key, value] = pair.split('=');
+  const [block, name] = key!.split('.');
+  (config as unknown as Record<string, Record<string, number>>)[block!]![name!] = Number(value);
 }
 
 const asked = option<string>('--track', 'monaco');
@@ -104,6 +112,8 @@ interface RaceNumbers {
   /** Cars with another beside them, on average from the second lap on. */
   beside: number;
   plan: string;
+  /** Laps from the second on in which nothing happened to the car: no mistake, spin, contact, hip check, damage or stop (s). */
+  clean: number[];
 }
 
 /**
@@ -123,6 +133,24 @@ const COMPARE = 2;
 
 const median = (list: number[]) => list.sort((a, b) => a - b)[list.length >> 1] ?? 0;
 
+/** What ends a clean lap for the cars it names. */
+const UNCLEAN = new Set(['mistake', 'spin', 'contact', 'barrier', 'damage', 'puncture', 'failure', 'lean', 'lean-over', 'pit-in', 'pit-out', 'empty']);
+
+/**
+ * A lap flat out at race power by a middling driver alone on the road: no lifting, and a battery that never runs low.
+ * What a clean race lap is held against.
+ */
+function flatOut(ctx: RaceContext): number {
+  const kept = { ...config.energy };
+  Object.assign(config.energy, { leastLift: 0, finaleLift: 0, longestLift: 0, thirst: 1e-3, ease: 0 });
+  const setup = standInSetup(1, 4);
+  const race: Race<StreetCar, StreetRace> = createRace(ctx, { ...setup, entries: [setup.entries[4]!] }, { frames: 'none' });
+  const laps: number[] = [];
+  while (!race.finished && race.tick < TICKS * 60 * 20) for (const e of step(race).events) if (e.type === 'lap') laps.push(e.t);
+  Object.assign(config.energy, kept);
+  return Math.min(...laps.slice(1).map((t, i) => t - laps[i]!).slice(1));
+}
+
 function measure(ctx: RaceContext, seed: number): RaceNumbers {
   const race: Race<StreetCar, StreetRace> = createRace(ctx, standInSetup(seed, LAPS), { frames: 'none' });
   const mark = race.lapLength * LAPS * 0.5;
@@ -138,6 +166,9 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
   const hitAt = race.cars.map(() => -99);
   const cameIn = race.cars.map(() => 0);
   const lane: number[] = [];
+  const crossed = race.cars.map(() => 0);
+  const dirty = race.cars.map(() => true);
+  const clean: number[] = [];
   let secondLap = Infinity;
   const start = { beside: -1, moved: 0 };
   const besides: number[] = [];
@@ -146,6 +177,13 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
   while (!race.finished && race.tick < TICKS * 60 * 20) {
     for (const e of step(race).events) {
       if (e.type === 'lap' && e.value === 2) secondLap = e.t;
+      if (UNCLEAN.has(e.type)) for (const c of e.cars) dirty[c] = true;
+      if (e.type === 'lap') {
+        const c = e.cars[0]!;
+        if (!dirty[c] && e.value! > 2) clean.push(e.t - crossed[c]!);
+        crossed[c] = e.t;
+        dirty[c] = false;
+      }
       // An overtake is only reported once it has held for a while.
       if (e.type === 'overtake' && e.t >= secondLap) {
         count.overtakes++;
@@ -224,6 +262,7 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
     minutes: race.cars[winner.car]!.finishTime / 60,
     ...count,
     lane,
+    clean,
     besideStart: start.beside,
     moved: start.moved,
     beside: mean(besides),
@@ -263,7 +302,11 @@ const extra = (result: CarResult) => result.extra as { energy: number; plan: str
 const mean = (list: number[]) => list.reduce((sum, n) => sum + n, 0) / list.length;
 const share = (list: boolean[]) => (100 * list.filter(Boolean).length) / list.length;
 
-function report(races: RaceNumbers[], compared: RaceNumbers[]) {
+function report(races: RaceNumbers[], compared: RaceNumbers[], flat: number) {
+  // Luke, 2026-12-27: counted on clean laps over a full race of about 30 laps at Monaco. First 13 to 20 s; shown what that does to the
+  // pack, Luke chose about 110 s, and then said 120 to 160 s is fine if the racing is better for it. Other tracks have no target.
+  const fullRace = (config.energy.raceKm * 1000) / new Track(track).paths.main!.length;
+  const lost = (median(races.flatMap((r) => r.clean)) - flat) * fullRace;
   const avg = (key: 'overtakes' | 'leads' | 'close' | 'side' | 'other' | 'spins' | 'out' | 'retired' | 'lift' | 'lifted' | 'minutes' | 'left' | 'empty' | 'lateOvertakes' | 'lateLeads' | 'easy' | 'early' | 'field' | 'liftAll' | 'leans' | 'broken' | 'stops' | 'thrift' | 'besideStart' | 'moved' | 'beside') => mean(races.map((r) => r[key]));
   const part = (key: 'gained' | 'cost' | 'touched', list = races) => (100 * list.reduce((sum, r) => sum + r[key], 0)) / Math.max(1, list.reduce((sum, r) => sum + r.leans, 0));
   const plans = PLANS.map((plan) => [plan, share(races.map((r) => r.plan === plan))] as const);
@@ -286,6 +329,7 @@ function report(races: RaceNumbers[], compared: RaceNumbers[]) {
     [`Cars out of their grid place ${START} s after the lights`, '', avg('moved').toFixed(1), null],
     ['Cars side by side at any moment, from lap 2 on', '', avg('beside').toFixed(1), null],
     ['Off power before a braking zone', '30 m or more', `${avg('lift').toFixed(0)} m`, avg('lift') >= 30],
+    ['A clean race lap against a lap flat out, over a full race distance', asked === 'monaco' ? '110 to 160 s' : '', `${lost.toFixed(0)} s (${(lost / fullRace).toFixed(2)} s a lap of ${flat.toFixed(1)} s, ${fullRace.toFixed(0)} laps)`, asked === 'monaco' ? lost >= 110 && lost <= 160 : null],
     ['The same, before every braking zone', '', `${avg('liftAll').toFixed(0)} m`, null],
     ['Braking on a clear road without a corner', '', avg('early').toFixed(1), null],
     ['Overtakes on cars in trouble', '', avg('easy').toFixed(1), null],
@@ -351,5 +395,6 @@ if (process.send) {
     ),
   );
   const inOrder = (list: RaceNumbers[]) => list.sort((a, b) => a.seed - b.seed);
-  report(inOrder(races), inOrder(compared));
+  await initPhysics();
+  report(inOrder(races), inOrder(compared), flatOut(createRaceContext(new Track(track), street)));
 }

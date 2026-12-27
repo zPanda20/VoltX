@@ -174,7 +174,7 @@ export const qualifying: RulesPlugin<StreetCar, StreetRace> = {
     if (car.parked) target.v = 0;
     // Flat out in clean air, as the leader of a race is.
     else {
-      target.v = Math.min(target.v * (1 - partsSlow(car.ext.parts)) * scrubbed(race, car), alone(car.v));
+      target.v = Math.min(target.v * (1 - partsSlow(car.ext.parts)) * scrubbed(race, car), alone(car));
       slideAlong(race, car, target);
     }
   },
