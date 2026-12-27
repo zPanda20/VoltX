@@ -95,7 +95,7 @@ Luke, 2026-12-27: the field must not jump into single file off the grid. Cars sh
 - **Backing out:** a driver more than `beaten` metres behind the other when the braking starts, and not gaining on it (`gaining` m/s), comes off the power and tucks in.
 - **Answering:** a driver who has just lost a battle pulls out again on the next straight if it would go for a pass anyway, for `answerFor` seconds and from `answerFrom` metres.
 - A driver queues behind the next car in its own lane, and rolls when that one rolls. The next car up the road in another lane is not its business. With a car beside it a driver counts as attacking: it lifts as late as its battery allows.
-- A driver told to save does not fight: after the opening it lifts as its battery wants with a car beside it, and rolls for one that is ahead.
+- A driver told to save does not fight: after the opening it lifts as its battery wants with a car beside it, where any other driver lifts as late as it can. It does not roll for that car. A first version did, and saving five laps then cost 2.4 places against holding at Monaco and 4.4 at Tempelhof (40 races); without the roll it is 2.3 ahead and 2.1 behind, each about one place either way. At Tempelhof 13 of 40 such cars ran dry in the last lap (6 before this version): to look at in milestone 3.
 - A driver with `yieldSpare` less in hand still rolls for the car beside it, as before, and a hip check may now start in any battle, not only in a passing move.
 
 `npm run drama` counts the cars side by side and out of their grid place 10 s after the lights, and the cars side by side from the second lap on. They have no targets yet.

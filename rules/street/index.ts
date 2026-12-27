@@ -228,7 +228,7 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
     const alone = lifts(race, car, attacking ? car.ext.lift * spends(race, car) : Math.max(inFinale(race, car) ? config.energy.finaleLift : config.energy.leastLift, car.ext.lift));
     car.ext.rolls = !opening(race) && (alone || (!!ahead?.ext.rolls && !attacking && car.v > ahead.v - 1 && ahead.progress - car.progress < config.energy.chain * car.v));
     // Or it lets a car with more in hand go.
-    if (!car.ext.rolls && !opening(race) && (backsOut || (saves && car.ext.battle.behind > 0) || yields(race, car))) car.ext.rolls = true;
+    if (!car.ext.rolls && !opening(race) && (backsOut || yields(race, car))) car.ext.rolls = true;
     if (car.ext.rolls) target.v = 0;
     if (car.ext.empty) target.v = Math.min(target.v, 8);
     target.v = Math.min(allowed, Math.max(target.v, rolling(car)));
