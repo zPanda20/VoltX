@@ -9,6 +9,7 @@ import { TICK, type Car, type DriveTarget, type Race } from 'race-manager-3d-eng
 import config from '../../config/street.json' with { type: 'json' };
 import { breakPart, brokenness } from './damage.ts';
 import { type StreetCar, type StreetRace } from './index.ts';
+import { shoved } from './slides.ts';
 
 const { vehicle, lean: numbers } = config;
 
@@ -19,6 +20,8 @@ export interface Leaning {
   since: number;
   /** Seconds of bodies touching so far. */
   touch: number;
+  /** The fastest the two came together sideways (m/s): how hard a hip check it is. */
+  force: number;
   /** The push has been decided; what is left is to see who ends up ahead. */
   done: boolean;
   /** Was it behind the other car, in which place, and how broken, when it began? */
@@ -62,6 +65,7 @@ export function startLeaning(race: R, car: C, other: C): void {
     car: other.idx,
     since: race.t,
     touch: 0,
+    force: 0,
     done: false,
     behind: car.progress < other.progress,
     place: race.positionOf(car.idx),
@@ -85,12 +89,19 @@ export function leanings(race: R): void {
   }
 }
 
+/**
+ * How fast the two come together (m/s), `across` being how far the other is to the right. Each car's own speed across the
+ * road: side by side round a bend they point in different directions, and that is not a hit.
+ */
+export const closing = (car: Pick<C, 'dDot'>, other: Pick<C, 'dDot'>, across: number): number => (car.dDot - other.dDot) * Math.sign(across);
+
 function follow(race: R, car: C, leaning: Leaning): void {
   const other = race.cars[leaning.car]!;
   if (!leaning.done) {
     const { along, across } = seenFrom(car, other);
+    leaning.force = Math.max(leaning.force, closing(car, other, across));
     if (Math.abs(across) < vehicle.width + 0.12 && Math.abs(along) < vehicle.length) leaning.touch += TICK;
-    if (leaning.touch >= numbers.touch) decide(race, car, other, across > 0 ? 1 : -1);
+    if (leaning.touch >= numbers.touch) decide(race, car, other, across > 0 ? 1 : -1, leaning.force);
     if (leaning.touch >= numbers.touch || race.t - leaning.since > numbers.longest || !alongside(car, other, numbers.room + 1)) leaning.done = true;
     return;
   }
@@ -103,23 +114,20 @@ function follow(race: R, car: C, leaning: Leaning): void {
 }
 
 /** Who comes off worse? `side`: +1 if the other car is on the right. */
-function decide(race: R, car: C, other: C, side: number): void {
+function decide(race: R, car: C, other: C, side: number, force: number): void {
   const edge = (car.entry.driver.ratings.racecraft - other.entry.driver.ratings.racecraft) / 100;
   const luck = race.rng();
-  if (luck < numbers.works + edge) knock(race, other, side);
+  if (luck < numbers.works + edge) knock(race, other, side, force);
   else if (luck > 1 - numbers.backfires + edge) {
-    knock(race, car, -side);
+    knock(race, car, -side, force);
     // The wall is right there on a street circuit.
     if (race.rng() < numbers.wall) breakPart(race, car, side > 0 ? 'coverFL' : 'coverFR', 1);
   }
 }
 
-/** Pushed off its line: it has to catch the car and lift. */
-function knock(race: R, car: C, dir: number): void {
-  car.mistakeTimer = numbers.knock;
-  car.mistakeDir = dir;
-  car.mistakeLoss = numbers.loss * (0.7 + 0.6 * race.rng());
-  car.unsettleT = Math.max(car.unsettleT, 0.8);
+/** Pushed off its line: it has to catch the car and lift. What that looks like is in slides.ts. */
+function knock(race: R, car: C, dir: number, force: number): void {
+  shoved(race, car, dir, force, numbers.loss * (0.7 + 0.6 * race.rng()), numbers.knock);
   car.passSide = 0;
 }
 

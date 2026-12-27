@@ -10,6 +10,7 @@ import { createRace, createRaceContext, dmath, step, TICK, type Car, type DriveT
 import config from '../../config/street.json' with { type: 'json' };
 import { partsSlow } from './damage.ts';
 import { alone } from './energy.ts';
+import { scrubbed, slideAlong, slides } from './slides.ts';
 import { street, type StreetCar, type StreetRace } from './index.ts';
 
 const numbers = config.qualifying;
@@ -100,7 +101,9 @@ function aside(race: R, car: C, lane: Lane): void {
 export const qualifying: RulesPlugin<StreetCar, StreetRace> = {
   ...street,
   id: 'voltx-street-qualifying',
-  version: '3',
+  version: '4',
+  // On the limit, and with nobody to follow: more goes wrong than in a race.
+  knobs: { ...street.knobs, mistakeRate: numbers.mistakeRate },
   // The pit lane is only where they start from: nobody comes back in.
   takeBranch: () => false,
   onBranchIn: undefined,
@@ -127,6 +130,7 @@ export const qualifying: RulesPlugin<StreetCar, StreetRace> = {
   },
 
   beforeTick(race) {
+    slides(race);
     const lane = laneOf(race.track);
     // The exit opens when everyone stands in the line (or after a while, should one never get there).
     if (lane && race.cars.every((car) => run(car).at === null)) {
@@ -169,7 +173,10 @@ export const qualifying: RulesPlugin<StreetCar, StreetRace> = {
     car.parked = !timed.out;
     if (car.parked) target.v = 0;
     // Flat out in clean air, as the leader of a race is.
-    else target.v = Math.min(target.v * (1 - partsSlow(car.ext.parts)), alone(car.v));
+    else {
+      target.v = Math.min(target.v * (1 - partsSlow(car.ext.parts)) * scrubbed(race, car), alone(car.v));
+      slideAlong(race, car, target);
+    }
   },
   // Nobody passes in the pit lane. A car on its out lap lets a car on its timed lap by; otherwise they leave each other alone.
   mayPass: (_race, car, other) => car.path !== 'pit' && (other.state !== 'drive' || (run(car).from !== null && run(other).from === null)),

@@ -26,6 +26,12 @@ export interface Battling {
   /** Who it wants its place back from, and until when (race time). */
   rival: number;
   answerUntil: number;
+  /** The side it is pulling out to, and whether it does so in one sharp flick. */
+  out: number;
+  flick: boolean;
+  /** Since when (race time), and how much of its line it still held then. */
+  outSince: number;
+  held: number;
 }
 
 type R = Race<StreetCar, StreetRace>;
@@ -35,16 +41,18 @@ type C = Car<StreetCar>;
 const EDGE = 1.1;
 /** What the engine adds to `ffW` in a step. */
 const STEP = 2.5 / 60;
+/** And what it takes off when a car leaves its line. */
+const LET_GO = 5 / 60;
 /** A bend sharper than this (1/m) counts. */
 const BEND = 1 / 250;
 
-export const newBattling = (): Battling => ({ left: 0, right: 0, behind: 0, foe: -1, bend: '', nerve: 0, corner: 1, rival: -1, answerUntil: 0 });
+export const newBattling = (): Battling => ({ left: 0, right: 0, behind: 0, foe: -1, bend: '', nerve: 0, corner: 1, rival: -1, answerUntil: 0, out: 0, flick: false, outSince: 0, held: 0 });
 
 /** On the lap and driving. */
 const onLap = (car: C): boolean => car.path !== 'pit' && car.state === 'drive' && !car.finished && car.phaseT <= 0;
 
 /** In charge of itself, and racing. */
-const fighting = (car: C): boolean => onLap(car) && !car.ext.empty && car.off <= 0 && car.mistakeTimer <= 0;
+const fighting = (car: C): boolean => onLap(car) && !car.ext.empty && car.off <= 0 && !car.ext.slide;
 
 /** Is anyone beside it? */
 export const beside = (car: C): boolean => car.ext.battle.left + car.ext.battle.right > 0;
@@ -162,6 +170,27 @@ export function battle(race: R, car: C, target: DriveTarget, mayAnswer: boolean)
   }
   // Unless it is still gaining on the other: then it brakes later and may yet be level by the bend.
   return own.behind > numbers.beaten && car.v < race.cars[own.foe]!.v + numbers.gaining && line.vCap[path.indexAt(car.s + car.v * 0.5)]! < car.v * 0.97;
+}
+
+/**
+ * Pulling out for a pass. The engine lets go of the racing line in a fifth of a second. Where the line runs across the
+ * road, as it does out of a corner, that turns the nose by up to 24 degrees at once. Some drivers do flick it out like
+ * that, above all close behind the other car. The others take `pullOut` seconds. It costs no speed either way.
+ */
+export function pullOut(race: R, car: C): void {
+  const own = car.ext.battle;
+  if (car.passSide !== own.out) {
+    own.out = car.passSide;
+    own.flick = race.rng() < numbers.flicks * (car.aggr / 75);
+    own.outSince = race.t;
+    own.held = car.ffW;
+  }
+  if (!own.out || own.flick) return;
+  // First it starts to move over, then it lets go of its line: both at once is the flick.
+  const since = (race.t - own.outSince) / numbers.pullOut;
+  const hold = own.held * Math.max(0, Math.min(1, (1 - since) / (1 - numbers.pullHold)));
+  // The engine is about to take LET_GO off it.
+  if (hold > 0) car.ffW = Math.min(1, hold + LET_GO);
 }
 
 /** Just beaten by the car ahead: out of the bend, pull out to the side they leave open. */

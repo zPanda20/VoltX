@@ -106,8 +106,24 @@ Luke, 2026-12-27: the field must not jump into single file off the grid. Cars sh
 
 - A driver whose pass is stuck, alongside but still behind and not the faster of the two, may lean on the other car (`perSecond`, more for aggressive drivers). A pass that works by itself needs no push. The live call `lean` does the same for any car alongside, up to `room` metres away.
 - The bodies push until they have touched for `touch` seconds. Then it is decided: the other car is knocked off its line (`works`, more against a driver with less racecraft), or the push comes back (`backfires`), sometimes into the wall, which bends a front wheel cover (`wall`). Otherwise they race on side by side.
+- What the push does to the car that loses is under Slides.
 - `settle` seconds after it began, the event `lean-over` says how it ended: `gained`, `cost` or `held`. That is what `npm run drama` counts.
 - **Does the push help?** `npm run drama` runs every second race again without it: the tries start the same way, but nobody pushes. The push has to gain the place clearly more often than that. `cost` counts a place lost to any car within `settle` seconds, so some of it happens without a push too; the same rerun shows how much.
+
+## Slides
+
+What losing a hip check and a driver's mistake do to a car (`rules/street/slides.ts`, numbers in `slides`). Luke, 2026-12-27: the angle matches the hit, a big hit kicks the tail out and the driver has to catch it, and some of those end in a spin or in the wall.
+
+- **How hard** a hip check is, is how fast the two came together across the road before it was decided, each measured against the road where it is (two cars side by side round a bend point in different directions, and that is not a hit): `soft` m/s (1 in 10 is softer) to `hard` (1 in 10 is harder).
+- A lean moves the car `metres` across and gives a twitch of `twitch` rad. Towards `hard` that grows to `metresHard` and `bigFrom`. From `hard` on it is a big slide: `bigFrom` to `bigTo` rad, of which about three quarters shows, and the event `slide`.
+- **Caught or not:** a big slide is lost with a chance of `lost`, less for a driver with good racecraft and consistency. After `losesAfter` seconds the car spins (`spinFrom` to `spinTo` rad/s) and goes on outwards at `outward` m/s, often into the wall. There it bends the part it hits with, or breaks it off (`wallBreaks`). The spin has the note `hip check`, the wall the event `barrier`.
+- **The wall:** a sliding car stays far enough from it for its tail, and the tail goes out no further than there is road beside it, but always `atWall` rad. So about one big hit in four, right beside the wall, shows only a small angle.
+- **It shows at once.** The tail is out most about 0.3 s after the push, and the car loses its speed only from `slowsAfter` seconds on. Then the driver brakes to catch it, for `lean.knock` seconds and as hard as before: in the middle of the field from about 95 to 45 km/h. That is what a won hip check is worth. When it cost less, there were 15 to 30% more hip checks and a fifth fewer overtakes. Before, the angle peaked after 0.9 s, when half of the other cars had gone.
+- **A mistake** is still the engine's draw as a car comes to a corner (`knobs.mistakeRate`). It takes `knobs.mistakeSpeedLoss` or less off the speed the corner allows. Before, the engine took that off the car's own speed again in every step, and most cars almost stopped. In half of them (`mistakeTail`) the tail steps out in the bend, `mistakeAfter` seconds later, by `mistakeFrom` to `mistakeTo` rad. In the others the car runs wide from the middle of the corner on, until it is `near` the edge of the road (after `wideFor` seconds at the most), and twitches as it is pulled back. Nobody spins of a mistake.
+- In qualifying `qualifying.mistakeRate` is higher: about one timed lap in six has a mistake, which costs 0.3 to 0.4 s on average and up to about 1 s.
+- The angle is the engine's own snap, so the front wheels steer against it. The engine's drawn angle for a mistake, 14 degrees whatever happened, is no longer used.
+
+**Pulling out for a pass** (`pullOut` in `battle.ts`): out of a corner the racing line runs across the road, and the engine lets go of it in 0.2 s, which turned the nose by up to 24 degrees at once. Now about one driver in three does that (`battle.flicks`, more for aggressive ones). The others first start to move over and let go of the line from `pullHold` of the time on, `pullOut` seconds in all. Neither costs speed, nor overtakes: 188.0 a race at Bern, and 188.1 when everyone flicks (24 races).
 
 ## Contact and damage
 
