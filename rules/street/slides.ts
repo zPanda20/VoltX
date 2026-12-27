@@ -28,7 +28,9 @@ export interface Sliding {
   metres: number;
   /** Or it runs all the way to the edge of the road, from here on (its progress, m); else null. */
   edgeFrom: number | null;
-  /** Share of its speed it loses. */
+  /** Knocked by another car, or the driver's own mistake? */
+  hit: boolean;
+  /** What it costs, as a share of speed: see slideAlong and scrubbed. */
   loss: number;
   /** When the tail steps out (null: not yet known), and how far (rad); 0 once it has. */
   snapAt: number | null;
@@ -67,6 +69,7 @@ export function shoved(race: R, car: C, dir: number, force: number, loss: number
     until: race.t + numbers.slowsAfter + seconds,
     metres: between(numbers.metres, numbers.metresHard, share),
     edgeFrom: null,
+    hit: true,
     loss,
     snapAt: race.t,
     angle,
@@ -84,7 +87,9 @@ function mistake(race: R, car: C): void {
   // The engine asks where a corner begins, so it is the next one whose middle comes up.
   const { corners, path } = race.line(car);
   const ahead = (s: number) => (((s - car.s) % path.length) + path.length) % path.length;
-  const toApex = Math.min(...corners.map(({ apex }) => ahead(apex)));
+  const next = Math.min(...corners.map(({ apex }) => ahead(apex)));
+  // Far away: the corner's own has just gone by, so the way out begins here.
+  const toApex = next > numbers.apexWithin ? 0 : next;
   car.ext.slide = {
     dir: car.mistakeDir,
     since: race.t,
@@ -94,6 +99,7 @@ function mistake(race: R, car: C): void {
     until: race.t + car.mistakeTimer + (tail ? 0 : numbers.wideFor),
     metres: 3.5,
     edgeFrom: tail ? null : car.progress + toApex,
+    hit: false,
     loss: car.mistakeLoss,
     // In the bend, not on the way there. Running wide, it twitches as the driver pulls it back from the wall.
     snapAt: tail ? race.t + numbers.mistakeAfter : null,
@@ -103,7 +109,12 @@ function mistake(race: R, car: C): void {
   car.mistakeTimer = 0;
 }
 
-/** In `drive`, after everything else: where a sliding car goes, and what it costs. */
+const slows = (race: R, slide: Sliding): boolean => race.t >= slide.slowsFrom && race.t < slide.slowsTo;
+
+/** What a driver's own mistake leaves of the speed the road ahead allows: too fast in, slower out. */
+export const scrubbed = (race: R, { ext: { slide } }: C): number => (slide && !slide.hit && slows(race, slide) ? 1 - slide.loss : 1);
+
+/** In `drive`, after everything else: where a sliding car goes, and that a driver who was hit is on the brakes to catch it. */
 export function slideAlong(race: R, car: C, target: DriveTarget): void {
   const { slide } = car.ext;
   if (!slide) return;
@@ -115,7 +126,8 @@ export function slideAlong(race: R, car: C, target: DriveTarget): void {
       target.d = slide.dir * half;
     }
   } else target.d = Math.max(-half, Math.min(half, target.d + slide.dir * slide.metres));
-  if (race.t >= slide.slowsFrom && race.t < slide.slowsTo) target.v *= 1 - slide.loss;
+  // Less than it drives now, step after step: that is hard braking, from about 95 to 45 km/h in the middle of the field.
+  if (slide.hit && slows(race, slide)) target.v *= 1 - slide.loss;
 }
 
 /** Once a step, before the cars drive. */

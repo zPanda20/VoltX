@@ -13,7 +13,7 @@ import type { TimedRun } from './qualifying.ts';
 import { contact, packParts, partsSlow, slowed, whole, type Parts } from './damage.ts';
 import { canLeanOn, leanings, leanInto, startLeaning, type Leaning } from './lean.ts';
 import { driveInPit, pitLoss, stops, wantsRepair } from './pits.ts';
-import { slideAlong, slides, type Sliding } from './slides.ts';
+import { scrubbed, slideAlong, slides, type Sliding } from './slides.ts';
 import { driving, inFinale, lifts, mapEnergy, opening, toPassing, CALLS, PLANS, rolling, useEnergy, type EnergyCall, type EnergyMap, type EnergyPlan } from './energy.ts';
 
 const { vehicle, asphalt, knobs, paceSpread } = config;
@@ -199,7 +199,7 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
   drive(race, car, target) {
     if (car.finished) return;
     if (car.path === 'pit') return driveInPit(race, car, target);
-    target.v *= 1 - partsSlow(car.ext.parts);
+    target.v *= (1 - partsSlow(car.ext.parts)) * scrubbed(race, car);
     leanInto(car, target);
     // With a car beside it, a driver keeps to its own part of the road, and the inside of a bend is the slower way round.
     pullOut(race, car);

@@ -10,7 +10,7 @@ import { createRace, createRaceContext, dmath, step, TICK, type Car, type DriveT
 import config from '../../config/street.json' with { type: 'json' };
 import { partsSlow } from './damage.ts';
 import { alone } from './energy.ts';
-import { slideAlong, slides } from './slides.ts';
+import { scrubbed, slideAlong, slides } from './slides.ts';
 import { street, type StreetCar, type StreetRace } from './index.ts';
 
 const numbers = config.qualifying;
@@ -174,7 +174,7 @@ export const qualifying: RulesPlugin<StreetCar, StreetRace> = {
     if (car.parked) target.v = 0;
     // Flat out in clean air, as the leader of a race is.
     else {
-      target.v = Math.min(target.v * (1 - partsSlow(car.ext.parts)), alone(car.v));
+      target.v = Math.min(target.v * (1 - partsSlow(car.ext.parts)) * scrubbed(race, car), alone(car.v));
       slideAlong(race, car, target);
     }
   },
