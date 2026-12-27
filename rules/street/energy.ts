@@ -195,12 +195,13 @@ export function mapEnergy(line: RacingLine, laps: number): EnergyMap {
   const loses: number[] = [];
   let whole = 0;
   for (let k = 0; k <= 10; k++) {
-    let seconds = 0;
-    for (let lift = 0; lift <= numbers.longestLift; lift += numbers.liftStep) {
-      const driven = paperLap(line, zones, lift, undefined, numbers.racePower, k * SLOWER);
-      seconds = driven.seconds;
-      if (driven.used * numbers.paper * laps <= battery) break;
-    }
+    // Longer lifts take less: the shortest one that fits is found by halves, to the step the drivers lift by.
+    const drive = (lift: number) => paperLap(line, zones, lift, undefined, numbers.racePower, k * SLOWER);
+    const fits = (lift: number) => drive(lift).used * numbers.paper * laps <= battery;
+    let [low, high] = [0, numbers.longestLift];
+    if (fits(low)) high = low;
+    else if (fits(high)) while (high - low > numbers.liftStep) fits((low + high) / 2) ? (high = (low + high) / 2) : (low = (low + high) / 2);
+    const seconds = drive(high).seconds;
     if (k === 0) whole = seconds;
     loses.push(seconds - whole);
   }
@@ -278,7 +279,7 @@ export function useEnergy(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>
   // A knock changes the speed at once, and isn't the motor's work.
   if (Math.abs(push) < 40) {
     const used = cost(push + drag(car.v, e.tow) + climbAt(car), car.v);
-    e.energy -= ((used > 0 ? used * e.uses : used) * car.v * TICK) / map.battery;
+    e.energy -= (used * e.uses * car.v * TICK) / map.battery;
   }
   if (e.energy <= 0) {
     e.energy = 0;

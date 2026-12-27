@@ -101,7 +101,7 @@ function aside(race: R, car: C, lane: Lane): void {
 export const qualifying: RulesPlugin<StreetCar, StreetRace> = {
   ...street,
   id: 'voltx-street-qualifying',
-  version: '4',
+  version: '5',
   // On the limit, and with nobody to follow: more goes wrong than in a race.
   knobs: { ...street.knobs, mistakeRate: numbers.mistakeRate },
   // The pit lane is only where they start from: nobody comes back in.

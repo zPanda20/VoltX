@@ -136,6 +136,9 @@ const median = (list: number[]) => list.sort((a, b) => a - b)[list.length >> 1] 
 /** What ends a clean lap for the cars it names. */
 const UNCLEAN = new Set(['mistake', 'spin', 'contact', 'barrier', 'damage', 'puncture', 'failure', 'lean', 'lean-over', 'pit-in', 'pit-out', 'empty']);
 
+/** After these a car is not whole until it has been to the pits. */
+const HURTS = new Set(['damage', 'puncture', 'failure', 'empty']);
+
 /**
  * A lap flat out at race power by a middling driver alone on the road: no lifting, and a battery that never runs low.
  * What a clean race lap is held against.
@@ -166,8 +169,10 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
   const hitAt = race.cars.map(() => -99);
   const cameIn = race.cars.map(() => 0);
   const lane: number[] = [];
-  const crossed = race.cars.map(() => 0);
-  const dirty = race.cars.map(() => true);
+  // Every car's laps count, not only the leader's: the engine sends `lap` only for the car in front, so they are read from `lapTimes`.
+  const dirty = race.cars.map(() => false);
+  const hurt = race.cars.map(() => false);
+  const timed = race.cars.map(() => 0);
   const clean: number[] = [];
   let secondLap = Infinity;
   const start = { beside: -1, moved: 0 };
@@ -175,15 +180,22 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
   const count = { overtakes: 0, leads: 0, lateOvertakes: 0, lateLeads: 0, easy: 0, early: 0, side: 0, other: 0, spins: 0, out: 0, retired: 0, empty: 0, leans: 0, gained: 0, cost: 0, touched: 0, touchGained: 0, broken: 0, stops: 0 };
   // Twenty minutes is far longer than it takes.
   while (!race.finished && race.tick < TICKS * 60 * 20) {
+    for (const car of race.cars) {
+      if (car.lapTimes.length === timed[car.idx]) continue;
+      timed[car.idx] = car.lapTimes.length;
+      // Not the lap from the grid.
+      if (timed[car.idx]! > 1 && !dirty[car.idx] && !hurt[car.idx]) clean.push(car.lapTimes[timed[car.idx]! - 1]!);
+      dirty[car.idx] = false;
+    }
     for (const e of step(race).events) {
       if (e.type === 'lap' && e.value === 2) secondLap = e.t;
-      if (UNCLEAN.has(e.type)) for (const c of e.cars) dirty[c] = true;
-      if (e.type === 'lap') {
-        const c = e.cars[0]!;
-        if (!dirty[c] && e.value! > 2) clean.push(e.t - crossed[c]!);
-        crossed[c] = e.t;
-        dirty[c] = false;
-      }
+      if (UNCLEAN.has(e.type))
+        for (const c of e.cars) {
+          dirty[c] = true;
+          // A car that is damaged or empty has no clean lap until it has been to the pits.
+          if (HURTS.has(e.type)) hurt[c] = true;
+          if (e.type === 'pit-out') hurt[c] = false;
+        }
       // An overtake is only reported once it has held for a while.
       if (e.type === 'overtake' && e.t >= secondLap) {
         count.overtakes++;
