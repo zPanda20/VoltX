@@ -4,6 +4,7 @@ import { DIRECTOR, LiveDirector, type CameraSpot, type DirectorConfig, type Shot
 import { AdaptiveResolution, CameraRig, CarField, createStage, Effects, RaceCar, type CarTemplate, type Stage } from 'race-manager-3d-engine/render';
 import { DamageView, type CarParts } from '../../assets/cars/damage.ts';
 import { makeOf } from '../../data/makes.ts';
+import { outfit } from '../../liveries/outfit.ts';
 import type { Scene } from '../../tracks/scenery/monaco.ts';
 import type { Chassis } from '../../assets/cars/cars.ts';
 import { loadChassis, loadPieces } from '../../shared/cars.ts';
@@ -83,8 +84,7 @@ export class Picture {
     const cars = await Promise.all(
       setup.entries.map(async ({ driver }, i) => {
         const car = new RaceCar(this.templates.get(chassisOf(i))!);
-        const [paint, paint2] = makeOf(driver.team).colors;
-        await car.applyLivery({ paint, paint2 });
+        await car.applyLivery(outfit(driver.team, driver.number));
         car.setNumber(driver.number);
         return car;
       }),

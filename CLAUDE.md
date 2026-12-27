@@ -23,7 +23,7 @@ A browser racing manager for quick, small electric single-seaters on tight stree
 | Not in the first version | Online multiplayer. Money and car upgrades. |
 | Names | Mix of real and fictional, as in RallyX. All fictional when merged into Parc Fermé. |
 | Chassis | Spark, Lola, Dallara. Same size, similar design, clearly distinct. |
-| Powertrain makes | Renault, Audi, Jaguar, DS, Mahindra, NIO, Venturi, BMW (real); Arclight, Raijin, Norrsken, Cobre (fictional). One team each. |
+| Powertrain makes | Renault, Audi, Jaguar, DS, Mahindra, NIO, Venturi, BMW, Dragon (real); Arclight, Norrsken, Cobre (fictional). One team each. |
 | Garage only | Porsche, Nissan, Mercedes, Maserati, BYD, Lotus. |
 | Tracks | Mix of real and invented. |
 
@@ -70,7 +70,7 @@ A browser racing manager for quick, small electric single-seaters on tight stree
 
 - Maker names, badges and colors live in `data/makes.json`, each real one with a stand-in. One setting swaps them all.
 - No real name in code, model node names or track data.
-- Liveries never carry a maker's badge or name; the game adds badges. A livery built around a real brand needs a fictional version.
+- A livery may carry its maker's badge and name, and is then worn only with the real names; otherwise the game adds badges. A livery built around a real brand needs a fictional version.
 - Liveries belong to the team's seat. Helmets belong to the driver.
 
 | Real | Stand-in | Real | Stand-in |
@@ -83,7 +83,7 @@ A browser racing manager for quick, small electric single-seaters on tight stree
 | Jaguar | Ashcombe* | Maserati | Valdoro* |
 | DS | Orsay | BYD | Haiyan |
 | Mahindra | Vayu | Lotus | Thornby |
-| NIO | Yunfeng | | |
+| NIO | Yunfeng | Dragon | Wyvern |
 
 \* Already a marque in `zPanda20/Low-Poly-Car-Gen`; reuse its colors. Stand-ins are Default and not trademark checked.
 

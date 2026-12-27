@@ -17,5 +17,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["assets", "data", "rules", "shared", "src", "scripts", "tests", "vite.config.ts"]
+  "include": ["assets", "data", "liveries", "rules", "shared", "src", "scripts", "tests", "vite.config.ts"]
 }

@@ -53,11 +53,12 @@ test('side by side, each car keeps to its own part of the road, and the start br
   let close = 0;
   let broken = 0;
   let retired = 0;
-  const SEEDS = 6;
+  // One start may break five cars and the next five none, so it takes a good many to say.
+  const SEEDS = 24;
   for (let seed = 1; seed <= SEEDS; seed++) {
     const race = away(seed, 25, (race) => {
       for (const car of race.cars) {
-        if (car.state !== 'drive' || car.ext.battle.foe < 0 || car.mistakeTimer > 0) continue;
+        if (car.state !== 'drive' || car.ext.battle.foe < 0 || car.ext.slide) continue;
         assert.ok(Math.abs(car.d) <= half(race, car) + 0.05, `car ${car.idx} is ${car.d} m across a road of ${half(race, car)} at ${race.t} s`);
         const foe = race.cars[car.ext.battle.foe]!;
         pairs++;

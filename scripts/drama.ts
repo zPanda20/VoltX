@@ -230,7 +230,7 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
       if (at[i] === undefined && c.progress >= mark && race.racing(c)) at[i] = race.t;
       // Looked at ten times a second: from one step to the next the speed wobbles a little.
       if (race.tick % LOOK) return;
-      if (c.state === 'spin' || c.mistakeTimer > 0) troubleAt[i] = race.t;
+      if (c.state === 'spin' || c.ext.slide) troubleAt[i] = race.t;
       const slowing = ((speed[i]! - c.v) * TICKS) / LOOK;
       speed[i] = c.v;
       const run = coast[i]!;
@@ -242,7 +242,7 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
             lifts.push(run.metres);
             losses.push(run.lost);
           }
-          if (clearRoad(race, i) && c.mistakeTimer <= 0 && race.t - hitAt[i]! > 3 && race.baseSpeed(c) > c.v + 5) count.early++;
+          if (clearRoad(race, i) && !c.ext.slide && race.t - hitAt[i]! > 3 && race.baseSpeed(c) > c.v + 5) count.early++;
         }
         run.braking = true;
       } else if (slowing > 0.2) {
@@ -329,7 +329,7 @@ function report(races: RaceNumbers[], compared: RaceNumbers[], flat: number) {
     [`Cars out of their grid place ${START} s after the lights`, '', avg('moved').toFixed(1), null],
     ['Cars side by side at any moment, from lap 2 on', '', avg('beside').toFixed(1), null],
     ['Off power before a braking zone', '30 m or more', `${avg('lift').toFixed(0)} m`, avg('lift') >= 30],
-    ['A clean race lap against a lap flat out, over a full race distance', asked === 'monaco' ? '110 to 160 s' : '', `${lost.toFixed(0)} s (${(lost / fullRace).toFixed(2)} s a lap of ${flat.toFixed(1)} s, ${fullRace.toFixed(0)} laps)`, asked === 'monaco' ? lost >= 110 && lost <= 160 : null],
+    ['A clean race lap against a lap flat out, over a full race distance', asked === 'monaco' ? '120 to 160 s' : '', `${lost.toFixed(0)} s (${(lost / fullRace).toFixed(2)} s a lap of ${flat.toFixed(1)} s, ${fullRace.toFixed(0)} laps)`, asked === 'monaco' ? lost >= 120 && lost <= 160 : null],
     ['The same, before every braking zone', '', `${avg('liftAll').toFixed(0)} m`, null],
     ['Braking on a clear road without a corner', '', avg('early').toFixed(1), null],
     ['Overtakes on cars in trouble', '', avg('easy').toFixed(1), null],

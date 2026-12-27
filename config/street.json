@@ -9,7 +9,7 @@
   },
   "paceSpread": 0.015,
   "energy": {
-    "usable": 38.5, "raceKm": 100, "thirst": 0.655, "paper": 1.04, "leastSaving": 0.03, "racePower": 300, "qualifyingPower": 350, "dragArea": 1.1, "regenPower": 600, "reserve": 0.006, "keep": 0.4, "planLean": 0.08,
+    "usable": 38.5, "raceKm": 100, "thirst": 0.665, "paper": 1.04, "leastSaving": 0.03, "racePower": 300, "qualifyingPower": 350, "dragArea": 1.1, "regenPower": 600, "reserve": 0.015, "keep": 0.4, "planLean": 0.12,
     "ease": 0.4, "chase": 0.5, "chaseUnder": 0.4, "losing": 40, "most": 0.1,
     "finale": 1.3, "finaleSpare": -0.25, "finaleLift": 0,
     "trainGap": 0.25, "trainRoom": 6.2, "closing": 0.15, "opens": 0.5, "chain": 0.3,
@@ -17,10 +17,15 @@
     "rolling": 0.2, "towSaving": 0.7, "towReach": 30, "towFor": 1, "towWide": 3, "form": 0.05, "callKeeps": 0.15, "keepFor": 2, "attackLift": 0.1, "regen": 0.6,
     "zoneDrop": 6, "liftStep": 20, "leastLift": 50, "longestLift": 400, "liftFrom": 35, "liftFull": 55, "liftShare": 0.6, "liftAbove": 0.3, "opening": 12
   },
-  "battle": { "alongside": 6, "across": 1.4, "room": 2.6, "tighter": 0.8, "nerve": 0.02, "cornerLeast": 0.85, "cornerMost": 1.15, "beaten": 3.6, "gaining": 0.5, "answerFor": 15, "answerFrom": 16 },
+  "battle": { "alongside": 6, "across": 1.4, "room": 2.6, "tighter": 0.8, "nerve": 0.02, "cornerLeast": 0.85, "cornerMost": 1.15, "beaten": 3.6, "gaining": 0.5, "answerFor": 15, "answerFrom": 16, "pullOut": 0.75, "pullHold": 0.35, "flicks": 0.35 },
   "lean": {
     "perSecond": 0.5, "room": 1.2, "overlap": 0.8, "by": 0.8, "touch": 0.35, "longest": 2.5, "settle": 5, "pause": 6,
     "works": 0.65, "backfires": 0.3, "wall": 0.3, "knock": 0.9, "loss": 0.12
+  },
+  "slides": {
+    "soft": 1.8, "hard": 3.6, "twitch": 0.08, "bigFrom": 0.5, "bigTo": 0.8, "metres": 2.5, "metresHard": 4.5, "quick": 0.3, "slowsAfter": 0.2,
+    "lost": 0.3, "losesAfter": 0.45, "spinFrom": 3, "spinTo": 4.5, "outward": 4, "wallBreaks": 0.3,
+    "mistakeTail": 0.5, "mistakeAfter": 0.6, "mistakeFrom": 0.4, "mistakeTo": 0.65, "apexWithin": 80, "wideFor": 2.5, "near": 0.4, "backAfter": 0.3
   },
   "damage": {
     "ends": 0.4, "side": 0.4, "victim": 0.7, "bends": 5, "breaks": 8, "retires": 16, "lame": 0.015,
@@ -29,7 +34,7 @@
   },
   "pit": { "speed": 16.7, "stand": 2, "wonBack": 0.2, "decideAt": 250, "lineUpAt": 120 },
   "race": { "laps": 8 },
-  "qualifying": { "groups": 4, "shootout": 6, "outLaps": 1, "gap": 6, "shootoutGap": 12, "lineAt": 2, "lineGap": 7, "lineWithin": 90, "green": 2, "runUp": 800, "push": 1.2 },
+  "qualifying": { "groups": 4, "shootout": 6, "outLaps": 1, "gap": 6, "shootoutGap": 12, "lineAt": 2, "lineGap": 7, "lineWithin": 90, "green": 2, "runUp": 800, "push": 1.2, "mistakeRate": 0.006 },
   "knobs": {
     "startHold": 2.5, "lapVariation": 0.003, "mistakeRate": 0.002, "mistakeSpeedLoss": 0.1, "mistakeSpinShare": 0.05,
     "overtakeAttemptPerSecond": 3, "defendChance": 0.4, "slipstream": 0,
