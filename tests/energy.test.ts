@@ -170,7 +170,10 @@ test('the rules never slow a car harder than rolling does', () => {
       looked++;
       // Knocked by a hip check, a driver brakes to catch the car. No other slide may.
       const { slide } = car.ext;
-      if (slide?.hit && race.t >= slide.slowsFrom && race.t < slide.slowsTo) return void knocked++;
+      if (slide?.hit && race.t >= slide.slowsFrom && race.t < slide.slowsTo) {
+        assert.ok(slide.loss <= config.lean.loss * 1.3, `car ${car.idx} brakes by ${slide.loss} after a hit`);
+        return void knocked++;
+      }
       // Its own mistake costs a share of what the corner allows.
       const scrubs = slide && !slide.hit ? 1 - slide.loss : 1;
       assert.ok(scrubs >= 1 - config.knobs.mistakeSpeedLoss, `car ${car.idx} loses ${slide?.loss} of its speed by a mistake`);

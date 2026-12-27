@@ -23,7 +23,7 @@
     "works": 0.65, "backfires": 0.3, "wall": 0.3, "knock": 0.9, "loss": 0.12
   },
   "slides": {
-    "soft": 1.8, "hard": 3.6, "twitch": 0.08, "bigFrom": 0.5, "bigTo": 0.8, "metres": 2.5, "metresHard": 4.5, "quick": 0.3, "slowsAfter": 0.2,
+    "soft": 1.7, "hard": 2.95, "twitch": 0.08, "bigFrom": 0.5, "bigTo": 0.8, "atWall": 0.12, "metres": 2.5, "metresHard": 4.5, "quick": 0.3, "slowsAfter": 0.2,
     "lost": 0.3, "losesAfter": 0.45, "spinFrom": 3, "spinTo": 4.5, "outward": 4, "wallBreaks": 0.3,
     "mistakeTail": 0.5, "mistakeAfter": 0.6, "mistakeFrom": 0.4, "mistakeTo": 0.65, "apexWithin": 80, "wideFor": 2.5, "near": 0.4, "backAfter": 0.3
   },
