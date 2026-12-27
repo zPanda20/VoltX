@@ -8,7 +8,11 @@
 - Bern (2019), from Parc Fermé. 24 cars pit, stop in their boxes and finish (with the throwaway stop rule, seed 2).
   Across other seeds an odd car retires from contact, as at Monaco and Tempelhof.
 
+- Parc Fermé's 11 other E-Prix circuits (`tracks/parc.ts`). Each builds, 24 cars race it, and every TV camera was looked at.
+
 ## Left
+- The 11 are not in the page's menu until Broadcast and then Core apply the patches in `docs/requests/tracks.md`.
+- Long Beach is not copied: Parc Fermé has the current IndyCar lap, not the Formula E one.
 - 60 frames per second on a laptop is not measured. The cloud machine has no graphics card. In the page's own count, a frame is about
   175 to 235 thousand triangles at Monaco and 345 to 440 thousand at Tempelhof and 214 to 442 thousand at Bern.
 - The page doesn't offer Bern yet: `docs/requests/tracks.md` has the patch for Core.
