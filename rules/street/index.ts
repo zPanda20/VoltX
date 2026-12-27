@@ -9,6 +9,7 @@
 import { drawStart, TICK, type Car, type Race, type RulesPlugin } from 'race-manager-3d-engine';
 import config from '../../config/street.json' with { type: 'json' };
 import { battle, beside, findBattles, inLaneAhead, newBattling, type Battling } from './battle.ts';
+import type { TimedRun } from './qualifying.ts';
 import { contact, packParts, partsSlow, slowed, whole, type Parts } from './damage.ts';
 import { canLeanOn, leanings, leanInto, startLeaning, type Leaning } from './lean.ts';
 import { driveInPit, pitLoss, stops, wantsRepair } from './pits.ts';
@@ -56,8 +57,8 @@ export interface StreetCar {
   /** Seconds left standing in the box, or null before the stop. */
   stop: number | null;
   stops: number;
-  /** In qualifying only: when it leaves (s after the lights), and its timed lap (s) once it has one. */
-  timed?: { release: number; out: boolean; from: number | null; lap: number | null };
+  /** In qualifying only: its run, from the pit box to the end of its timed lap. */
+  timed?: TimedRun;
 }
 /** State per race. */
 export interface StreetRace {

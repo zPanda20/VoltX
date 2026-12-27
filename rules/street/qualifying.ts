@@ -1,57 +1,158 @@
 /**
  * Qualifying: groups, then a shootout for the quickest (CLAUDE.md, Default). Every session is an ordinary race of the
- * engine with these rules: the cars stand on the grid, leave one after the other, drive an out lap and one timed lap
- * flat out. No energy is counted and nobody pits. What breaks stays broken for the lap.
+ * engine with these rules: the cars wait in the pit lane, each in a box, line up at the pit exit, are sent out one
+ * after the other, and drive an out lap and one timed lap flat out. No energy is counted and nobody comes back in.
+ * What breaks stays broken for the lap.
  *
  * `sessions` says what comes next, so a page shows one session after the other and hands the results back.
  */
-import { createRace, createRaceContext, step, type Entry, type Race, type RaceEvent, type RaceSetup, type RulesPlugin, type Track } from 'race-manager-3d-engine';
+import { createRace, createRaceContext, dmath, step, TICK, type Car, type DriveTarget, type Entry, type Race, type RaceEvent, type RaceSetup, type RulesPlugin, type Track } from 'race-manager-3d-engine';
 import config from '../../config/street.json' with { type: 'json' };
 import { partsSlow } from './damage.ts';
 import { alone } from './energy.ts';
 import { street, type StreetCar, type StreetRace } from './index.ts';
 
 const numbers = config.qualifying;
+const { vehicle, pit } = config;
 
 type R = Race<StreetCar, StreetRace>;
+type C = Car<StreetCar>;
 
-/** The lap that counts, from the line to the line (m of progress). `outLaps` is a whole number. */
-const timedFrom = (race: R): number => numbers.outLaps * race.lapLength;
+/** A car's run in a session. */
+export interface TimedRun {
+  /** When it is sent out: seconds after the pit exit opens (after the lights, on a track without a pit lane). */
+  release: number;
+  /** Its place in the line at the pit exit, 0 at the front. */
+  place: number;
+  /** Where it waits in the pit lane (m along it), or null on a track without one: then it waits on the grid. */
+  box: number | null;
+  /** The moment it is sent out (s of the session), once the line has formed. */
+  at: number | null;
+  out: boolean;
+  /** Its laps as it came out on the lap: the out lap and the timed lap are counted from there. */
+  joined: number | null;
+  /** When its timed lap began, and the lap (s) once it has one. */
+  from: number | null;
+  lap: number | null;
+}
+
+interface Lane {
+  boxes: { from: number; spacing: number; side: number; count: number };
+  /** The line at the pit exit, where the speed limit ends: the cars line up behind it. */
+  exit: number;
+}
+/** The pit lane, if the track has one with boxes. */
+function laneOf(track: Track): Lane | null {
+  const { pitBoxes, pitLimit } = (track.def.data ?? {}) as { pitBoxes?: Lane['boxes']; pitLimit?: { to: number } };
+  return track.branch('pit') && pitBoxes && pitLimit ? { boxes: pitBoxes, exit: pitLimit.to } : null;
+}
+
+const run = (car: C): TimedRun => car.ext.timed!;
+/** Still in the pit lane, in its box or in the line. One that broke down there no longer counts. */
+const waiting = (car: C): boolean => car.path === 'pit' && !run(car).out && car.state !== 'retired';
+const left = (car: C): boolean => car.s > run(car).box! + 1;
+/** Where it stops in the line: the first at the exit, the others behind those still waiting. */
+const slot = (race: R, car: C, lane: Lane): number =>
+  lane.exit - numbers.lineAt - race.cars.filter((c) => waiting(c) && run(c).place < run(car).place).length * numbers.lineGap;
+
+/** Before the first step: from the grid, where the engine puts every car, into its box. */
+function intoBox(race: R, car: C, lane: Lane): void {
+  const path = race.track.paths.pit!;
+  const s = run(car).box!;
+  const [x, z] = path.pointAt(s, lane.boxes.side);
+  const { tx, tz } = path.sample(s);
+  Object.assign(car, { path: 'pit', s, d: lane.boxes.side, x, z, yaw: dmath.atan2(tx, tz), tx, tz, i: path.indexAt(s) });
+}
+
+/** In the pit lane: out of the box in the order of the line, up to the exit, and away when it is sent. */
+function driveInLane(race: R, car: C, target: DriveTarget, lane: Lane): void {
+  const timed = run(car);
+  target.v = Math.min(target.v, pit.speed);
+  // A car that broke down in the lane is pushed to the side (see `aside`): wait behind it until it is out of the way.
+  const blocked = race.cars.some((c) => inTheWay(c, lane) && c.s > car.s && c.s < car.s + vehicle.length + 4);
+  if (blocked) target.v = 0;
+  if (timed.out) return;
+  // Standing in the box or in the line is no jam.
+  car.parked = true;
+  target.follow = false;
+  // Out of the box once those ahead of it in the line are on their way and in front of it.
+  const clear = race.cars.every((c) => run(c).place >= timed.place || !waiting(c) || (left(c) && c.s > car.s + vehicle.length + 2));
+  if (!left(car) && !clear) {
+    target.v = 0;
+    target.d = lane.boxes.side;
+    return;
+  }
+  const to = slot(race, car, lane);
+  target.d = 0;
+  target.v = car.s > to - 0.3 ? 0 : Math.min(target.v, Math.max(1.5, race.brakingSpeed(car, to - car.s)));
+}
+
+/** Broken down in the pit lane and not yet at its side. */
+const inTheWay = (car: C, lane: Lane): boolean => car.state === 'retired' && car.path === 'pit' && Math.abs(car.d - lane.boxes.side) > 0.1;
+/** The marshals push a car that broke down in the pit lane to the side where the boxes are, at walking pace. */
+function aside(race: R, car: C, lane: Lane): void {
+  const { side } = lane.boxes;
+  const d = car.d + Math.sign(side - car.d) * Math.min(Math.abs(side - car.d), numbers.push * TICK);
+  const [x, z] = race.track.paths.pit!.pointAt(car.s, d);
+  Object.assign(car, { d, x, z });
+}
 
 export const qualifying: RulesPlugin<StreetCar, StreetRace> = {
   ...street,
   id: 'voltx-street-qualifying',
-  version: '1',
-  branches: {},
-  takeBranch: undefined,
+  version: '3',
+  // The pit lane is only where they start from: nobody comes back in.
+  takeBranch: () => false,
   onBranchIn: undefined,
   onBranchOut: undefined,
 
   setupCar(ctx) {
     const car = street.setupCar(ctx);
     const release = (ctx.entry.calls as { release?: unknown } | undefined)?.release;
-    car.ext.timed = { release: typeof release === 'number' ? release : ctx.index * numbers.gap, out: false, from: null, lap: null };
+    car.ext.timed = { release: typeof release === 'number' ? release : ctx.index * numbers.gap, place: ctx.index, box: null, at: null, out: false, joined: null, from: null, lap: null };
     return car;
   },
 
+  afterMove(race, car, dt) {
+    if (dt > 0) return;
+    const lane = laneOf(race.track);
+    const timed = run(car);
+    // On the grid it has the lap from the lights to the line behind it when it comes by the first time.
+    if (!lane) return void Object.assign(timed, { at: race.startTime + timed.release, joined: 1 });
+    // The first of the line has the box nearest the exit, so they all drive off at once and nobody is in anybody's way.
+    // With more cars than boxes, the rest stand behind the others.
+    const boxes = Math.min(lane.boxes.count, race.cars.length);
+    timed.box = lane.boxes.from + (boxes - 1 - (timed.place % boxes)) * lane.boxes.spacing - Math.floor(timed.place / boxes) * (vehicle.length + 1.2);
+    intoBox(race, car, lane);
+  },
+
   beforeTick(race) {
+    const lane = laneOf(race.track);
+    // The exit opens when everyone stands in the line (or after a while, should one never get there).
+    if (lane && race.cars.every((car) => run(car).at === null)) {
+      const formed = race.cars.every((car) => !race.racing(car) || (car.v < 0.2 && car.s > slot(race, car, lane) - 1));
+      if (formed || race.t > race.startTime + numbers.lineWithin) for (const car of race.cars) run(car).at = race.t + numbers.green + run(car).release;
+    }
     for (const car of race.cars) {
-      const timed = car.ext.timed!;
+      const timed = run(car);
       car.ext.rolled = 0;
-      if (!timed.out && race.t >= race.startTime + timed.release) {
+      if (lane && inTheWay(car, lane)) aside(race, car, lane);
+      if (!timed.out && timed.at !== null && race.t >= timed.at) {
         timed.out = true;
+        car.parked = false;
         race.event('out', [car.idx]);
       }
       // Not `race.racing`: the engine has the car finished in the step in which it crosses the line.
-      if (timed.lap !== null || car.state === 'retired') continue;
-      // The line is crossed between two steps: count back to the moment.
-      const crossed = (at: number) => race.t - (car.progress - at) / Math.max(1, car.v);
-      const from = timedFrom(race);
-      if (timed.from === null && car.progress >= from) timed.from = crossed(from);
-      if (timed.from !== null && car.progress >= from + race.lapLength) {
-        // The engine holds a finished car's progress at the line. `s` is still its metres past it.
-        const end = car.finished ? race.t - car.s / Math.max(1, car.v) : crossed(from + race.lapLength);
-        timed.lap = Math.round((end - timed.from) * 1000) / 1000;
+      if (timed.lap !== null || car.state === 'retired' || car.path !== 'main') continue;
+      // Where the pit lane ends just before the line, the first time over it is too slow to start a lap from.
+      if (timed.joined === null) timed.joined = car.lap + (race.lapLength - car.s < numbers.runUp ? 1 : 0);
+      // The line is crossed between two steps: count back to the moment. `s` is the car's metres past it.
+      const crossed = race.t - car.s / Math.max(1, car.v);
+      if (timed.from === null && car.lap >= timed.joined + numbers.outLaps) {
+        timed.from = crossed;
+        race.event('lap-start', [car.idx]);
+      } else if (timed.from !== null && (car.finished || car.lap > timed.joined + numbers.outLaps)) {
+        timed.lap = Math.round((crossed - timed.from) * 1000) / 1000;
         race.event('lap-time', [car.idx], timed.lap);
       }
     }
@@ -59,19 +160,23 @@ export const qualifying: RulesPlugin<StreetCar, StreetRace> = {
 
   command: () => 'no calls in qualifying',
 
-  drive(_race, car, target) {
+  drive(race, car, target) {
     if (car.finished) return;
-    // Waiting for its turn. `parked` tells the engine that this is no jam.
-    car.parked = !car.ext.timed!.out;
+    const timed = run(car);
+    const lane = laneOf(race.track);
+    if (car.path === 'pit' && lane) return driveInLane(race, car, target, lane);
+    // Waiting on the grid for its turn. `parked` tells the engine that this is no jam.
+    car.parked = !timed.out;
     if (car.parked) target.v = 0;
     // Flat out in clean air, as the leader of a race is.
     else target.v = Math.min(target.v * (1 - partsSlow(car.ext.parts)), alone(car.v));
   },
-  // A car on its out lap lets a car on its timed lap by; otherwise they leave each other alone.
-  mayPass: (_race, car, other) => other.state !== 'drive' || (car.ext.timed!.from !== null && other.ext.timed!.from === null),
-  result: (_race, car) => ({ lap: car.ext.timed!.lap, parts: car.ext.parts }),
-  // The engine asks as the car crosses the line, a step before its lap is worked out here.
-  isFinished: (_race, car) => car.ext.timed!.lap !== null || car.lap >= numbers.outLaps + 1,
+  // Nobody passes in the pit lane. A car on its out lap lets a car on its timed lap by; otherwise they leave each other alone.
+  mayPass: (_race, car, other) => car.path !== 'pit' && (other.state !== 'drive' || (run(car).from !== null && run(other).from === null)),
+  result: (_race, car) => ({ lap: run(car).lap, parts: car.ext.parts }),
+  // The engine asks as a car crosses the line with a lap behind it, a step before the lap is worked out here:
+  // the out lap's end comes before `from` is set, the timed lap's end after.
+  isFinished: (_race, car) => run(car).lap !== null || run(car).from !== null,
 };
 
 /** One car's lap in a session. */
@@ -215,22 +320,24 @@ export interface TimedStanding {
   lap: number | null;
   /** Seconds behind the quickest lap, or null. */
   gap: number | null;
-  /** waiting on the grid, on its out lap or timed lap, done, or stopped: out of the session without a lap. */
+  /** waiting in its box or in the line at the pit exit, on its out lap or timed lap, done, or stopped: out of the session without a lap. */
   state: 'waiting' | 'out' | 'timed' | 'done' | 'stopped';
 }
 
 /**
  * The order of a timed session at time `t`, from its events and what the cars have driven: works on a finished
- * timeline and on one that is still running. `progress` gives each car's metres at `t` (the engine's `sampleCar`).
+ * timeline and on one that is still running. The last two arguments are no longer used.
  */
-export function timedStandings(events: readonly RaceEvent[], cars: number, t: number, lapLength: number, progress: (car: number) => number): TimedStanding[] {
+export function timedStandings(events: readonly RaceEvent[], cars: number, t: number, _lapLength?: number, _progress?: (car: number) => number): TimedStanding[] {
   const lap: (number | null)[] = Array.from({ length: cars }, () => null);
   const out = Array.from({ length: cars }, () => false);
   const stopped = Array.from({ length: cars }, () => false);
+  const flying = Array.from({ length: cars }, () => false);
   for (const e of events) {
     if (e.t > t) continue;
     if (e.type === 'lap-time') lap[e.cars[0]!] = e.value!;
     if (e.type === 'out') out[e.cars[0]!] = true;
+    if (e.type === 'lap-start') flying[e.cars[0]!] = true;
     if (e.type === 'failure' && e.note === 'retired') stopped[e.cars[0]!] = true;
   }
   const best = Math.min(...lap.map((time) => time ?? Infinity));
@@ -242,6 +349,6 @@ export function timedStandings(events: readonly RaceEvent[], cars: number, t: nu
       position: i + 1,
       lap: time,
       gap: time === null ? null : Math.round((time - best) * 1000) / 1000,
-      state: time !== null ? 'done' : stopped[car] ? 'stopped' : !out[car] ? 'waiting' : progress(car) >= numbers.outLaps * lapLength ? 'timed' : 'out',
+      state: time !== null ? 'done' : stopped[car] ? 'stopped' : !out[car] ? 'waiting' : flying[car] ? 'timed' : 'out',
     }));
 }

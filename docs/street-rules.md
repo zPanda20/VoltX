@@ -43,20 +43,24 @@ What the calls are worth over eight laps, from 8th and 17th on the grid, 100 rac
 - A saver loses one to four places in five laps and wins about two back in the last three. It ends 0.2 places behind holding at Monaco and 1.4 to 2.1 behind elsewhere, with 2 to 4% of the battery unused.
 - One car's finish swings by far more than these averages from race to race: the same car on twelve days finished between 3rd and 23rd whatever it was told. So a few races say nothing about a call.
 
-**Open:** Luke wants both to be possible strategies, attack early and save hard late, or save early and attack hard late. Both can be driven and neither is far off, but holding is still a little better except at Monaco. Luke accepted that for now (2026-12-27); they are tuned again with the call buttons, in milestone 3. The tests "saving first and attacking later beats holding" and "attacking first and saving later beats holding" are in `tests/energy.test.ts`, marked as not yet met. The other teams' drivers only hold for now.
+**Open:** Luke wants both to be possible strategies, attack early and save hard late, or save early and attack hard late. Both can be driven and neither is far off, but holding still ends 0.2 to 2.4 places ahead of them on every layout. Only attack three laps then hold beats holding, at Monaco, by 1.2. Luke accepted that for now (2026-12-27); they are tuned again with the call buttons, in milestone 3. The tests "saving first and attacking later beats holding" and "attacking first and saving later beats holding" are in `tests/energy.test.ts`, marked as not yet met. The other teams' drivers only hold for now.
 
 ## Qualifying
 
 Groups, then a shootout (CLAUDE.md, Default). The code is `rules/street/qualifying.ts`, the numbers are `qualifying` in the config.
 
 - The field is drawn into `groups` groups from the event's seed. Later that can be championship order.
-- Every session is an ordinary race of the engine with the plug-in `qualifying`: the cars stand on the grid and leave `gap` seconds apart, drive `outLaps` out lap and one timed lap from the line to the line, flat out. No energy is counted, nobody pits, and no calls are taken. A mistake costs the lap its time; a car that breaks down sets none.
+- Every session is an ordinary race of the engine with the plug-in `qualifying`. The cars begin in the pit lane, each in a box, the first to leave nearest the exit. They drive to the pit exit and line up behind its line (the end of the speed limit): the first `lineAt` m before it, the others `lineGap` m apart. When all stand there (or after `lineWithin` seconds) the exit opens: `green` seconds later the first is sent out and the others follow `gap` seconds apart, each moving up a place. Then comes the out lap to the line and one timed lap from the line to the line, flat out. No energy is counted, nobody comes back in, and no calls are taken. A mistake costs the lap its time; a car that breaks down sets none.
+- Where the pit lane ends less than `runUp` m before the line (Hong Kong, São Paulo), a car would cross it too slowly, so it drives a whole lap first.
+- The engine puts every car on the grid; the rules move it into its box before the first step. A track without a pit lane and boxes keeps the old way: the cars wait on the grid and leave `gap` seconds apart.
+- A car that breaks down in the pit lane no longer counts for the line. If it stands in the lane, the marshals push it to the side where the boxes are at `push` m/s, and the cars behind wait until it is out of the way.
+- Events for a page: `out` as a car is sent out of the pit lane, `lap-start` as its timed lap begins, `lap-time` with the lap.
 - A car on its out lap lets one on its timed lap by.
 - The `shootout` quickest cars of all groups run once more in one session, `shootoutGap` seconds apart, the quickest last.
 - The grid: the shootout's cars by their shootout lap, then the rest by their group lap. A car without a lap goes behind those with one. With fewer than two laps set there is no shootout.
 - `nextSession` gives one session after the other for a page to show, and `qualify` runs it all without a picture. `timedStandings` gives the order at any moment.
 
-How long it takes to watch: 20 minutes at Monaco (each group 3.9, the shootout 4.4), 17 at Bern, 15 at Tempelhof. Luke keeps the four groups; the broadcast view has speeds and a skip. `npm run drama` still races on the stand-in grid, in the order of the drivers' ratings.
+How long it takes to watch: 22 minutes at Monaco (each group 4.4, the shootout 4.9), 18 at Bern, 17 at Tempelhof; the 11 ePrix circuits take 15 to 22. Lining up takes about 20 seconds of each session. Luke keeps the four groups; the broadcast view has speeds and a skip. `npm run drama` still races on the stand-in grid, in the order of the drivers' ratings.
 
 ## Racing in a pack
 

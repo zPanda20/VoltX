@@ -29,7 +29,7 @@
   },
   "pit": { "speed": 16.7, "stand": 2, "wonBack": 0.2, "decideAt": 250, "lineUpAt": 120 },
   "race": { "laps": 8 },
-  "qualifying": { "groups": 4, "shootout": 6, "outLaps": 1, "gap": 6, "shootoutGap": 12 },
+  "qualifying": { "groups": 4, "shootout": 6, "outLaps": 1, "gap": 6, "shootoutGap": 12, "lineAt": 2, "lineGap": 7, "lineWithin": 90, "green": 2, "runUp": 800, "push": 1.2 },
   "knobs": {
     "startHold": 2.5, "lapVariation": 0.003, "mistakeRate": 0.002, "mistakeSpeedLoss": 0.1, "mistakeSpinShare": 0.05,
     "overtakeAttemptPerSecond": 3, "defendChance": 0.4, "slipstream": 0,
