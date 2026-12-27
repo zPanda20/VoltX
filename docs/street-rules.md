@@ -31,23 +31,24 @@ In the race a team gives each car one of three calls, with the command `energy`.
 - **Attack:** the driver forgets the plan. It lifts for only `attackLift` of what the plan wants, goes for every pass and stays on the power for it. Others let it by (`yieldFrom`). It ends with the finale: from there the car has to get home on what is left.
 - A driver lets a car go that has pulled out beside it with `yieldSpare` more in hand: fighting costs both of them energy.
 
-What the calls are worth over eight laps, from 8th and 17th on the grid, 100 races on each layout. The table is from rules version 11, before the starts and battles of version 12, and has not been measured again. The place is the average at the flag; hold is the car left alone.
+What the calls are worth over eight laps, from 8th and 17th on the grid. Monaco and Tempelhof are from rules version 14 (the real motor and the battery by distance), 80 races each; Bern and clockwise are still from version 11, 100 races, and have not been measured again. The place is the average at the flag; hold is the car left alone. Raw: `/mnt/project-files/pace-battery/final/calls/`.
 
-| Calls | Monaco | Bern | Tempelhof | Clockwise |
+| Calls | Monaco | Tempelhof | Bern (v11) | Clockwise (v11) |
 |---|---|---|---|---|
-| Hold | 12.9 | 13.0 | 12.3 | 12.6 |
-| Attack three laps, then hold | 11.7 | 14.7 | 13.8 | 13.1 |
-| Attack three laps, then save | 13.6 | 15.4 | 14.3 | 13.7 |
-| Save five laps, then attack | 13.1 | 15.1 | 13.7 | 14.3 |
-| Save all race | 13.7 | 15.6 | 13.8 | 14.7 |
-| Attack all race | 19.9 | 21.1 | 21.2 | 20.9 |
+| Hold | 13.9 | 12.8 | 13.0 | 12.6 |
+| Attack three laps, then hold | 14.6 | 14.8 | 14.7 | 13.1 |
+| Attack three laps, then save | 15.2 | 15.1 | 15.4 | 13.7 |
+| Save five laps, then attack | 12.8 | 14.0 | 15.1 | 14.3 |
+| Save all race | 14.0 | 13.7 | 15.6 | 14.7 |
+| Attack all race | 23.2 | 23.5 | 21.1 | 20.9 |
 
-- An attacking car gains places fast: after three laps it is 8th at Monaco and Tempelhof and 6th or 7th at Bern and clockwise, from 13th. Attacking all race it is 5th to 7th after six laps, and then the battery is empty, on lap 7 or 8 in 75 to 91 races of 100. It finishes near the back.
-- After three laps of attack the car is behind its plan, has to lift for longer and is passed again: it ends 1.2 places ahead of holding at Monaco and 0.5 to 1.7 behind elsewhere.
-- A saver loses one to four places in five laps and wins about two back in the last three. It ends 0.2 places behind holding at Monaco and 1.4 to 2.1 behind elsewhere, with 2 to 4% of the battery unused.
+- An attacking car gains places fast: after three laps it is 7th at Monaco and 8th at Tempelhof, from 13th. Attacking all race it is 5th or 6th after six laps, and then the battery is empty, at 6.6 laps in 79 races of 80.
+- **Three laps of attack now cost more than the rest of the race can save.** The battery asks every car to save about a third, and an attacker hardly lifts, so after three laps it is too far behind its plan: about half of these cars run dry on the last lap (39 and 43 of 80 holding after it, 35 and 44 saving after it), and they end 0.7 to 2.3 places behind holding. In version 11 it was 5 in 100, and at Monaco the car ended 1.2 places ahead.
+- Saving five laps and then attacking now pays at Monaco: 1.1 places ahead of holding (it was 0.2 behind). At Tempelhof it ends 1.2 behind, and 16 of 80 run dry on the last lap.
+- A saver loses about a place in five laps. Saving all race it ends 0.1 places behind holding at Monaco and 0.9 behind at Tempelhof, with 4 to 8% of the battery unused.
 - One car's finish swings by far more than these averages from race to race: the same car on twelve days finished between 3rd and 23rd whatever it was told. So a few races say nothing about a call.
 
-**Open:** Luke wants both to be possible strategies, attack early and save hard late, or save early and attack hard late. Both can be driven and neither is far off, but holding still ends 0.2 to 2.4 places ahead of them on every layout. Only attack three laps then hold beats holding, at Monaco, by 1.2. Luke accepted that for now (2026-12-27); they are tuned again with the call buttons, in milestone 3. The tests "saving first and attacking later beats holding" and "attacking first and saving later beats holding" are in `tests/energy.test.ts`, marked as not yet met. The other teams' drivers only hold for now.
+**Open:** Luke wants both to be possible strategies, attack early and save hard late, or save early and attack hard late. Save early and attack late works at Monaco now and not at Tempelhof. Attack early does not work anywhere: the attack is too thirsty for the smaller battery (`attackLift`, and how long a driver may attack). Luke accepted the strategies as they were for now (2026-12-27, before the real motor); they are tuned again with the call buttons, in milestone 3. The tests "saving first and attacking later beats holding" and "attacking first and saving later beats holding" are in `tests/energy.test.ts`, marked as not yet met. The other teams' drivers only hold for now.
 
 ## Qualifying
 
