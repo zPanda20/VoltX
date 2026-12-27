@@ -43,7 +43,7 @@ What the calls are worth over eight laps, from 8th and 17th on the grid, 100 rac
 - A saver loses one to four places in five laps and wins about two back in the last three. It ends 0.2 places behind holding at Monaco and 1.4 to 2.1 behind elsewhere, with 2 to 4% of the battery unused.
 - One car's finish swings by far more than these averages from race to race: the same car on twelve days finished between 3rd and 23rd whatever it was told. So a few races say nothing about a call.
 
-**Open:** Luke wants both to be possible strategies, attack early and save hard late, or save early and attack hard late. Both can be driven and neither is far off, but holding is still a little better except at Monaco. Luke accepted that for now (2026-12-27); they are tuned again with the call buttons, in milestone 3. The tests "saving first and attacking later beats holding" and "attacking first and saving later beats holding" are in `tests/energy.test.ts`, marked as not yet met. The other teams' drivers only hold for now.
+**Open:** Luke wants both to be possible strategies, attack early and save hard late, or save early and attack hard late. Both can be driven and neither is far off, but holding still ends 0.2 to 2.4 places ahead of them on every layout. Only attack three laps then hold beats holding, at Monaco, by 1.2. Luke accepted that for now (2026-12-27); they are tuned again with the call buttons, in milestone 3. The tests "saving first and attacking later beats holding" and "attacking first and saving later beats holding" are in `tests/energy.test.ts`, marked as not yet met. The other teams' drivers only hold for now.
 
 ## Qualifying
 
