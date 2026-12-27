@@ -12,7 +12,7 @@ A browser racing manager for quick, small electric single-seaters on tight stree
 
 | Topic | Decision |
 |---|---|
-| Home | A separate game first. Later an option inside Parc Fermé. |
+| Home | A separate game first. Later one of the series in Motorsport World (`zPanda20/Motorsport-World`), still called VoltX. |
 | Player | Runs a **team of two**: plan plus live calls, including letting one car past. Spectator mode is watch only. |
 | Car | Single-seater with covered wheels, original shape, in the spirit of Formula E's Gen2. |
 | Feel | Formula E's first several seasons: tight city tracks. |
@@ -21,7 +21,7 @@ A browser racing manager for quick, small electric single-seaters on tight stree
 | Series rules | Car swaps, pit boost (charging) and Attack Mode can each be turned on or off. |
 | Conditions | Full course yellow or safety car, rain and tire wear are all in the first playable version. |
 | Not in the first version | Online multiplayer. Money and car upgrades. |
-| Names | Mix of real and fictional, as in RallyX. All fictional when merged into Parc Fermé. |
+| Names | Mix of real and fictional, as in RallyX. Real names and sponsors stay when it joins Motorsport World. |
 | Chassis | Spark, Lola, Dallara. Same size, similar design, clearly distinct. |
 | Powertrain makes | Renault, Audi, Jaguar, DS, Mahindra, NIO, Venturi, BMW, Dragon (real); Arclight, Norrsken, Cobre (fictional). One team each. |
 | Garage only | Porsche, Nissan, Mercedes, Maserati, BYD, Lotus. |
@@ -55,7 +55,7 @@ A browser racing manager for quick, small electric single-seaters on tight stree
 
 - TypeScript and Vite, like RallyX-manager.
 - Engine: `zPanda20/race-manager-3d-engine`, pinned to a tag (start at `v0.5.0`). Read its `docs/API.md` first.
-- All series rules are one `RulesPlugin` in `rules/street/`. It imports only the engine and its own config, so Parc Fermé can take it as is.
+- All series rules are one `RulesPlugin` in `rules/street/`. It imports only the engine and its own config, so Motorsport World can take it as is.
 - Deterministic: `race.rng` and `dmath` only, never `Math.random`. Live calls are engine commands.
 - Drivers, contracts, makes and oil partners come from `race-manager-3d-engine/market`.
 - Before any PR: `npm run typecheck`, `npm test`, `npm run build`.
