@@ -6,7 +6,7 @@
  *
  * `sessions` says what comes next, so a page shows one session after the other and hands the results back.
  */
-import { createRace, createRaceContext, dmath, step, type Car, type DriveTarget, type Entry, type Race, type RaceEvent, type RaceSetup, type RulesPlugin, type Track } from 'race-manager-3d-engine';
+import { createRace, createRaceContext, dmath, step, TICK, type Car, type DriveTarget, type Entry, type Race, type RaceEvent, type RaceSetup, type RulesPlugin, type Track } from 'race-manager-3d-engine';
 import config from '../../config/street.json' with { type: 'json' };
 import { partsSlow } from './damage.ts';
 import { alone } from './energy.ts';
@@ -48,8 +48,8 @@ function laneOf(track: Track): Lane | null {
 }
 
 const run = (car: C): TimedRun => car.ext.timed!;
-/** Still in the pit lane, in its box or in the line. */
-const waiting = (car: C): boolean => car.path === 'pit' && !run(car).out;
+/** Still in the pit lane, in its box or in the line. One that broke down there no longer counts. */
+const waiting = (car: C): boolean => car.path === 'pit' && !run(car).out && car.state !== 'retired';
 const left = (car: C): boolean => car.s > run(car).box! + 1;
 /** Where it stops in the line: the first at the exit, the others behind those still waiting. */
 const slot = (race: R, car: C, lane: Lane): number =>
@@ -68,6 +68,9 @@ function intoBox(race: R, car: C, lane: Lane): void {
 function driveInLane(race: R, car: C, target: DriveTarget, lane: Lane): void {
   const timed = run(car);
   target.v = Math.min(target.v, pit.speed);
+  // A car that broke down in the lane is pushed to the side (see `aside`): wait behind it until it is out of the way.
+  const blocked = race.cars.some((c) => inTheWay(c, lane) && c.s > car.s && c.s < car.s + vehicle.length + 4);
+  if (blocked) target.v = 0;
   if (timed.out) return;
   // Standing in the box or in the line is no jam.
   car.parked = true;
@@ -84,10 +87,20 @@ function driveInLane(race: R, car: C, target: DriveTarget, lane: Lane): void {
   target.v = car.s > to - 0.3 ? 0 : Math.min(target.v, Math.max(1.5, race.brakingSpeed(car, to - car.s)));
 }
 
+/** Broken down in the pit lane and not yet at its side. */
+const inTheWay = (car: C, lane: Lane): boolean => car.state === 'retired' && car.path === 'pit' && Math.abs(car.d - lane.boxes.side) > 0.1;
+/** The marshals push a car that broke down in the pit lane to the side where the boxes are, at walking pace. */
+function aside(race: R, car: C, lane: Lane): void {
+  const { side } = lane.boxes;
+  const d = car.d + Math.sign(side - car.d) * Math.min(Math.abs(side - car.d), numbers.push * TICK);
+  const [x, z] = race.track.paths.pit!.pointAt(car.s, d);
+  Object.assign(car, { d, x, z });
+}
+
 export const qualifying: RulesPlugin<StreetCar, StreetRace> = {
   ...street,
   id: 'voltx-street-qualifying',
-  version: '2',
+  version: '3',
   // The pit lane is only where they start from: nobody comes back in.
   takeBranch: () => false,
   onBranchIn: undefined,
@@ -123,6 +136,7 @@ export const qualifying: RulesPlugin<StreetCar, StreetRace> = {
     for (const car of race.cars) {
       const timed = run(car);
       car.ext.rolled = 0;
+      if (lane && inTheWay(car, lane)) aside(race, car, lane);
       if (!timed.out && timed.at !== null && race.t >= timed.at) {
         timed.out = true;
         car.parked = false;
