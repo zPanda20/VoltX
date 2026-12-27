@@ -1,0 +1,77 @@
+/** The screens before the race: which team, and the plan for its two cars. */
+import type { Entry } from 'race-manager-3d-engine';
+import type { Chassis } from '../../assets/cars/cars.ts';
+import { makeOf, MAKES } from '../../data/makes.ts';
+import { LIVERIES } from '../../liveries/liveries.ts';
+import { el, esc, plate, teamBar } from '../race/graphics/dom.ts';
+import { ENERGY_PLANS, newPlan, ordinal, REPAIRS, type CarPlan, type Choice } from './choices.ts';
+import './play.css';
+
+const SHAPES: Record<Chassis, string> = { arrow: 'Arrow chassis', bruiser: 'Bruiser chassis', delta: 'Delta chassis' };
+
+export interface Start {
+  /** A team's id, or null to watch. */
+  team: string | null;
+  track: string;
+  qualifying: boolean;
+}
+
+/** The first screen. `onStart` loads the event. */
+export function showStart(host: HTMLElement, entries: readonly Entry[], tracks: Record<string, { label: string }>, track: string, onStart: (start: Start) => void): void {
+  const box = el(host, 'div', 'start');
+  const teams = MAKES.map((make) => {
+    const drivers = entries.filter((e) => e.driver.team === make.id).map(({ driver }) => {
+      const colors = LIVERIES.find((l) => l.team === make.id && l.number === driver.number)?.colors ?? make.colors;
+      return `<span>${plate(driver.number, colors)}${esc(driver.name)}</span>`;
+    });
+    return `<button data-team="${esc(make.id)}">${teamBar(make.colors)}<strong>${esc(make.name)}</strong><small>${SHAPES[make.chassis]}</small>${drivers.join('')}</button>`;
+  });
+  box.innerHTML = `<div class="sheet"><header><span>VoltX</span><h2>Pick your team</h2><p>You run both cars: set the plan, then make the calls while they race.</p></header>
+    <div class="options"><label>Track <select id="start-track"></select></label><label><input type="checkbox" id="start-qualifying" checked> Show qualifying first</label></div>
+    <div class="scroll"><div class="teams">${teams.join('')}</div></div>
+    <footer><button class="watch">Just watch the race</button></footer></div>`;
+  const menu = box.querySelector('select')!;
+  menu.append(...Object.entries(tracks).map(([id, { label }]) => new Option(label, id, id === track, id === track)));
+  const qualifying = box.querySelector<HTMLInputElement>('#start-qualifying')!;
+  const start = (team: string | null) => onStart({ team, track: menu.value, qualifying: qualifying.checked });
+  for (const button of box.querySelectorAll<HTMLElement>('[data-team]')) button.onclick = () => start(button.dataset.team!);
+  box.querySelector<HTMLElement>('.watch')!.onclick = () => start(null);
+}
+
+export interface PlannedCar {
+  /** Place on the grid, 0 is pole. */
+  car: number;
+  entry: Entry;
+}
+
+/**
+ * The plan for both cars, before the race.
+ * @param lasts laps the battery would last flat out
+ * @returns the plans, in the order of `cars`, once the player starts the race
+ */
+export function askPlan(host: HTMLElement, title: string, laps: number, lasts: number, cars: readonly PlannedCar[]): Promise<CarPlan[]> {
+  const plans = cars.map(newPlan);
+  const box = el(host, 'div', 'plan');
+  const group = <T extends string>(name: string, legend: string, choices: Choice<T>[], chosen: T) =>
+    `<fieldset><legend>${legend}</legend>${choices.map(({ value, label, hint }) => `<label><input type="radio" name="${name}" value="${value}"${value === chosen ? ' checked' : ''}><span><b>${label}</b><small>${hint}</small></span></label>`).join('')}</fieldset>`;
+  const columns = cars.map(({ car, entry: { driver } }, i) => {
+    const { colors } = makeOf(driver.team);
+    return `<section>${teamBar(colors)}<h3>${plate(driver.number, colors)}${esc(driver.name)}</h3><p>Starts ${car === 0 ? 'from pole' : ordinal(car + 1)}</p>
+      ${group(`energy-${i}`, 'Battery', ENERGY_PLANS, plans[i]!.energy)}${group(`repairs-${i}`, 'Repairs', REPAIRS, plans[i]!.repairs)}</section>`;
+  });
+  box.innerHTML = `<div class="sheet"><header><span>${esc(title)}</span><h2>Set the race plan</h2><p>Flat out, the battery lasts ${lasts.toFixed(1)} of the ${laps} laps. The drivers save the rest by lifting before the corners.</p></header>
+    <div class="scroll"><div class="cars">${columns.join('')}</div></div>
+    <footer><button class="primary">Start the race</button></footer></div>`;
+  plans.forEach((plan, i) => {
+    for (const input of box.querySelectorAll<HTMLInputElement>(`[name="energy-${i}"]`)) input.onchange = () => (plan.energy = input.value as CarPlan['energy']);
+    for (const input of box.querySelectorAll<HTMLInputElement>(`[name="repairs-${i}"]`)) input.onchange = () => (plan.repairs = input.value as CarPlan['repairs']);
+  });
+  const go = box.querySelector<HTMLElement>('footer button')!;
+  go.focus();
+  return new Promise((resolve) => {
+    go.onclick = () => {
+      box.remove();
+      resolve(plans);
+    };
+  });
+}
