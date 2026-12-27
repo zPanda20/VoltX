@@ -150,3 +150,17 @@ test('where the pit lane ends just before the line the cars drive a lap first, a
   assert.equal(grid.events.filter((e) => e.type === 'lap-time').length, 6);
   for (const timed of grid.events.filter((e) => e.type === 'lap-time')) assert.ok(timed.value! > 50 && timed.value! < 100);
 });
+
+test('a car that breaks down in its box does not keep the others waiting', () => {
+  const race = createRace(createRaceContext(track, qualifying), nextSession(event(5), [])!.setup, { frames: 'none' });
+  const events: RaceEvent[] = [];
+  while (!race.finished && race.tick < 60 * 1800) {
+    if (race.tick === 60) race.fail(race.cars[0]!, 'retired');
+    events.push(...step(race).events);
+  }
+  const out = events.filter((e) => e.type === 'out');
+  assert.deepEqual(out.map((e) => e.cars[0]).filter((car) => car !== 0), [1, 2, 3, 4, 5]);
+  assert.ok(out.find((e) => e.cars[0] === 1)!.t < 45, `car 1 left at ${out.find((e) => e.cars[0] === 1)!.t} s`);
+  assert.equal(events.filter((e) => e.type === 'contact').length, 0);
+  assert.equal(events.filter((e) => e.type === 'lap-time').length, 5);
+});

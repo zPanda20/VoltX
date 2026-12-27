@@ -48,8 +48,8 @@ function laneOf(track: Track): Lane | null {
 }
 
 const run = (car: C): TimedRun => car.ext.timed!;
-/** Still in the pit lane, in its box or in the line. */
-const waiting = (car: C): boolean => car.path === 'pit' && !run(car).out;
+/** Still in the pit lane, in its box or in the line. One that broke down there is pushed away and no longer counts. */
+const waiting = (car: C): boolean => car.path === 'pit' && !run(car).out && car.state !== 'retired';
 const left = (car: C): boolean => car.s > run(car).box! + 1;
 /** Where it stops in the line: the first at the exit, the others behind those still waiting. */
 const slot = (race: R, car: C, lane: Lane): number =>
