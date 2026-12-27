@@ -5,7 +5,7 @@
 import { TICK, type Car, type DriveTarget, type Race, type RacingLine } from 'race-manager-3d-engine';
 import config from '../../config/street.json' with { type: 'json' };
 import { repairTime, slowed, whole } from './damage.ts';
-import { losesALap, racingOn, secondsFor } from './energy.ts';
+import { losesALap, pull, racingOn, secondsFor } from './energy.ts';
 import type { StreetCar, StreetRace } from './index.ts';
 
 const { vehicle, asphalt, pit: numbers } = config;
@@ -57,7 +57,7 @@ export function pitLoss(race: R, car: C): number {
   let v = Math.min(speeds[out]!, caps[0]!);
   let seconds = 0;
   for (let i = 1; i < caps.length; i++) {
-    const to = Math.min(caps[i]!, Math.sqrt(v * v + 2 * vehicle.accel * (1 - (v / vehicle.maxSpeed) * (v / vehicle.maxSpeed)) * step));
+    const to = Math.min(caps[i]!, Math.sqrt(v * v + 2 * pull(v, 0) * step));
     seconds += (2 * step) / Math.max(1, v + to);
     v = to;
   }

@@ -169,7 +169,7 @@ export const qualifying: RulesPlugin<StreetCar, StreetRace> = {
     car.parked = !timed.out;
     if (car.parked) target.v = 0;
     // Flat out in clean air, as the leader of a race is.
-    else target.v = Math.min(target.v * (1 - partsSlow(car.ext.parts)), alone(car.v));
+    else target.v = Math.min(target.v * (1 - partsSlow(car.ext.parts)), alone(car));
   },
   // Nobody passes in the pit lane. A car on its out lap lets a car on its timed lap by; otherwise they leave each other alone.
   mayPass: (_race, car, other) => car.path !== 'pit' && (other.state !== 'drive' || (run(car).from !== null && run(other).from === null)),
