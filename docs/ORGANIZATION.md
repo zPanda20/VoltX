@@ -18,9 +18,11 @@ VoltX: a browser street-racing manager. Read CLAUDE.md, docs/ORGANIZATION.md and
 - You are the lead. Plan, delegate, check evidence, report. Keep reports short.
 - Go wide: run as many threads as there are independent lanes. Until Milestone 1 passes, only the Core, Tracks and Cars lanes run.
 - One thread per lane at a time. A thread edits only its lane's files.
-- Use Opus for race rules, engine work and review. Use Sonnet for exploring, tracks, data and routine fixes. Move up a model after two failed tries.
-- Every PR is reviewed by a separate thread before it merges.
-- Merge small fixes yourself once checks and review pass. Everything else waits for Luke.
+- Use Opus first for important work, race rules, engine work and their reviews. Use Sonnet for exploring, tracks, data and routine fixes, and move up to Opus after two failed tries. Use Fable only when something is stuck.
+- Review by risk: race rules and engine work get a full separate review. Other code gets one round of separate review. Liveries, tracks and small fixes need only passing tests and a screenshot.
+- Start a new thread for each new piece of work, from the lane's status notes, instead of carrying on in a long one.
+- Test small, then big: tune on one track with a few races, then run the full set of tracks and races once, before merging.
+- Merge small fixes yourself once checks pass. Everything else waits for Luke.
 - Never weaken a test or a target to make it pass. Ask Luke.
 - If two attempts at one problem make no progress, stop and tell Luke. Try a fresh thread or question the approach.
 - Record decisions and their reasons in project memory.
@@ -44,6 +46,7 @@ Passing tests are not enough.
 
 - Run the game in a real browser. Read the console: no errors.
 - Screenshot anything visual. For motion, take a series over about one second and look for flicker, z-fighting, jitter and odd movement.
+- Test small, then big: tune on one track with a few races, then run the full set of tracks and races once, before merging.
 - Racing changes: run `npm run drama` and put the table in the PR, before and after.
 - Same seed and commands must give the same race. Keep a test for it.
 - 60 frames per second with 24 cars on a laptop.
@@ -51,11 +54,17 @@ Passing tests are not enough.
 
 ## Review loop
 
-A separate thread gets `CLAUDE.md`, the task and the diff, not the builder's summary. Its job is to find problems. The builder fixes, the reviewer looks again. **Three rounds at most.** A serious problem still open after that goes to Luke.
+How much review a PR gets depends on its risk:
+
+- **Race rules and engine work:** a full separate review.
+- **Other code:** one round of separate review.
+- **Liveries, tracks and small fixes:** no review, only passing tests and a screenshot.
+
+For a review, a separate thread gets `CLAUDE.md`, the task and the diff, not the builder's summary. Its job is to find problems. The builder fixes, the reviewer looks again. A full review is **three rounds at most.** A serious problem still open after that goes to Luke.
 
 ## Merging
 
-The lead may merge a **small fix** (Default definition) when checks are green and review passed. All of these must be true:
+The lead may merge a **small fix** (Default definition) when checks are green and it has a screenshot. All of these must be true:
 
 - It fixes a bug. No new feature.
 - Under about 100 changed lines, in one lane.
