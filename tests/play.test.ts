@@ -225,10 +225,13 @@ function mapOfTown() {
 
 test('the chart shows each plan for what it is', () => {
   const map = mapOfTown();
-  const words = (plan: 'even' | 'early' | 'late') => phaseWords(phases(planBars(planLaps(map, plan, 8))));
-  assert.equal(words('early'), 'Attack laps 1 to 2, even laps 3 to 4, save laps 5 to 7, attack lap 8');
+  const words = (plan: 'even' | 'early' | 'late', laps = 8) => phaseWords(phases(planBars(planLaps(map, plan, laps))));
+  assert.equal(words('early'), 'Attack lap 1, even laps 2 to 4, save laps 5 to 7, attack lap 8');
   assert.equal(words('late'), 'Save laps 1 to 3, even laps 4 to 5, attack laps 6 to 8');
   assert.equal(words('even'), 'Even laps 1 to 7, attack lap 8');
+  assert.equal(words('early', 20), 'Attack laps 1 to 4, even laps 5 to 10, save laps 11 to 18, even lap 19, attack lap 20');
+  assert.equal(words('late', 20), 'Save laps 1 to 8, even laps 9 to 15, attack laps 16 to 20');
+  assert.equal(words('even', 20), 'Even laps 1 to 18, attack laps 19 to 20');
   for (const plan of PLANS) {
     const { laps, dry } = forecast(map, plan, 8, 'hold', grid);
     const used = laps.reduce((a, b) => a + b);

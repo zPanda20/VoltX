@@ -72,10 +72,13 @@ export const phaseWords = (list: readonly Phase[]): string =>
 
 const percent = (part: number): string => `${(part * 100).toFixed(1)}%`;
 
+/** A stretch shorter than this share of the race is too narrow for its word. */
+const WORD_FITS = 0.12;
+
 /** The whole race as one line in the colours of its laps. `words`: with what each stretch is for. */
 export const strip = (bars: readonly LapBar[], words = false): string =>
   `<span class="strip"${words ? '' : ' aria-hidden="true"'}>${phases(bars)
-    .map(({ kind, from, to }) => `<i class="${kind}" style="flex-grow:${to - from + 1}">${words ? KIND_WORDS[kind] : ''}</i>`)
+    .map(({ kind, from, to }) => `<i class="${kind}" style="flex-grow:${to - from + 1}">${words && (to - from + 1) / bars.length >= WORD_FITS ? KIND_WORDS[kind] : ''}</i>`)
     .join('')}</span>`;
 
 /** Something other than the battery that happens on a lap, from 1. */
