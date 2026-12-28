@@ -16,7 +16,7 @@ export interface SeriesSwitches {
   attackMode?: boolean;
   /** Everyone stops once to charge. Not together with `carSwap`. */
   pitBoost?: boolean;
-  /** Everyone changes once to a second car with a full battery. */
+  /** Everyone changes once to a second car, charged for the laps that are left. */
   carSwap?: boolean;
 }
 /** How early in the race a team wants something done. Left out, the driver picks. */

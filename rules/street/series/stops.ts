@@ -1,6 +1,6 @@
 /**
- * The compulsory stop: a charge (pit boost), or a change to a second car. It has to be made within a window in the middle of
- * the race. When exactly is the team's or the driver's choice; at the end of the window every driver comes in.
+ * The compulsory stop: a charge (pit boost), or a change to a second car. It has to be made within a window after half distance.
+ * When exactly is the team's or the driver's choice; at the end of the window every driver comes in.
  */
 import type { Car, Race } from 'race-manager-3d-engine';
 import config from '../../../config/street.json' with { type: 'json' };
