@@ -8,8 +8,8 @@ The race as television would show it, in `src/race/`. It is the game's page, `in
 - In qualifying the tower shows the quickest lap and what the others are short of it, and "Out lap" or "Flying" for a car without a lap (`timedRows`). Captions: quickest, provisional pole, P2 and so on for each lap, and in the shootout who goes out (`timedCaptionFor`). The director knows a finished lap as a moment. No battery is shown: none is counted. From the second group on the sheet marks who would be in the shootout as things stand; the shootout's sheet shows each car's lap from its group.
 - `index.html?track=bern&seed=7&laps=5`: a race from the lights to the results, simulated in the page while it is watched. The picture runs 1.5 s behind, so the director can cut to something just before it happens.
 - Timing tower: place, team colours, number, code, places won or lost, a mark for bent or broken parts, the battery, and the gap to the leader or to the car ahead. A car in the pit lane shows PIT. A click on a row stays with that car; Director gives the picture back.
-- The director knows the series' own moments: hip checks, parts that break off, pit stops and empty batteries (`STREET_DIRECTOR` in `picture.ts`).
-- Captions, one at a time: lights out, new leader, hip check and what came of it, damage, hard contact, in the pits, out of energy, final lap, fastest lap, winner (`story.ts`).
+- The director knows the series' own moments: leans, parts that break off, pit stops and empty batteries (`STREET_DIRECTOR` in `picture.ts`).
+- Captions, one at a time: lights out, new leader, damage, hard contact, in the pits, out of energy, final lap, fastest lap, winner (`story.ts`).
 - Lift and coast is seen: a car's battery bar turns green while it is off the power into a corner, and orange while it spends energy to attack. The driver card says it in words. The mark stays up for half a second at least.
 - Driver card with the battery, and the rival's when the picture is about two cars. Start lights. Track map with the pit lane.
 - Pause, 1×, 2× and 4×, skip to the result, full screen, the track menu. Space, 1, 2, 4 and Escape do the same.

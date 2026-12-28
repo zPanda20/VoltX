@@ -93,7 +93,7 @@ interface RaceNumbers {
   lifted: number;
   /** Share of its battery the winner had left. */
   left: number;
-  /** Hip checks, and how they ended. */
+  /** Leans, and how they ended. */
   leans: number;
   gained: number;
   /** Tries in which the bodies met, and how many of those gained the place. */
@@ -112,7 +112,7 @@ interface RaceNumbers {
   /** Cars with another beside them, on average from the second lap on. */
   beside: number;
   plan: string;
-  /** Laps from the second on in which nothing happened to the car: no mistake, spin, contact, hip check, damage or stop (s). */
+  /** Laps from the second on in which nothing happened to the car: no mistake, spin, contact, lean, damage or stop (s). */
   clean: number[];
 }
 
@@ -348,11 +348,11 @@ function report(races: RaceNumbers[], compared: RaceNumbers[], flat: number) {
     ['Overtakes in the finale', '', avg('lateOvertakes').toFixed(1), null],
     ['Lead changes in the finale', '', avg('lateLeads').toFixed(1), null],
     ["The field's energy left", '', `${(100 * avg('field')).toFixed(1)}%`, null],
-    ['A hip check gains the place', '25% to 60%', `${part('gained').toFixed(0)}%`, part('gained') >= 25 && part('gained') <= 60],
+    ['A lean gains the place', '25% to 60%', `${part('gained').toFixed(0)}%`, part('gained') >= 25 && part('gained') <= 60],
     ['The same tries without the push', 'fewer', `${part('gained', compared).toFixed(0)}%`, null],
-    ['A hip check costs the car that tried', '10% or more', `${part('cost').toFixed(0)}%`, part('cost') >= 10],
+    ['A lean costs the car that tried', '10% or more', `${part('cost').toFixed(0)}%`, part('cost') >= 10],
     ['The same without the push: a place lost within 5 s, to anyone', '', `${part('cost', compared).toFixed(0)}%`, null],
-    ['Hip checks', '', avg('leans').toFixed(1), null],
+    ['Leans', '', avg('leans').toFixed(1), null],
     ['Of these, the cars touched', '', `${part('touched').toFixed(0)}%`, null],
     ['Of those, gained the place', '', `${((100 * races.reduce((sum, r) => sum + r.touchGained, 0)) / Math.max(1, races.reduce((sum, r) => sum + r.touched, 0))).toFixed(0)}%`, null],
     ['Parts bent or broken', '', avg('broken').toFixed(1), null],

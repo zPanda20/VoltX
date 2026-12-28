@@ -1,8 +1,7 @@
 /**
  * What the race rules tell the pages: the types between the lanes. Core owns this file; ask in docs/requests/ for a change.
  *
- * Everything here is read from an engine timeline or a live race. Nothing here needs `rules/street/` at run time but
- * `unpackParts`, which is three lines.
+ * Everything here is read from an engine timeline or a live race.
  */
 import type { EnergyCall, EnergyPlan } from '../rules/street/energy.ts';
 import type { Aggression } from '../rules/street/orders.ts';
@@ -37,7 +36,7 @@ export interface Doing {
   rolling: boolean;
   /** Going for the car ahead. */
   attacking: boolean;
-  /** In a hip check. */
+  /** Leaning on a car. */
   leaning: boolean;
   /** Standing in its pit box. */
   inBox: boolean;
@@ -59,7 +58,7 @@ export interface StreetEvents {
   damage: { value: Level; note: Part };
   /** Two cars touch. `cars`: [who hit, who was hit]. `value`: closing speed (m/s). `note`: `side` is a knock door to door, the others are nose to tail. */
   contact: { value: number; note: 'side' | 'punt' | 'front' | 'rear' };
-  /** A hip check starts. `cars`: [who leans, on whom]. `value`: the lap. */
+  /** A lean starts. `cars`: [who leans, on whom]. `value`: the lap. */
   lean: { value: number };
   /** It is over. `value`: the seconds the cars touched, 0 if they never did. `note`: what came of it for the car that leaned. */
   'lean-over': { value: number; note: 'gained' | 'cost' | 'held' };
@@ -113,6 +112,14 @@ export interface StreetResult {
   /** Stops for repairs. */
   stops: number;
 }
+
+/**
+ * For the plan and the pit wall: what a battery will do to the flag under a call, the laps a car has done counted in work, and
+ * whether its driver wants to come in for repairs. They only read a race.
+ */
+export { forecast, planLaps, type BatteryNow, type Forecast } from '../rules/street/forecast.ts';
+export { workDone, type EnergyMap } from '../rules/street/energy.ts';
+export { wouldStop } from '../rules/street/pits.ts';
 
 /**
  * Qualifying and the order of a weekend's sessions. `nextSession` says what to show next; play its `setup` with

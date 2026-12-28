@@ -4,6 +4,8 @@ import type { Chassis } from '../../assets/cars/cars.ts';
 import { makeOf, MAKES } from '../../data/makes.ts';
 import { LIVERIES } from '../../liveries/liveries.ts';
 import { el, esc, plate, teamBar } from '../race/graphics/dom.ts';
+import { planLaps, type EnergyMap, type EnergyPlan } from '../../shared/street.ts';
+import { planBars, planChart, strip } from './chart.ts';
 import { AGGRESSION, ENERGY_PLANS, newPlan, ordinal, REPAIRS, type CarPlan, type Choice } from './choices.ts';
 import './play.css';
 
@@ -46,24 +48,34 @@ export interface PlannedCar {
 
 /**
  * The plan for both cars, before the race.
- * @param lasts laps the battery would last flat out
+ * @param map what this track takes from the battery
  * @returns the plans, in the order of `cars`, once the player starts the race
  */
-export function askPlan(host: HTMLElement, title: string, laps: number, lasts: number, cars: readonly PlannedCar[]): Promise<CarPlan[]> {
+export function askPlan(host: HTMLElement, title: string, laps: number, map: EnergyMap, cars: readonly PlannedCar[]): Promise<CarPlan[]> {
   const plans = cars.map(newPlan);
   const box = el(host, 'div', 'plan');
-  const group = <T extends string>(name: string, legend: string, choices: Choice<T>[], chosen: T) =>
-    `<fieldset><legend>${legend}</legend>${choices.map(({ value, label, hint }) => `<label><input type="radio" name="${name}" value="${value}"${value === chosen ? ' checked' : ''}><span><b>${label}</b><small>${hint}</small></span></label>`).join('')}</fieldset>`;
+  const lasts = laps / map.flat;
+  const barsOf = (plan: EnergyPlan) => planBars(planLaps(map, plan, laps));
+  const chartOf = (plan: EnergyPlan) => planChart(barsOf(plan), map.lap / map.battery);
+  /** `under`: what stands under a choice's words. */
+  const group = <T extends string>(name: string, legend: string, choices: Choice<T>[], chosen: T, under: (value: T) => string = () => '') =>
+    `<fieldset><legend>${legend}</legend>${choices.map(({ value, label, hint }) => `<label><input type="radio" name="${name}" value="${value}"${value === chosen ? ' checked' : ''}><span><b>${label}</b><small>${hint}</small>${under(value)}</span></label>`).join('')}</fieldset>`;
   const columns = cars.map(({ car, entry: { driver } }, i) => {
     const { colors } = makeOf(driver.team);
     return `<section>${teamBar(colors)}<h3>${plate(driver.number, colors)}${esc(driver.name)}</h3><p>Starts ${car === 0 ? 'from pole' : ordinal(car + 1)}</p>
-      ${group(`energy-${i}`, 'Battery', ENERGY_PLANS, plans[i]!.energy)}${group(`aggression-${i}`, 'Aggression', AGGRESSION, plans[i]!.aggression)}${group(`repairs-${i}`, 'Repairs', REPAIRS, plans[i]!.repairs)}</section>`;
+      <div class="picture">${chartOf(plans[i]!.energy)}</div>
+      ${group(`energy-${i}`, 'Battery', ENERGY_PLANS, plans[i]!.energy, (plan) => strip(barsOf(plan)))}${group(`aggression-${i}`, 'Aggression', AGGRESSION, plans[i]!.aggression)}${group(`repairs-${i}`, 'Repairs', REPAIRS, plans[i]!.repairs)}</section>`;
   });
-  box.innerHTML = `<div class="sheet"><header><span>${esc(title)}</span><h2>Set the race plan</h2><p>Flat out, the battery lasts ${lasts.toFixed(1)} of the ${laps} laps. The drivers save the rest by lifting before the corners.</p></header>
+  box.innerHTML = `<div class="sheet"><header><span>${esc(title)}</span><h2>Set the race plan</h2><p>Flat out, the battery lasts ${lasts.toFixed(1)} of the ${laps} laps. The drivers save the rest by lifting before the corners. The chart shows on which laps.</p></header>
     <div class="scroll"><div class="cars">${columns.join('')}</div></div>
     <footer><button class="primary">Start the race</button></footer></div>`;
   plans.forEach((plan, i) => {
-    for (const input of box.querySelectorAll<HTMLInputElement>(`[name="energy-${i}"]`)) input.onchange = () => (plan.energy = input.value as CarPlan['energy']);
+    for (const input of box.querySelectorAll<HTMLInputElement>(`[name="energy-${i}"]`)) {
+      input.onchange = () => {
+        plan.energy = input.value as CarPlan['energy'];
+        box.querySelectorAll('.picture')[i]!.innerHTML = chartOf(plan.energy);
+      };
+    }
     for (const input of box.querySelectorAll<HTMLInputElement>(`[name="aggression-${i}"]`)) input.onchange = () => (plan.aggression = input.value as CarPlan['aggression']);
     for (const input of box.querySelectorAll<HTMLInputElement>(`[name="repairs-${i}"]`)) input.onchange = () => (plan.repairs = input.value as CarPlan['repairs']);
   });

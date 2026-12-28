@@ -1,4 +1,4 @@
-/** The caption under the top of the picture: NEW LEADER, HIP CHECK, DAMAGE and so on, one at a time. */
+/** The caption under the top of the picture: NEW LEADER, FINAL LAP, DAMAGE and so on, one at a time. */
 import type { Entry } from 'race-manager-3d-engine';
 import { makeOf } from '../../../data/makes.ts';
 import type { Caption } from '../story.ts';

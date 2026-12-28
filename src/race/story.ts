@@ -71,13 +71,7 @@ export function captionFor(event: RaceEvent, drivers: readonly DriverDef[], laps
       return one(5, 'alert', 'Slow away');
     case 'pit-in':
       return one(5, 'info', 'In the pits');
-    case 'lean-over':
-      // The hip check itself is seen. What came of it is the news.
-      return event.note === 'gained' ? two(5, 'good', 'Hip check', 'shoulders past') : event.note === 'cost' ? two(4, 'alert', 'Hip check', 'loses out to') : null;
-    case 'dive':
-      return two(5, 'info', 'Dive', 'goes for');
-    case 'dive-over':
-      return event.note === 'gained' ? two(5, 'good', 'Dive', 'gets past') : null;
+    // Leaning on a car and diving past one get no words: they happen all the time, and are seen (Luke).
     case 'swap-over':
       return event.note === 'done' ? { ...two(5, 'info', 'Team order', ''), text: `${name(0)} lets ${name(1)} past` } : null;
     case 'contact':

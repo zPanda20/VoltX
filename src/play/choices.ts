@@ -18,14 +18,14 @@ export interface Choice<T extends string> {
   hint: string;
 }
 export const ENERGY_PLANS: Choice<EnergyPlan>[] = [
-  { value: 'even', label: 'Even', hint: 'The same share of the battery every lap.' },
-  { value: 'early', label: 'Early', hint: 'Uses more in the first half to fight for places, and saves later.' },
-  { value: 'late', label: 'Late', hint: 'Saves in the first half, and has more left for the end.' },
+  { value: 'even', label: 'Even', hint: 'About the same every lap, and a push at the end.' },
+  { value: 'early', label: 'Attack first', hint: 'Fights for places in the first half, and saves later.' },
+  { value: 'late', label: 'Save first', hint: 'Sits in the tow in the first half, and attacks later.' },
 ];
 export const AGGRESSION: Choice<Aggression>[] = [
-  { value: 'clean', label: 'Clean', hint: 'Tries fewer passes and hip checks, and makes fewer mistakes.' },
+  { value: 'clean', label: 'Clean', hint: 'Tries fewer passes, seldom leans on anyone, and makes fewer mistakes.' },
   { value: 'balanced', label: 'Balanced', hint: "The driver's own way of racing." },
-  { value: 'hard', label: 'Hard', hint: 'Tries more passes and hip checks, and makes more mistakes.' },
+  { value: 'hard', label: 'Elbows out', hint: 'Tries more passes, leans on others, and makes more mistakes.' },
 ];
 export const REPAIRS: Choice<CarPlan['repairs']>[] = [
   { value: 'driver', label: 'Driver decides', hint: 'Comes in when the damage would cost more time than the stop.' },
@@ -33,7 +33,7 @@ export const REPAIRS: Choice<CarPlan['repairs']>[] = [
 ];
 export const CALL_WORDS: Record<EnergyCall, Choice<EnergyCall>> = {
   save: { value: 'save', label: 'Save', hint: 'Lifts earlier and stays in the tow, to have more battery later' },
-  hold: { value: 'hold', label: 'Hold', hint: 'Drives to the plan' },
+  hold: { value: 'hold', label: 'Stick to plan', hint: 'Drives to the plan you set before the race' },
   attack: { value: 'attack', label: 'Attack', hint: 'Goes for every pass. Up to three laps in a row can be saved back later. All race, the battery runs out early' },
 };
 

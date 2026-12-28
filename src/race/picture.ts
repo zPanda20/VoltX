@@ -13,13 +13,13 @@ import { TRACKS, type TrackId } from '../../shared/tracks.ts';
 
 /**
  * What the director looks for besides the engine's own moments: the things only these rules have.
- * A hip check is worth more than plain contact, because it is the move the series is about.
+ * Leaning on a car is worth more than plain contact, because it is the move the series is about.
  */
 export const STREET_DIRECTOR: DirectorConfig = {
   ...DIRECTOR,
   moments: {
     ...DIRECTOR.moments,
-    'hip-check': { score: 7, lead: 1.6, tail: 2.6, cams: { trackside: 1, heli: 0.9, rear: 0.85, chase: 0.8 } },
+    lean: { score: 7, lead: 1.6, tail: 2.6, cams: { trackside: 1, heli: 0.9, rear: 0.85, chase: 0.8 } },
     dive: { score: 7, lead: 1.6, tail: 3.5, cams: { trackside: 1, heli: 0.9, rear: 0.85, chase: 0.8 } },
     damage: { score: 8, lead: 1.2, tail: 2.8, cams: { trackside: 1, chase: 0.85, heli: 0.7 } },
     'pit-stop': { score: 4.5, lead: 0.5, tail: 4, cams: { pit: 1, heli: 0.6, chase: 0.5 } },
@@ -28,7 +28,7 @@ export const STREET_DIRECTOR: DirectorConfig = {
   },
   samePlace: ['pit-stop'],
   events: {
-    lean: (event, add) => add('hip-check', event.t, event.cars[0]!, { rival: event.cars[1] }),
+    lean: (event, add) => add('lean', event.t, event.cars[0]!, { rival: event.cars[1] }),
     dive: (event, add) => add('dive', event.t, event.cars[0]!, { rival: event.cars[1] }),
     damage: (event, add) => {
       if (event.value === 2) add('damage', event.t, event.cars[0]!);

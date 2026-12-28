@@ -1,7 +1,7 @@
 /**
- * Cars that slide. Two things start one: losing a hip check (lean.ts), and a driver's mistake.
+ * Cars that slide. Two things start one: losing a lean (lean.ts), and a driver's mistake.
  *
- * A hip check that was only a lean gives the car a nudge and a small twitch. The harder the bodies met, the further the
+ * A lean that was only a lean gives the car a nudge and a small twitch. The harder the bodies met, the further the
  * tail steps out. From `hard` on it is a big slide that the driver has to catch by steering against it, and now and then
  * doesn't: then the car spins, and it may go into the wall.
  *
@@ -66,7 +66,7 @@ const between = (from: number, to: number, share: number): number => from + (to 
 /** How hard the bodies met, from 0 for a lean to 1 at `hard` m/s and above. */
 export const hardness = (force: number): number => Math.max(0, Math.min(1, (force - numbers.soft) / (numbers.hard - numbers.soft)));
 
-/** Pushed off its line by a hip check. `force`: how fast the bodies came together (m/s). */
+/** Pushed off its line by a lean. `force`: how fast the bodies came together (m/s). */
 export function shoved(race: R, car: C, dir: number, force: number, loss: number, seconds: number): void {
   const share = hardness(force);
   const big = share >= 1;

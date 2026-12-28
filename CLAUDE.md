@@ -6,7 +6,7 @@ Read this first, then your lane in `docs/DIVISION_OF_WORK.md` and the working ru
 
 ## The game
 
-A browser racing manager for quick, small electric single-seaters on tight street circuits. The racing should feel like a peloton: lift and coast, lots of overtaking, hip checks and contact. You run a team of two: set a plan, then make live calls. Spectators just watch.
+A browser racing manager for quick, small electric single-seaters on tight street circuits. The racing should feel like a peloton: lift and coast, lots of overtaking, leaning on each other and contact. You run a team of two: set a plan, then make live calls. Spectators just watch.
 
 ## Decided
 
@@ -43,7 +43,7 @@ A browser racing manager for quick, small electric single-seaters on tight stree
 
 **Energy.** Flat-out can't reach the flag. A tow saves energy, so leading costs more. Lift and coast saves energy and must be visible before braking zones. Tune the budget for each mix of the three switches.
 
-**Live calls, per car.** Save / Hold / Attack. Send it (dive). Lean on them (hip check). Arm Attack Mode. Box (swap, boost or tires). Swap places (team order). A missed call falls back to the plan and the AI.
+**Live calls, per car.** Save / Stick to plan / Attack. Aggression (clean, balanced, elbows out): the driver decides when to lean on a car or dive. Arm Attack Mode. Box (swap, boost or tires). Swap places (team order). A missed call falls back to the plan and the AI.
 
 **Plan before the race.** Energy plan, aggression, Attack Mode timing, when to stop.
 

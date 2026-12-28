@@ -11,7 +11,7 @@ import './race.css';
 import { createRace, createRaceContext, initPhysics, leaderLap, standingsAt, step, Track, type Race, type RaceContext, type RaceEvent } from 'race-manager-3d-engine';
 import config from '../../config/street.json' with { type: 'json' };
 import { street, type StreetCar, type StreetRace } from '../../rules/street/index.ts';
-import { gridOf, lapsOf, nextSession, qualifying, type EventSetup, type QualifyingLap, type Session } from '../../shared/street.ts';
+import { gridOf, lapsOf, nextSession, qualifying, type EnergyMap, type EventSetup, type QualifyingLap, type Session } from '../../shared/street.ts';
 import { TRACKS, trackId } from '../../shared/tracks.ts';
 import { MAKES } from '../../data/makes.ts';
 import { entryCalls, type CarPlan } from '../play/choices.ts';
@@ -162,13 +162,13 @@ async function start(loading: HTMLElement, note: HTMLElement) {
   /** The viewer's cars, as places in a session's entries: the first car of the team first. */
   const placesOf = ({ entries }: Session): number[] => (team === null ? [] : event.entries.flatMap(({ driver }, i) => (driver.team === team && entries.includes(i) ? [entries.indexOf(i)] : [])));
 
-  /** Laps the battery lasts flat out, as the rules work it out in their first step. */
-  function lastsFlatOut({ setup }: Session): number {
+  /** What the track takes from the battery, as the rules work it out in their first step. */
+  function energyMap({ setup }: Session): EnergyMap {
     const race = createRace(contextFor('street'), setup, { frames: 'none' });
     step(race);
-    const { flat } = (race as Race<StreetCar, StreetRace>).state.energy!;
+    const map = (race as Race<StreetCar, StreetRace>).state.energy!;
     race.dispose();
-    return setup.laps / flat;
+    return map;
   }
 
   /** A session without a picture, in slices, so that the page stays alive. */
@@ -440,9 +440,9 @@ async function start(loading: HTMLElement, note: HTMLElement) {
     if (session.kind === 'race' && mine.length > 0) {
       waiting('The race plan', show !== null);
       await nextFrame();
-      const lasts = lastsFlatOut(session);
+      const map = energyMap(session);
       loading.hidden = true;
-      plans = await askPlan(body, `Race at ${entry.name}`, event.laps, lasts, mine.map((car) => ({ car, entry: session.setup.entries[car]! })));
+      plans = await askPlan(body, `Race at ${entry.name}`, event.laps, map, mine.map((car) => ({ car, entry: session.setup.entries[car]! })));
       plans.forEach((plan, i) => (session.setup.entries[mine[i]!]!.calls = { ...entryCalls(plan) }));
     }
     const played = await play(session, done, plans);
