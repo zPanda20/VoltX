@@ -4,7 +4,7 @@ import { createRace, createRaceContext, initPhysics, raceChecksum, raceRecord, r
 import config from '../config/street.json' with { type: 'json' };
 import { extraPower } from '../rules/street/series/attackMode.ts';
 import { street, type StreetCar, type StreetRace } from '../rules/street/index.ts';
-import { stopWindow, unpackDoing, type SeriesSwitches, type StreetCalls, type StreetCommand, type StreetSetup } from '../shared/street.ts';
+import { batteries, forecast, planOf, stopOf, stopWindow, unpackDoing, type SeriesSwitches, type StreetCalls, type StreetCommand, type StreetSetup } from '../shared/street.ts';
 import { standInSetup } from '../src/viewer/standIn.ts';
 import { bern, monaco, tempelhof, tempelhofClockwise } from '../tracks/index.ts';
 import { PARC } from '../tracks/parc.ts';
@@ -148,6 +148,22 @@ test('a team picks the lap of its stop, before the race and live', () => {
   assert.equal(lapOf.get(5), from);
   // A battery that won't last another lap brings it in before.
   assert.ok(lapOf.get(8)! > from && lapOf.get(8)! <= to);
+});
+
+test('the forecast knows the stop: a plan that is held gets home, and the battery is fuller after it', () => {
+  for (const series of [{ pitBoost: true }, { carSwap: true }]) {
+    const race = start(4, series, { 2: { stop: 'middle', plan: 'even' } }, 8);
+    step(race);
+    const map = race.state.energy!;
+    const stop = stopOf(race, race.cars[2]!)!;
+    const { uses, left } = planOf(map, 'even', 8, stop);
+    assert.equal(stop.at, 4);
+    assert.ok(Math.abs(uses.reduce((a, b) => a + b) + left.at(-1)! - batteries(stop)) < 0.03, 'what is there is what it uses');
+    assert.ok(series.pitBoost ? left[stop.at - 1]! > left[stop.at - 2]! - uses[stop.at - 1]! + 0.09 : left[stop.at - 1]! > 0.9);
+    const ahead = forecast(map, 'even', 8, 'hold', { work: 0, energy: 1, uses: 1, attacked: 0 }, stop);
+    assert.equal(ahead.dry, null);
+    ahead.laps.forEach((use, lap) => assert.ok(Math.abs(use - uses[lap]!) < 0.04, `lap ${lap + 1}: ${use} against ${uses[lap]}`));
+  }
 });
 
 test('a race with the series rules replays exactly, live calls and all', () => {
