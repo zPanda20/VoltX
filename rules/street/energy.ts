@@ -407,8 +407,8 @@ export const lifts = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>, li
   car.path === 'main' && !!zoneAt(race.state.energy!.zones, car.s, car.v, lift, race.lapLength, mostRolled(race, car));
 
 /**
- * The most of the road to a corner that a driver rolls for. With an attack to pay for it is more than usual: the more there
- * is to make up in every lap that is left, the longer.
+ * The most of the road to a corner that a driver rolls for. For whoever is behind its plan, after an attack or not, it is more
+ * than usual: the more there is to make up in every lap that is left, the longer.
  */
 function mostRolled(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): number {
   // Nobody wants to lead a race that these rules pull apart: with clean air ahead a driver rolls long and lets the field close up.

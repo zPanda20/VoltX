@@ -41,7 +41,9 @@ export function raceBars(plan: readonly number[], ahead: Forecast, call: EnergyC
     if (lap < driven.length) {
       // One that was not seen shows its plan.
       const use = driven[lap] ?? planned.use;
-      return { use, kind: kindOf(use, batteries / plan.length), done: true };
+      const even = batteries / plan.length;
+      // No lap comes out exactly as planned: close to it, it was the lap it was meant to be.
+      return { use, kind: Math.abs(use - planned.use) <= even * EVEN ? planned.kind : kindOf(use, even), done: true };
     }
     // To come: a lap is for what the call says, and where that has ended for what the plan says.
     const kind = lap + 1 >= dry ? 'empty' : ahead.called[lap] && call !== 'hold' ? call : planned.kind;

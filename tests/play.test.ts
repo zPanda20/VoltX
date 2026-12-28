@@ -8,7 +8,7 @@ import { street, type StreetCar, type StreetRace } from '../rules/street/index.t
 import config from '../config/street.json' with { type: 'json' };
 import { BatteryUse, CarCalls, lastsLonger } from '../src/play/calls.ts';
 import { dryLap, phases, phaseWords, planBars, raceBars } from '../src/play/chart.ts';
-import { damageWords, entryCalls, modeLaps, modesAhead, newPlan, seriesFrom, seriesWords, ordinal, planWords, standsFor } from '../src/play/choices.ts';
+import { damageWords, entryCalls, modeLaps, modesAhead, newPlan, seriesFrom, seriesWords, ordinal, planWords, standsFor, tireWords } from '../src/play/choices.ts';
 import { LiveRace } from '../src/race/live.ts';
 import { standInSetup, standInTrack } from '../src/viewer/standIn.ts';
 import { monaco } from '../tracks/index.ts';
@@ -242,6 +242,16 @@ test('the chart shows each plan for what it is', () => {
   assert.match(race('attack'), /^Attack lap 1, even lap 2, attack laps 3 to \d, empty /);
   assert.match(race('save'), /^Attack lap 1, even lap 2, save laps 3 to \d, /);
   assert.equal(race('hold'), 'Attack lap 1, even laps 2 to 7, attack lap 8');
+  // Laps driven as planned keep the plan's colours, also in a long race where the plan differs little from lap to lap.
+  for (const laps of [8, 20]) {
+    for (const plan of PLANS) {
+      const planned = planLaps(map, plan, laps);
+      const driven = raceBars(planned, forecast(map, plan, laps, 'hold', grid), 'hold', planned.map((use, i) => use + ((i % 2 ? 0.02 : -0.02) / laps)));
+      assert.equal(phaseWords(phases(driven)), words(plan, laps));
+    }
+    const off = raceBars(planLaps(map, 'even', laps), forecast(map, 'even', laps, 'hold', grid), 'hold', [1.2 / laps, 0.8 / laps]);
+    assert.deepEqual(off.slice(0, 2).map(({ kind }) => kind), ['attack', 'save']);
+  }
   assert.equal(dryLap({ laps: [0.5, 0.5], dry: 1.9, called: [] }), null, 'close enough to the flag');
 });
 
@@ -300,6 +310,10 @@ test('damage in words, and the stop as long as the rules make it', () => {
   // Where tires wear every stop puts on new ones.
   assert.equal(standsFor(whole(), false, true), config.pit.stand + config.conditions.wear.change);
   assert.equal(standsFor(parts, false, true), standsFor(parts));
+  assert.equal(damageWords(whole(), false, ['RL']), 'Rear left wheel hub bent');
+  assert.equal(damageWords({ ...whole(), nose: 2 }, true, ['FL', 'RR']), 'Puncture, nose broken, 2 wheel hubs bent');
+  assert.equal(standsFor(parts, true, true, 2), config.pit.stand + repairTime({ ext: { parts, hubs: 0b1001 }, puncture: true } as never));
+  assert.deepEqual([0.2, 0.7, 1.1].map(tireWords), ['Tires 80%', 'Tires 30%, puncture risk', 'Tires worn out, puncture risk']);
 });
 
 test('the address carries the rules that are on, and only one kind of stop', () => {

@@ -153,6 +153,11 @@ interface RaceNumbers {
   water: number;
   worn: number;
   mostWorn: number;
+  /** Punctures: all, on a bent hub, and of the others those on tires worn enough to be in danger. And hubs bent. */
+  punctures: number;
+  flatHub: number;
+  flatWorn: number;
+  hubs: number;
   /** Laps from the second on in which nothing happened to the car: no mistake, spin, contact, lean, damage or stop (s), and the water on the road at the end of each. */
   clean: { seconds: number; water: number }[];
 }
@@ -175,7 +180,7 @@ const COMPARE = 2;
 const median = (list: number[]) => list.sort((a, b) => a - b)[list.length >> 1] ?? 0;
 
 /** What ends a clean lap for the cars it names. */
-const UNCLEAN = new Set(['mistake', 'spin', 'contact', 'barrier', 'damage', 'puncture', 'failure', 'lean', 'lean-over', 'pit-in', 'pit-out', 'empty']);
+const UNCLEAN = new Set(['mistake', 'spin', 'contact', 'barrier', 'damage', 'puncture', 'failure', 'hub', 'lean', 'lean-over', 'pit-in', 'pit-out', 'empty']);
 
 /** In the rain a lap flat out is timed in this many steps from dry to soaked. */
 const WETS = 4;
@@ -231,6 +236,7 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
   const placeAt = race.cars.map(() => ({ before: 0, after: 0 }));
   const waters: number[] = [];
   let [yellows, slow] = [0, 0];
+  const flats = { punctures: 0, flatWorn: 0, flatHub: 0, hubs: 0 };
   while (!race.finished && race.tick < TICKS * LONGEST) {
     for (const car of race.cars) {
       if (car.lapTimes.length === timed[car.idx]) continue;
@@ -288,6 +294,13 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
         if (e.note === 'cost') count.cost++;
       }
       if (e.type === 'damage') count.broken++;
+      if (e.type === 'hub') flats.hubs++;
+      if (e.type === 'failure' && e.note === 'puncture') {
+        const { wear = 0, hubs } = race.cars[e.cars[0]!]!.ext;
+        flats.punctures++;
+        if (hubs) flats.flatHub++;
+        else if (wear > config.conditions.punctures.from) flats.flatWorn++;
+      }
       if (e.type === 'pit-in') cameIn[e.cars[0]!] = e.t;
       if (e.type === 'pit-out') {
         count.stops++;
@@ -353,6 +366,7 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
     seed,
     minutes: race.cars[winner.car]!.finishTime / 60,
     ...count,
+    ...flats,
     lane,
     madeOn,
     modePlaces,
@@ -415,7 +429,7 @@ function report(races: RaceNumbers[], compared: RaceNumbers[], flats: number[]) 
     return water ? flats[at]! + (flats[at + 1]! - flats[at]!) * (water * WETS - at) : flat;
   };
   const lost = median(races.flatMap((r) => r.clean.map(({ seconds, water }) => seconds - flatIn(water)))) * fullRace;
-  const avg = (key: 'overtakes' | 'leads' | 'leadsInPits' | 'close' | 'closeLate' | 'side' | 'other' | 'spins' | 'out' | 'retired' | 'lift' | 'lifted' | 'minutes' | 'left' | 'empty' | 'lateOvertakes' | 'lateLeads' | 'easy' | 'early' | 'field' | 'liftAll' | 'leans' | 'dives' | 'diveGained' | 'diveCost' | 'broken' | 'stops' | 'thrift' | 'besideStart' | 'moved' | 'beside' | 'yellows' | 'slow' | 'water' | 'worn' | 'mostWorn') => mean(races.map((r) => r[key]));
+  const avg = (key: 'overtakes' | 'leads' | 'leadsInPits' | 'close' | 'closeLate' | 'side' | 'other' | 'spins' | 'out' | 'retired' | 'lift' | 'lifted' | 'minutes' | 'left' | 'empty' | 'lateOvertakes' | 'lateLeads' | 'easy' | 'early' | 'field' | 'liftAll' | 'leans' | 'dives' | 'diveGained' | 'diveCost' | 'broken' | 'stops' | 'thrift' | 'besideStart' | 'moved' | 'beside' | 'yellows' | 'slow' | 'water' | 'worn' | 'mostWorn' | 'punctures' | 'flatHub' | 'flatWorn' | 'hubs') => mean(races.map((r) => r[key]));
   const part = (key: 'gained' | 'cost' | 'touched', list = races) => (100 * list.reduce((sum, r) => sum + r[key], 0)) / Math.max(1, list.reduce((sum, r) => sum + r.leans, 0));
   const plans = PLANS.map((plan) => [plan, share(races.map((r) => r.plan === plan))] as const);
   const most = Math.max(...plans.map(([, won]) => won));
@@ -476,7 +490,7 @@ function report(races: RaceNumbers[], compared: RaceNumbers[], flats: number[]) 
     ['Race time', '', `${avg('minutes').toFixed(1)} min`, null],
     ...(conditions.yellows ? ([['Full course yellows', '', `${avg('yellows').toFixed(2)}, ${avg('slow').toFixed(0)} s a race; ${share(races.map((r) => r.yellows > 0)).toFixed(0)}% of races have one`, null]] as [string, string, string, null][]) : []),
     ...(conditions.rain ? ([['Water on the road, 0 to 1', '', avg('water').toFixed(2), null]] as [string, string, string, null][]) : []),
-    ...(conditions.wear ? ([["Tire wear at the flag: the winner's, and the most in the field", '', `${avg('worn').toFixed(2)}, ${avg('mostWorn').toFixed(2)}`, null]] as [string, string, string, null][]) : []),
+    ...(conditions.wear ? ([["Tire wear at the flag: the winner's, and the most in the field", '', `${avg('worn').toFixed(2)}, ${avg('mostWorn').toFixed(2)}`, null], ['Punctures, and of those on a bent hub, on worn tires, from bad luck or a hit', '', `${avg('punctures').toFixed(2)}: ${avg('flatHub').toFixed(2)}, ${avg('flatWorn').toFixed(2)}, ${(avg('punctures') - avg('flatHub') - avg('flatWorn')).toFixed(2)}; ${share(races.map((r) => r.punctures > 0)).toFixed(0)}% of races have one`, null], ['Wheel hubs bent', '', avg('hubs').toFixed(2), null]] as [string, string, string, null][]) : []),
   ];
   console.log(`\n${races.length} races of ${LAPS} laps at ${track.name}, ${street.id} ${street.version}${Object.keys(series).length ? `, with ${Object.keys(series).join(' and ')}` : ''}${Object.keys(conditions).length ? `, ${JSON.stringify(conditions)}` : ''}\n`);
   console.log('| Measure | Target | Result | |\n|---|---|---|---|');

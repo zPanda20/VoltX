@@ -6,7 +6,7 @@ How `rules/street/` races, for whoever tunes it. The numbers are in `config/stre
 
 - **The car (Luke, 2026-12-27: real Formula E pace).** The motor gives `racePower` kilowatts in the race and `qualifyingPower` in qualifying, on a car of `vehicle.mass` kilograms: all the tyres hold at low speed (`vehicle.accel`), then power divided by speed, so it pulls hard out of a corner and less and less as it goes faster. The air takes `dragArea` (drag coefficient times frontal area, m²) and the tyres `rolling`. `vehicle.maxSpeed` and `vehicle.accel` are only the most the engine itself allows; the rules drive under them. With `asphalt.grip` 1.43 a clean qualifying lap at Monaco is 1:29.0 to 1:30.5 (Luke's target: 1:28.5 to 1:30.9; it was 1:37.3), and a car reaches about 235 km/h there. A test holds the lap time.
 - **The battery** is the real one's share for the distance: `usable` kilowatt-hours for a full race of `raceKm` kilometres (30 laps of Monaco), so an 8-lap race has 8/30 of it and is saved for like a full one (Luke). Nobody can drive flat out to the flag. The rules work out the cost of a lap at the start, by driving one car round the track on paper, so another track needs no new numbers. A track that takes more energy for each kilometre flat out, like Bern or São Paulo with their long straights, makes the cars save more than a slow, twisty one like London or Rome.
-- **`thirst`** says how much of the paper car's energy counts against that battery. Our paper car takes about twice what Luke's numbers say a real one does flat out (4.3 kWh a lap at Monaco before braking wins 41% back; the real figure is 1.2 to 1.5 kWh a lap net), so the battery is sized by what it does to the race. Luke's first number was 13 to 20 s lost to lifting over 30 laps at Monaco, on clean laps. A car alone does that with `thirst` 0.56. But in a pack every car behind the leader takes about 14% less than the leader, so with that battery the pack hardly has to lift, the leader drives away and the racing dries up (24 races: 3 to 5 lead changes, 5 cars close, lifts of 15 m). Shown that, Luke chose about 110 s, and then said 120 to 160 s is fine if it makes the racing better. It is 0.665: a clean race lap is 4.0 s slower than a lap flat out, 120 s over 30 laps (100 races, every car's clean laps; damaged cars left out). Smaller batteries (0.685 and less) raced no better on the same seeds and ran twice as many cars dry. The plan ends with `reserve` (1.5%) in hand: with 0.6% the thirstiest cars ran dry 300 m before the flag. `npm run drama` prints the number.
+- **`thirst`** says how much of the paper car's energy counts against that battery. Our paper car takes about twice what Luke's numbers say a real one does flat out (4.3 kWh a lap at Monaco before braking wins 41% back; the real figure is 1.2 to 1.5 kWh a lap net), so the battery is sized by what it does to the race. Luke's first number was 13 to 20 s lost to lifting over 30 laps at Monaco, on clean laps. A car alone does that with `thirst` 0.56. But in a pack every car behind the leader takes about 14% less than the leader, so with that battery the pack hardly has to lift, the leader drives away and the racing dries up (24 races: 3 to 5 lead changes, 5 cars close, lifts of 15 m). Shown that, Luke chose about 110 s, and then said 120 to 160 s is fine if it makes the racing better. At 0.665, over 8 laps, a clean race lap is 4.0 s slower than a lap flat out, 120 s over 30 laps (100 races, every car's clean laps; damaged cars left out). Over 8 laps a smaller battery (0.685) raced no better on the same seeds and ran twice as many cars dry; over 20 laps it is what we use, see below. The plan ends with `reserve` (1.5%) in hand: with 0.6% the thirstiest cars ran dry 300 m before the flag. `npm run drama` prints the number.
 - **A race is 20 laps** (Luke, 2026-12-28: 8 were too few to test Attack Mode, pit stops and tire wear). The battery grows with the distance, and with it everything counted in shares of it: 10% is 0.8 of a lap over 8 laps and 2 over 20. But what a driver can still spend or save near the flag, and how far two plans may part, is laps' worth. So `finaleSpare`, `owesSpare`, `finaleUnder`, `attackAgain`, `reserve`, `callKeeps` and `planLean` hold for a race of `tunedFor` laps (8) and shrink by `forLaps` in a longer one; `owesLift` grows by it. Before that 5% of the cars at Monaco and 8 to 10% at Bern ran dry over 20 laps, all of them on the last 300 to 900 m, and early planners hardly ever won.
 - **`thirst` is 0.685 since then,** from 0.665: with hardly a car running dry there was room for it, and it brings the clean race lap at Monaco back into Luke's 120 to 160 s.
 - **`paper`:** in the race a lap takes this much more from the battery than the paper lap, which is driven along the middle of the road. A test holds the two together.
@@ -192,7 +192,7 @@ What losing a lean and a driver's mistake do to a car (`rules/street/slides.ts`,
 
 - Rubbing side by side costs a little time and breaks nothing. A hard hit bends a part or breaks it off: from `bends`, `breaks` and `retires` m/s of force. The car that runs into the other takes the full force, the other `victim` of it, and wheel covers only `side` of it.
 - Six parts: `nose`, `coverFL`, `coverFR`, `coverRL`, `coverRR`, `tail`. Each is whole, bent or broken off, and slows the car (`slows`) until it is repaired. `tail` is the whole back: wing, fins or bridge, whatever the chassis has.
-- For the picture, the channel `damage` holds two bits a part in that order, the nose lowest. The event `damage` names the part and its new level.
+- For the picture, the channel `damage` holds two bits a part in that order, the nose lowest, and above them one bit for each bent wheel hub. The event `damage` names the part and its new level.
 
 | | Bent: speed lost, repair | Broken off: speed lost, repair |
 |---|---|---|
@@ -200,6 +200,7 @@ What losing a lean and a driver's mistake do to a car (`rules/street/slides.ts`,
 | Wheel cover | 0.8%, 2 s | 2.5%, 4 s |
 | Tail | 1.5%, 5 s | 6.5%, 10 s |
 | Puncture | | 16%, 3 s (`tire`) |
+| Wheel hub (only with tire wear on) | nothing, 4 s (`hub`), and a likelier puncture | |
 
 ## Repairs in the pits
 
@@ -256,6 +257,22 @@ A wet road makes a mistake turn into a spin more often: the engine does that und
 **Tire wear.** At 1 a set is worn out, which an average driver reaches at the flag, whatever the distance. A worn set takes `loses` of the speed in the corners. An attack wears it `attack` times as fast, saving `save` times, racing side by side or going for a pass `fights` times. A steady driver is easier on it (`consistency`), a wet road too (`wet`), and a slide leaves a `flatSpot`.
 
 **Fresh tires.** Every stop puts on a new set: for repairs, for a charge, or with the second car. It takes `change` seconds at least, and the car is mended or charged meanwhile, so a charge takes no longer for it. Drivers count the tires in when they decide about a stop (`choice` in `pits.ts`): both sets wear alike from there on, so the old ones stay behind by what they are worn now. On its own that is up to a second and a half a lap, hardly ever worth a stop while the others race (at eight laps; the longer the race, the more a new set brings).
+
+**Punctures.** With tire wear on, tires can go flat (Luke: the danger starts before a tire is worn out, some of it is bad luck, and a bent wheel hub adds to it). It is in `punctures.ts`. The numbers are Claude's.
+
+| Numbers | What they do |
+|---|---|
+| `luck` | The danger over a whole race on tires that stay fresh |
+| `from`, `worn` | From this wear on, danger is added, and it grows with the square of the wear: at 1 it is `worn` over a whole race, at 1.3 three times that |
+| `hub` | Each bent hub adds this many times the danger |
+| `bends` | The chance that a knock which bends a wheel cover, or breaks it off, bends the hub behind it too |
+
+- An average set, worn out at the flag, has a chance of 7% to go flat, one driven hard that gets to 1.3 has 21%. With a bent hub from half distance on, an average set has 32%.
+- Like the wear it goes by share of the race, so a race has about as many over 8 laps as over 20. Over 20 laps the danger starts to grow about lap 12.
+- The luck of a set is drawn when it goes on (`drawn`, by car and stop). The same driving always ends the same, and nothing is drawn from `race.rng`.
+- A puncture is the engine's: 16% of the speed, repaired in the box. The engine's own, from hits and at random, are still there, also with tire wear off.
+- A bent hub costs no speed and takes `damage.hub` seconds in the box. It is made only with tire wear on: without it a hub would do nothing.
+- When drivers decide about a stop they count what a bent hub adds to the danger, times what a puncture costs (`punctureCosts` in `pits.ts`). The danger of worn tires is left to them as a risk. When they counted it too, more of them stopped, and at 20 laps one car fewer was within 5 s of the leader at half distance (Seoul, 96 races: 5.8 to 4.8).
 
 **Stops under a yellow.** `stopUnderYellow` in `yellow.ts` says what a stop costs a driver who comes to the pits now. Raced in 71 pairs at Monaco, Tempelhof and Bern: the same race with and without a stop, by a car that was 300 to 450 m from the pits when the marshals called.
 

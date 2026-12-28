@@ -116,7 +116,7 @@ test('a car beside it does not push anyone past the zone, and on a short lap eve
 });
 
 test('a team can call for Attack Mode or hold it back, and the driver never throws it away', () => {
-  const race = start(6, { attackMode: true });
+  const race = start(4, { attackMode: true });
   while (race.cars[6]!.lap < 2) step(race);
   assert.deepEqual(order(race, 6, { type: 'attack-mode', value: false }), []);
   assert.deepEqual(order(race, 7, { type: 'attack-mode', value: true }), []);
@@ -224,7 +224,7 @@ test('with the conditions on: rain keeps the battery these rules give, and under
   step(plain);
   assert.ok(Math.abs(battery / plain.state.energy!.battery - numbers.carSwap.battery * numbers.attackMode.battery) < 1e-9);
   // One car stops on the track: that brings a yellow.
-  while (race.t < race.startTime + 100 || race.state.conditions!.yellow!.now) step(race);
+  while (race.t < race.startTime + 100) step(race);
   race.fail(race.order.map((idx) => race.cars[idx]!).filter((car) => race.racing(car) && car.path === 'main').at(-1)!, 'retired');
   let yellow = false;
   let yellows = 0;

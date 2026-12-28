@@ -7,7 +7,8 @@ Full course yellows, rain and tire wear, in `rules/street/conditions/`. Mileston
 - **Safety car** (`safetyCar.ts` here and in `src/race/`), as an option on top of the yellows. No engine change was needed. Raced 48 times on each of five tracks: the same as with yellows alone, and no target lost by it (Monaco's clean lap is 117 s for both; one plan won 52% at Marrakesh, 50% without).
 - **On the page** (`src/race/conditions.ts` reads the events, `src/race/weather.ts` draws): Weather, Yellows and Tire wear on the first screen, all off to begin with. The address keeps them: `?rain=showers&yellows=1&wear=1` (`yellows=safety` with the safety car). A yellow counts down over the header, the weather stands beside the clock, the pit wall has the forecast and what is left of the tires. In the rain the sky is grey, the road dark and shiny, and drops fall, not under a roof. A stopped car is taken away when a yellow ends.
 - **Fresh tires** at every stop, and drivers who know that a stop is cheap under a yellow and costs every place behind a safety car (rules version 21; `docs/street-rules.md`, Conditions). The safety car was raced together with charging and car swaps, called at six moments around the window: nobody got stuck, missed the stop or came out ahead of the line.
-- Events for the pages: `yellow`, `yellow-ends`, `green`, `weather` (`shared/street.ts`).
+- **Punctures** with tire wear on (`punctures.ts`, rules version 23, Luke 2026-12-28): from worn tires, from bad luck, and more of both on a bent wheel hub. The pit wall says from when on the tires are in danger, and names a bent hub.
+- Events for the pages: `hub`, `yellow`, `yellow-ends`, `green`, `weather` (`shared/street.ts`).
 
 ## Next
 1. Tune races that are wet from start to flag.

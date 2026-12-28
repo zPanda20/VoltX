@@ -73,11 +73,15 @@ test('the rules import only the engine, themselves and their config, and stay de
 });
 
 test('the shared types match what the rules send', async () => {
-  const { CHANNELS, unpackParts } = await import('../shared/street.ts');
+  const { CHANNELS, unpackHubs, unpackParts } = await import('../shared/street.ts');
   const { packParts, PARTS } = await import('../rules/street/damage.ts');
   assert.deepEqual(street.channels, [...CHANNELS]);
   const parts = Object.fromEntries(PARTS.map((part, i) => [part, i % 3])) as ReturnType<typeof unpackParts>;
   assert.deepEqual(unpackParts(packParts(parts)), parts);
+  // Bent hubs lie above them, and a frame's number holds it all.
+  const packed = Math.fround(packParts(parts, 0b1010));
+  assert.deepEqual([unpackParts(packed), unpackHubs(packed)], [parts, ['FR', 'RR']]);
+  assert.deepEqual(unpackHubs(packParts(parts)), []);
 });
 
 test('what a car is doing is only said of a car that is racing, and rolling does not flicker', async () => {
