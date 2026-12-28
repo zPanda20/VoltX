@@ -5,7 +5,8 @@
 import { TICK, type Car, type DriveTarget, type Race, type RacingLine } from 'race-manager-3d-engine';
 import config from '../../config/street.json' with { type: 'json' };
 import { repairTime, slowed, whole } from './damage.ts';
-import { losesALap, pull, racingOn, secondsFor } from './energy.ts';
+import { losesALap, pull, racingOn, secondsFor, workDone } from './energy.ts';
+import { served, stands, staysOut, swapsCar, tooEarly, untilStop, wantsStop } from './series/stops.ts';
 import type { StreetCar, StreetRace } from './index.ts';
 
 const { vehicle, asphalt, pit: numbers } = config;
@@ -76,12 +77,23 @@ export function pitLoss(race: R, car: C): number {
 
 /** What staying out and what stopping costs this driver by the flag, in seconds. A whole car catches up part of a stop: the pack ahead is saving energy. */
 export function choice(race: R, car: C): { stay: number; stop: number } {
-  const lapsLeft = race.setup.laps - car.progress / race.lapLength;
+  // With a compulsory stop to come, the repair can wait for that and costs nothing more there.
+  const lapsLeft = untilStop(race, car) ?? race.setup.laps - car.progress / race.lapLength;
   return { stay: losesALap(race.state.energy!, slowed(car)) * lapsLeft, stop: (race.state.pitLoss + numbers.stand + repairTime(car)) * (1 - numbers.wonBack) };
 }
 
-/** A stop pays if what is broken would cost more until the flag. */
-export const wantsRepair = (race: R, car: C): boolean => car.ext.told === 'box' || (car.ext.told !== 'stay' && wouldStop(race, car));
+/** Does it turn into the pits when it next comes to them, as things stand? For its compulsory stop, on a call, or because a repair pays. */
+export function comesIn(race: R, car: C): boolean {
+  const { told } = car.ext;
+  return wantsStop(race, car, told, slowed(car)) || (told === 'box' && !tooEarly(race, car)) || (told !== 'stay' && wouldStop(race, car));
+}
+
+/** The pit entry comes up: in, or once more round? */
+export function wantsRepair(race: R, car: C): boolean {
+  const comes = comesIn(race, car);
+  if (!comes) staysOut(race, car);
+  return comes;
+}
 
 /** Does the driver want to come in, whatever the team has said? */
 export function wouldStop(race: R, car: C): boolean {
@@ -114,12 +126,13 @@ export function stops(race: R): void {
     if (e.stop === null && car.v < 0.2 && car.s > box - vehicle.length - 2) {
       // Standing still behind a teammate isn't a jam either.
       car.parked = true;
-      if (car.s < box - 1.5) {
+      // For a change of cars the place behind the teammate will do.
+      if (car.s < box - 1.5 && !swapsCar(race, car)) {
         const free = !race.cars.some((c) => c !== car && c.path === 'pit' && c.parked && c.s > car.s && c.s < box + 2);
         if (free) car.parked = false;
         continue;
       }
-      e.stop = numbers.stand + repairTime(car);
+      e.stop = stands(race, car, numbers.stand + repairTime(car));
     }
     if (e.stop !== null && e.stop > 0) {
       e.stop -= TICK;
@@ -127,6 +140,7 @@ export function stops(race: R): void {
       e.parts = whole();
       car.puncture = false;
       e.stops++;
+      served(race, car, workDone(race.state.energy!, car.progress / race.lapLength));
       car.parked = false;
     }
   }

@@ -4,6 +4,7 @@
  */
 import config from '../../config/street.json' with { type: 'json' };
 import { attackLift, callKeeps, liftFor, planned, tired, type EnergyCall, type EnergyMap, type EnergyPlan } from './energy.ts';
+import { batteries, refilled, tankAt, type StopPlan } from './series/stops.ts';
 
 const { energy: numbers } = config;
 /** Steps in a lap. */
@@ -32,9 +33,29 @@ export interface Forecast {
   called: boolean[];
 }
 
-/** What a plan gives each lap: shares of the battery, by lap from 0. */
-export const planLaps = (map: EnergyMap, plan: EnergyPlan, laps: number): number[] =>
-  Array.from({ length: laps }, (_, lap) => planned(plan, lap / laps, laps, map) - planned(plan, (lap + 1) / laps, laps, map));
+/** What is left in the battery at this point when a car is right on its plan. `stop`: the compulsory stop as it is planned, not made yet. */
+function onPlan(map: EnergyMap, plan: EnergyPlan, laps: number, stop: StopPlan | null, work: number): number {
+  const { done, laps: to, map: tank } = tankAt(map, laps, stop, 0, work);
+  const share = planned(plan, Math.min(1, done / to), to, tank);
+  return stop?.kind === 'boost' ? share * batteries(stop, laps) - (stop.made === null ? refilled('boost', 0, 0, laps) : 0) : share * (stop?.kind === 'swap' && stop.made !== null ? refilled('swap', 0, laps - stop.made, laps) : 1);
+}
+
+/**
+ * What a plan gives each lap: `uses` are shares of the battery, by lap from 0, and `left` is what is in it at the end of each.
+ * With a compulsory stop the battery is fuller after it.
+ */
+export function planOf(map: EnergyMap, plan: EnergyPlan, laps: number, stop: StopPlan | null = null): { uses: number[]; left: number[] } {
+  const due = stop && { ...stop, made: null, at: (stop.made ?? stop.at - 1 + stop.out) + 1 - stop.out };
+  const at = stop ? (stop.made ?? stop.at - 1 + stop.out) : Infinity;
+  const made = stop && { ...stop, made: at };
+  // Right at the stop, before it and after it.
+  const [before, after] = stop ? [onPlan(map, plan, laps, due, at - 1e-9), onPlan(map, plan, laps, made, at)] : [0, 0];
+  const point = (work: number) => (work < at ? onPlan(map, plan, laps, due, work) : onPlan(map, plan, laps, made, work));
+  const left = Array.from({ length: laps }, (_, lap) => point(lap + 1));
+  const uses = left.map((end, lap) => point(lap) - end + (at > lap && at <= lap + 1 ? after - before : 0));
+  return { uses, left };
+}
+export const planLaps = (map: EnergyMap, plan: EnergyPlan, laps: number, stop: StopPlan | null = null): number[] => planOf(map, plan, laps, stop).uses;
 
 /** The share of a flat-out lap's energy that a lap with this lift takes. */
 function shareWith({ shares }: EnergyMap, lift: number): number {
@@ -43,23 +64,32 @@ function shareWith({ shares }: EnergyMap, lift: number): number {
   return shares[from]! + (shares[from + 1]! - shares[from]!) * (at - from);
 }
 
-export function forecast(map: EnergyMap, plan: EnergyPlan, laps: number, call: EnergyCall, now: BatteryNow): Forecast {
+export function forecast(map: EnergyMap, plan: EnergyPlan, laps: number, call: EnergyCall, now: BatteryNow, compulsory: StopPlan | null = null): Forecast {
   const uses = Array.from({ length: laps }, () => 0);
   const called = uses.map(() => false);
   let { energy, attacked } = now;
   let attacking = false;
+  let stop = compulsory;
   for (let work = now.work; work < laps - 1e-6; ) {
     const lap = Math.floor(work + 1e-6);
-    const step = Math.min(1 / STEPS, laps - work, lap + 1 - work);
-    const spare = (energy - planned(plan, work / laps, laps, map)) / map.saving;
+    const pits = stop?.made === null ? stop.at - 1 + stop.out : Infinity;
+    if (stop && work >= pits - 1e-6) {
+      energy = refilled(stop.kind, energy, laps - work, laps);
+      if (stop.kind === 'swap') attacked = 0;
+      stop = { ...stop, made: work };
+      continue;
+    }
+    const step = Math.min(1 / STEPS, laps - work, lap + 1 - work, pits - work);
+    const { left, done, laps: to, map: tank } = tankAt(map, laps, stop, energy, work);
+    const spare = (left - planned(plan, done / to, to, tank)) / tank.saving;
     attacking = call === 'attack' && (work < laps - numbers.finale || spare > (attacking ? 0 : numbers.attackAgain));
-    const ahead = Math.max(0.03, Math.min(1, laps - work));
+    const ahead = Math.max(0.03, Math.min(1, to - done));
     // Whoever is behind its plan after an attack is back to the plan first.
-    const kept = (call === 'attack' ? 0 : callKeeps(call)) * map.saving * Math.max(0, Math.min(1, (laps - work - ahead) / numbers.keepFor));
-    const wants = ((energy - kept - planned(plan, Math.min(1, (work + ahead) / laps), laps, map)) * map.battery) / (ahead * map.lap * now.uses);
+    const kept = (call === 'attack' ? 0 : callKeeps(call)) * tank.saving * Math.max(0, Math.min(1, (to - done - ahead) / numbers.keepFor));
+    const wants = ((left - kept - planned(plan, Math.min(1, (done + ahead) / to), to, tank)) * tank.battery) / (ahead * tank.lap * now.uses);
     const lift = liftFor(map, wants) * (attacking ? attackLift(attacked) : 1);
     const used = ((shareWith(map, lift) * map.lap * TOWED) / map.battery) * now.uses * (1 + (attacking ? numbers.attackHeat * tired(attacked) : 0)) * step;
-    if (attacking || kept >= callKeeps('save') * map.saving) called[lap] = true;
+    if (attacking || kept >= callKeeps('save') * tank.saving) called[lap] = true;
     if (used >= energy) {
       uses[lap]! += energy;
       return { laps: uses, dry: work + (step * energy) / used, called };

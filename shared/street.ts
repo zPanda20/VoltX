@@ -6,11 +6,16 @@
 import type { EnergyCall, EnergyPlan } from '../rules/street/energy.ts';
 import type { Aggression } from '../rules/street/orders.ts';
 import type { StreetConditions } from '../rules/street/conditions/index.ts';
+import type { SeriesSwitches, Timing } from '../rules/street/series/index.ts';
 import { PARTS, type Level, type Part, type Parts } from '../rules/street/damage.ts';
 
 export { CALLS, PLANS, type EnergyCall, type EnergyPlan } from '../rules/street/energy.ts';
 export { AGGRESSIONS, type Aggression } from '../rules/street/orders.ts';
 export { PARTS, type Level, type Part, type Parts } from '../rules/street/damage.ts';
+/** The series rules a race can switch on, in its setup's `series`, and what the race then keeps: the zone and the window for the stop. */
+export { TIMINGS, type SeriesCar, type SeriesRace, type SeriesSwitches, type Timing } from '../rules/street/series/index.ts';
+export type { ModeZone } from '../rules/street/series/attackMode.ts';
+export { batteries, outOf, stopOf, stopWindow, tankOf, type StopPlan } from '../rules/street/series/stops.ts';
 export { neutral, RAINS, type RainCall, type RainReport, type StreetConditions } from '../rules/street/conditions/index.ts';
 
 /**
@@ -46,8 +51,12 @@ export interface Doing {
   diving: boolean;
   /** Told to let its teammate past. */
   swapping: boolean;
+  /** It has the extra power of Attack Mode. */
+  attackMode: boolean;
+  /** On its way over to the Attack Mode zone. */
+  crossing: boolean;
 }
-export const unpackDoing = (packed: number): Doing => ({ rolling: (packed & 1) > 0, attacking: (packed & 2) > 0, leaning: (packed & 4) > 0, inBox: (packed & 8) > 0, diving: (packed & 16) > 0, swapping: (packed & 32) > 0 });
+export const unpackDoing = (packed: number): Doing => ({ rolling: (packed & 1) > 0, attacking: (packed & 2) > 0, leaning: (packed & 4) > 0, inBox: (packed & 8) > 0, diving: (packed & 16) > 0, swapping: (packed & 32) > 0, attackMode: (packed & 64) > 0, crossing: (packed & 128) > 0 });
 
 /**
  * Events of the street rules, beside the engine's own (`overtake`, `lead`, `lap`, `spin`, `puncture`, `finish`...).
@@ -76,6 +85,16 @@ export interface StreetEvents {
   'pit-in': { value: number };
   /** `cars`: [the car]. `value`: the place it rejoins in, 1 the leader. */
   'pit-out': { value: number };
+  /** Attack Mode is on: the car went through the zone. `cars`: [the car]. `value`: 1 for its first time, 2 for its second. */
+  'attack-mode': { value: number };
+  /** The extra power is gone. The same `cars` and `value`. */
+  'attack-mode-over': { value: number };
+  /** It went for the zone and did not get far enough across: most often another car was in the way. `cars`: [the car]. `value`: its lap. */
+  'attack-mode-missed': { value: number };
+  /** The compulsory stop is made: a charge. `cars`: [the car]. `value`: the lap it came in on. */
+  'pit-boost': { value: number };
+  /** The compulsory stop is made: it goes on in its second car. `cars`: [the car]. `value`: the lap it came in on. */
+  'car-swap': { value: number };
   /** A full course yellow is called. `cars`: [the car it is for]. `value`: the seconds until it holds, 0 when one that was about to end goes on. `note`: the car has stopped, or lost a big part. */
   yellow: { value: number; note: 'stopped' | 'debris' };
   /** With a `yellow`, at the same moment: it is a safety car that leads them. The same `cars` and `value`. */
@@ -100,8 +119,10 @@ export type StreetCommand =
   | { type: 'aggression'; value: Aggression }
   /** To the car in front: let the teammate past. false calls it off. Refused when the teammate isn't within a few seconds behind. */
   | { type: 'swap'; value: boolean }
-  /** true: come in for repairs. false: stay out in spite of the damage. null: the driver decides. */
-  | { type: 'box'; value: boolean | null };
+  /** true: come in, for repairs or for the compulsory stop. false: stay out in spite of the damage. null: the driver decides. */
+  | { type: 'box'; value: boolean | null }
+  /** true: Attack Mode the next time round. false: not yet; the driver still takes it at its last chance. null: the driver decides. */
+  | { type: 'attack-mode'; value: boolean | null };
 
 /** What a team sets before the race: an entry's `calls`. */
 export interface StreetCalls {
@@ -109,10 +130,15 @@ export interface StreetCalls {
   plan?: EnergyPlan;
   /** How hard the driver races. Left out, or balanced: its own way. */
   aggression?: Aggression;
+  /** When to take Attack Mode, and when to make the compulsory stop. Left out, the driver picks. */
+  attackMode?: Timing;
+  stop?: Timing;
 }
 
 /** What a race can have beside its entries: in the engine's setup, or in an `EventSetup` for the race of a weekend. Left out, all of it is off. */
 export interface StreetSetup {
+  /** Attack Mode, and a compulsory stop to charge or to change cars. */
+  series?: SeriesSwitches;
   conditions?: StreetConditions;
 }
 
@@ -132,7 +158,7 @@ export interface StreetResult {
  * For the plan and the pit wall: what a battery will do to the flag under a call, the laps a car has done counted in work, and
  * whether its driver wants to come in for repairs. They only read a race.
  */
-export { forecast, planLaps, type BatteryNow, type Forecast } from '../rules/street/forecast.ts';
+export { forecast, planLaps, planOf, type BatteryNow, type Forecast } from '../rules/street/forecast.ts';
 export { workDone, type EnergyMap } from '../rules/street/energy.ts';
 export { wouldStop } from '../rules/street/pits.ts';
 

@@ -16,6 +16,9 @@ import { contact, packParts, partsSlow, slowed, whole, type Parts } from './dama
 import { leanings, leanInto, type Leaning } from './lean.ts';
 import { aggressionOf, AGGRESSIONS, callSwap, comesBy, divedOn, dives, inTruce, lunges, makesWay, swaps, type Dive, type Swap } from './orders.ts';
 import { driveInPit, pitLoss, stops, wantsRepair } from './pits.ts';
+import { callMode, crossing, extraPower, throughZone } from './series/attackMode.ts';
+import { series, startSeries, switchesOf, type SeriesCar, type SeriesRace } from './series/index.ts';
+import { intoPits, unserved } from './series/stops.ts';
 import { scrubbed, slideAlong, slides, type Sliding } from './slides.ts';
 import { attacksOn, driving, inFinale, lifts, mapEnergy, opening, toPassing, CALLS, PLANS, rolling, useEnergy, type EnergyCall, type EnergyMap, type EnergyPlan } from './energy.ts';
 
@@ -77,6 +80,8 @@ export interface StreetCar {
   wear?: number;
   /** In qualifying only: its run, from the pit box to the end of its timed lap. */
   timed?: TimedRun;
+  /** Only in a race with something of the series rules switched on. */
+  series?: SeriesCar;
 }
 /** State per race. */
 export interface StreetRace {
@@ -84,6 +89,8 @@ export interface StreetRace {
   energy: EnergyMap | null;
   /** Seconds a stop costs on this track, without the standing (pits.ts). */
   pitLoss: number;
+  /** Only when something of the series rules is switched on. */
+  series?: SeriesRace;
   /** Yellows and rain, when they are on. */
   conditions?: ConditionsState;
 }
@@ -91,8 +98,11 @@ export interface StreetRace {
 /** What a driver must have over its plan to go for a pass: little in the finale, when everyone races with what is left. */
 const needs = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): number => (!inFinale(race, car) ? config.energy.passSpare : car.ext.owes ? config.energy.owesSpare : config.energy.finaleSpare);
 
-/** Is it out to attack whatever the plan says? Until the finale: from there only the energy that is left counts. */
-const told = (car: Car<StreetCar>): boolean => attacksOn(car);
+/**
+ * Is it out to attack whatever the plan says? Until the finale: from there only the energy that is left counts. In Attack Mode
+ * a driver goes for places too, unless the battery is far behind the plan, or behind it at all near the end: that is what the extra power is for.
+ */
+const told = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): boolean => attacksOn(car) || (extraPower(car) > 0 && car.ext.call !== 'save' && car.ext.spare > (inFinale(race, car) ? 0 : -config.series.attackMode.dares));
 
 /**
  * Would it go for the car ahead here? Off the grid everyone does: nobody has saved anything yet, and places are there to
@@ -104,14 +114,14 @@ const attacks = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): boolea
   comesBy(race, car) ||
   (car.ext.dive !== null && car.ext.dive.car === car.ext.behind) ||
   (!inTruce(race, car, race.cars[car.ext.behind]) &&
-    toPassing(race, car) <= config.energy.passFrom && (told(car) || ((car.ext.call !== 'save' || inFinale(race, car)) && car.ext.spare > needs(race, car))));
+    toPassing(race, car) <= config.energy.passFrom && (told(race, car) || ((car.ext.call !== 'save' || inFinale(race, car)) && car.ext.spare > needs(race, car))));
 
 /**
  * The share of its lift an attacker keeps: the more it has over its plan, the longer it stays on the power while the
  * other rolls, down to `passLift`. With nothing in hand it passes with the tow alone. In the finale it may end `finaleUnder` short.
  */
 const spends = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): number =>
-  told(car) || car.ext.dive || comesBy(race, car) ? config.energy.passLift : Math.max(config.energy.passLift, Math.min(1, 1 - (car.ext.spare + (inFinale(race, car) ? config.energy.finaleUnder : 0)) / config.energy.spendAll));
+  told(race, car) || car.ext.dive || comesBy(race, car) ? config.energy.passLift : Math.max(config.energy.passLift, Math.min(1, 1 - (car.ext.spare + (inFinale(race, car) ? config.energy.finaleUnder : 0)) / config.energy.spendAll));
 
 /**
  * Does it let a car that has pulled out beside it go? Fighting for a place costs both of them energy, so when the other
@@ -119,7 +129,7 @@ const spends = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): number 
  * by, and lets nobody by.
  */
 const yields = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): boolean => {
-  if (told(car)) return false;
+  if (told(race, car)) return false;
   const { yieldFrom, yieldBeside, yieldSpare } = config.energy;
   for (const other of race.cars) {
     // The car that has pulled out for it, or the one it is racing side by side.
@@ -128,7 +138,7 @@ const yields = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): boolean
     const gap = car.progress - other.progress;
     if (gap < -config.vehicle.length - 1) continue;
     // An attacker is let by as it closes in; anyone else only once it is alongside, or the whole train behind pays for it.
-    if (told(other) ? gap < yieldFrom : gap < yieldBeside && other.ext.spare > car.ext.spare + yieldSpare) return true;
+    if (told(race, other) ? gap < yieldFrom : gap < yieldBeside && other.ext.spare > car.ext.spare + yieldSpare) return true;
   }
   return false;
 };
@@ -136,7 +146,7 @@ const yields = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): boolean
 export const street: RulesPlugin<StreetCar, StreetRace> = {
   id: 'voltx-street',
   // Change this whenever the same race would come out differently.
-  version: '19',
+  version: '20',
   vehicle,
   surfaces: { asphalt },
   knobs,
@@ -148,7 +158,10 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
   lapSeconds: 105,
   maxLapSeconds: 240,
 
-  createState: ({ setup }) => ({ energy: null, pitLoss: Infinity, conditions: conditionsFor(setup) }),
+  createState: ({ setup }) => {
+    switchesOf(setup);
+    return { energy: null, pitLoss: Infinity, conditions: conditionsFor(setup) };
+  },
   setupCar: ({ entry, rng, setup }) => {
     const start = drawStart(knobs, rng, entry.driver.ratings.starts, 'normal', slippery(setup));
     // Drawn even when the team chose, so that the rest of the field's draws stay as they were.
@@ -169,6 +182,7 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
     if (!race.state.energy) {
       race.state.energy = mapEnergy(race.cars[0]!.lines.lines.main!, race.setup.laps);
       race.state.pitLoss = pitLoss(race, race.cars[0]!);
+      startSeries(race);
     }
     runConditions(race);
     for (const car of race.cars) {
@@ -176,6 +190,7 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
       // What drive() left a step ago. A car that spins or stops isn't asked, so it is checked here.
       car.ext.rolled = racing(car) && car.ext.rolls ? car.ext.rolled + TICK : 0;
     }
+    series(race);
     findBattles(race);
     swaps(race);
     dives(race);
@@ -187,6 +202,7 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
   takeBranch: wantsRepair,
   onBranchIn(race, car) {
     car.ext.stop = null;
+    intoPits(race, car);
     race.event('pit-in', [car.idx], car.lap);
   },
   onBranchOut(race, car) {
@@ -213,6 +229,7 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
       return true;
     }
     if (type === 'swap') return callSwap(race, car, value);
+    if (type === 'attack-mode') return callMode(car, value);
     if (type === 'box') {
       if (car.path === 'pit') return 'it is in the pits already';
       car.ext.told = value === null ? null : value === false ? 'stay' : 'box';
@@ -271,6 +288,7 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
     if (car.ext.rolls) target.v = 0;
     if (car.ext.empty) target.v = Math.min(target.v, 8);
     target.v = Math.min(allowed, Math.max(target.v, rolling(car)));
+    throughZone(race, car, target);
     slideAlong(race, car, target);
   },
   /**
@@ -281,9 +299,12 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
     (!neutral(race) || other.state !== 'drive' || other.ext.empty) &&
     // Running wide, a driver has other things to do.
     (car.ext.slide?.edgeFrom ?? null) === null &&
+    !crossing(race, car) &&
     (other.state !== 'drive' || other.ext.empty || slowed(other) > slowed(car) + config.damage.lame || attacks(race, car)),
   channelValues: (_race, car) => [car.ext.energy, packParts(car.ext.parts), CALLS.indexOf(car.ext.call), doing(car)],
   result: (_race, car) => ({ energy: car.ext.energy, plan: car.ext.plan, call: car.ext.call, parts: car.ext.parts, stops: car.ext.stops }),
+
+  onFinish: unserved,
 
   /** Once the winner is home, everyone finishes at the line. */
   isFinished: (race, car) => car.lap >= race.setup.laps || race.cars.some((other) => other.finished),
@@ -294,4 +315,4 @@ const racing = (car: Car<StreetCar>): boolean => car.path === 'main' && !car.fin
 
 /** The `doing` channel: one bit each for rolling into a corner, going for a pass, leaning on a car, standing in the box, diving, and told to let its teammate past. */
 const doing = (car: Car<StreetCar>): number =>
-  (racing(car) && car.ext.rolled >= 0.25 ? 1 : 0) + (racing(car) && car.ext.attacks ? 2 : 0) + (car.ext.leaning ? 4 : 0) + (car.path === 'pit' && (car.ext.stop ?? 0) > 0 ? 8 : 0) + (car.ext.dive ? 16 : 0) + (car.ext.swap ? 32 : 0);
+  (racing(car) && car.ext.rolled >= 0.25 ? 1 : 0) + (racing(car) && car.ext.attacks ? 2 : 0) + (car.ext.leaning ? 4 : 0) + (car.path === 'pit' && (car.ext.stop ?? 0) > 0 ? 8 : 0) + (car.ext.dive ? 16 : 0) + (car.ext.swap ? 32 : 0) + (extraPower(car) > 0 ? 64 : 0) + (car.ext.series?.mode?.goes ? 128 : 0);

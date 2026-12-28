@@ -7,6 +7,7 @@
  *   npm run drama -- --track tempelhof-clockwise
  *   npm run drama -- --from 1001   other seeds than 1 to 200
  *   npm run drama -- --set energy.thirst=0.6   try another number
+ *   npm run drama -- --series attackMode    with a series rule on: attackMode, pitBoost or carSwap, or two as attackMode+pitBoost
  *   npm run drama -- --safety        yellows with a safety car for some of them
  *   npm run drama -- --yellows --rain wet --wear   with these conditions on: rain is dry, showers, wet or any
  *
@@ -42,11 +43,16 @@ function option<T extends number | string>(name: string, usual: T): T {
   return (typeof usual === 'number' ? Number(process.argv[at + 1]) : process.argv[at + 1]) as T;
 }
 
+/** The series rules that are on. */
+const series = Object.fromEntries(option<string>('--series', '').split('+').filter(Boolean).map((name) => [name, true]));
+for (const name of Object.keys(series)) if (!['attackMode', 'pitBoost', 'carSwap'].includes(name)) throw new Error(`no series rule ${name}`);
+
 // Try other numbers without editing the file: --set energy.thirst=0.6,battle.beaten=5
 for (const pair of option<string>('--set', '').split(',').filter(Boolean)) {
   const [key, value] = pair.split('=');
-  const [block, name] = key!.split('.');
-  (config as unknown as Record<string, Record<string, number>>)[block!]![name!] = Number(value);
+  const names = key!.split('.');
+  const block = names.slice(0, -1).reduce((at, name) => at[name] as Record<string, unknown>, config as Record<string, unknown>);
+  block[names.at(-1)!] = Number(value);
 }
 
 const asked = option<string>('--track', 'monaco');
@@ -56,7 +62,7 @@ const track = TRACKS[asked as keyof typeof TRACKS];
 const rain = option<string>('--rain', 'dry') as RainCall;
 if (!RAINS.includes(rain)) throw new Error(`no rain ${rain}: pick one of ${RAINS.join(', ')}`);
 const conditions: StreetConditions = { ...(process.argv.includes('--yellows') && { yellows: true }), ...(process.argv.includes('--safety') && { yellows: true, safetyCar: true }), ...(rain !== 'dry' && { rain }), ...(process.argv.includes('--wear') && { wear: true }) };
-const setupFor = (seed: number) => ({ ...standInSetup(seed, LAPS), ...(Object.keys(conditions).length && { conditions }) });
+const setupFor = (seed: number) => ({ ...standInSetup(seed, LAPS), ...(Object.keys(series).length && { series }), ...(Object.keys(conditions).length && { conditions }) });
 
 interface Job {
   seed: number;
@@ -69,6 +75,8 @@ interface RaceNumbers {
   minutes: number;
   overtakes: number;
   leads: number;
+  /** Those because the leader was in the pits. */
+  leadsInPits: number;
   /** Of these, in the finale: when everyone races with what is left. */
   lateOvertakes: number;
   lateLeads: number;
@@ -76,6 +84,8 @@ interface RaceNumbers {
   easy: number;
   /** Cars within 5 s of the leader at three-quarter distance, the leader not counted. */
   close: number;
+  /** The same at three quarters. */
+  closeLate: number;
   /** Contacts the engine or the rules report as side to side. */
   side: number;
   /** All other contacts: nose to tail. */
@@ -117,6 +127,14 @@ interface RaceNumbers {
   broken: number;
   stops: number;
   lane: number[];
+  /** Attack Modes taken and missed. */
+  modes: number;
+  modesMissed: number;
+  /** Places a car had before the zone, right after it, and as its power ran out, one for each Attack Mode seen to its end. */
+  modePlaces: [number, number, number][];
+  /** Compulsory stops made, by the lap they were made on, and cars that reached the flag without theirs. */
+  madeOn: number[];
+  unserved: number;
   /** Cars that ran out. */
   empty: number;
   /** Cars with another beside them `START` seconds after the lights, and cars that are not in their grid place then. */
@@ -182,6 +200,8 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
   const race: Race<StreetCar, StreetRace> = createRace(ctx, setupFor(seed), { frames: 'none' });
   const mark = race.lapLength * LAPS * 0.5;
   const at: number[] = [];
+  /** The same as `at` at three quarters: by then everyone has made a compulsory stop. */
+  const late: number[] = [];
   const speed = race.cars.map(() => 0);
   /** What each car has rolled since it was last on power. One look on power is a wobble, two are not. */
   const fresh = () => ({ metres: 0, lost: 0, braking: false, power: 0 });
@@ -201,9 +221,13 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
   let secondLap = Infinity;
   const start = { beside: -1, moved: 0 };
   const besides: number[] = [];
+  const count = { overtakes: 0, leads: 0, leadsInPits: 0, lateOvertakes: 0, lateLeads: 0, easy: 0, early: 0, side: 0, other: 0, spins: 0, out: 0, retired: 0, empty: 0, leans: 0, dives: 0, diveGained: 0, diveCost: 0, gained: 0, cost: 0, touched: 0, touchGained: 0, broken: 0, stops: 0, modes: 0, modesMissed: 0, unserved: 0 };
+  const madeOn: number[] = [];
+  let leader = race.order[0]!;
+  const modePlaces: [number, number, number][] = [];
+  const placeAt = race.cars.map(() => ({ before: 0, after: 0 }));
   const waters: number[] = [];
   let [yellows, slow] = [0, 0];
-  const count = { overtakes: 0, leads: 0, lateOvertakes: 0, lateLeads: 0, easy: 0, early: 0, side: 0, other: 0, spins: 0, out: 0, retired: 0, empty: 0, leans: 0, dives: 0, diveGained: 0, diveCost: 0, gained: 0, cost: 0, touched: 0, touchGained: 0, broken: 0, stops: 0 };
   // Twenty minutes is far longer than it takes.
   while (!race.finished && race.tick < TICKS * 60 * 20) {
     for (const car of race.cars) {
@@ -213,7 +237,19 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
       if (timed[car.idx]! > 1 && !dirty[car.idx] && !hurt[car.idx]) clean.push({ seconds: car.lapTimes[timed[car.idx]! - 1]!, water: race.state.conditions?.rain?.water ?? 0 });
       dirty[car.idx] = false;
     }
+    for (const car of race.cars) if (car.ext.series?.mode?.goes === false && car.ext.series.mode.left === 0) placeAt[car.idx]!.before = race.positionOf(car.idx) + 1;
     for (const e of step(race).events) {
+      if (e.type === 'attack-mode') {
+        count.modes++;
+        placeAt[e.cars[0]!]!.after = race.positionOf(e.cars[0]!) + 1;
+      }
+      if (e.type === 'attack-mode-missed') count.modesMissed++;
+      if (e.type === 'attack-mode-over') {
+        const { before, after } = placeAt[e.cars[0]!]!;
+        modePlaces.push([before, after, race.positionOf(e.cars[0]!) + 1]);
+      }
+      if (e.type === 'pit-boost' || e.type === 'car-swap') madeOn.push(e.value!);
+      if (e.type === 'penalty' && e.note === 'no stop') count.unserved++;
       if (e.type === 'lap' && e.value === 2) secondLap = e.t;
       if (e.type === 'yellow') yellows++;
       if (UNCLEAN.has(e.type))
@@ -233,6 +269,8 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
       if (e.type === 'empty') count.empty++;
       if (e.type === 'lead') {
         count.leads++;
+        if (race.cars[leader]!.path === 'pit') count.leadsInPits++;
+        leader = e.cars[0]!;
         if (finale(race)) count.lateLeads++;
       }
       if (e.type === 'dive') count.dives++;
@@ -276,6 +314,7 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
     if (race.tick % LOOK === 0 && race.t >= secondLap) besides.push(fighting());
     race.cars.forEach((c, i) => {
       if (at[i] === undefined && c.progress >= mark && race.racing(c)) at[i] = race.t;
+      if (late[i] === undefined && c.progress >= mark * 1.5 && race.racing(c)) late[i] = race.t;
       // Looked at ten times a second: from one step to the next the speed wobbles a little.
       if (race.tick % LOOK) return;
       if (c.state === 'spin' || c.ext.slide) troubleAt[i] = race.t;
@@ -303,18 +342,24 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
       } else if (++run.power > 1) coast[i] = fresh();
     });
   }
-  const first = Math.min(...at.filter((t) => t !== undefined));
+  const close = (times: number[]) => {
+    const passed = times.filter((t) => t !== undefined);
+    return passed.filter((t) => t <= Math.min(...passed) + 5).length - 1;
+  };
   const winner = raceResults(race)[0]!;
   return {
     seed,
     minutes: race.cars[winner.car]!.finishTime / 60,
     ...count,
     lane,
+    madeOn,
+    modePlaces,
     clean,
     besideStart: start.beside,
     moved: start.moved,
     beside: mean(besides),
-    close: at.filter((t) => t !== undefined && t <= first + 5).length - 1,
+    close: close(at),
+    closeLate: close(late),
     poleWins: winner.car === 0,
     backWins: winner.car >= race.cars.length / 2,
     thrift: 1 + race.cars.filter((c) => c.ext.uses < race.cars[winner.car]!.ext.uses).length,
@@ -353,6 +398,9 @@ function sideBySide(race: Race, [a, b]: number[]) {
 const extra = (result: CarResult) => result.extra as { energy: number; plan: string };
 
 const mean = (list: number[]) => list.reduce((sum, n) => sum + n, 0) / list.length;
+/** "3: 40%, 4: 60%". */
+const countBy = (list: number[]) =>
+  [...new Set(list)].sort((a, b) => a - b).map((n) => `${n}: ${share(list.map((one) => one === n)).toFixed(0)}%`).join(', ');
 const share = (list: boolean[]) => (100 * list.filter(Boolean).length) / list.length;
 
 function report(races: RaceNumbers[], compared: RaceNumbers[], flats: number[]) {
@@ -365,14 +413,16 @@ function report(races: RaceNumbers[], compared: RaceNumbers[], flats: number[]) 
     return water ? flats[at]! + (flats[at + 1]! - flats[at]!) * (water * WETS - at) : flat;
   };
   const lost = median(races.flatMap((r) => r.clean.map(({ seconds, water }) => seconds - flatIn(water)))) * fullRace;
-  const avg = (key: 'overtakes' | 'leads' | 'close' | 'side' | 'other' | 'spins' | 'out' | 'retired' | 'lift' | 'lifted' | 'minutes' | 'left' | 'empty' | 'lateOvertakes' | 'lateLeads' | 'easy' | 'early' | 'field' | 'liftAll' | 'leans' | 'dives' | 'diveGained' | 'diveCost' | 'broken' | 'stops' | 'thrift' | 'besideStart' | 'moved' | 'beside' | 'yellows' | 'slow' | 'water' | 'worn' | 'mostWorn') => mean(races.map((r) => r[key]));
+  const avg = (key: 'overtakes' | 'leads' | 'leadsInPits' | 'close' | 'closeLate' | 'side' | 'other' | 'spins' | 'out' | 'retired' | 'lift' | 'lifted' | 'minutes' | 'left' | 'empty' | 'lateOvertakes' | 'lateLeads' | 'easy' | 'early' | 'field' | 'liftAll' | 'leans' | 'dives' | 'diveGained' | 'diveCost' | 'broken' | 'stops' | 'thrift' | 'besideStart' | 'moved' | 'beside' | 'yellows' | 'slow' | 'water' | 'worn' | 'mostWorn') => mean(races.map((r) => r[key]));
   const part = (key: 'gained' | 'cost' | 'touched', list = races) => (100 * list.reduce((sum, r) => sum + r[key], 0)) / Math.max(1, list.reduce((sum, r) => sum + r.leans, 0));
   const plans = PLANS.map((plan) => [plan, share(races.map((r) => r.plan === plan))] as const);
   const most = Math.max(...plans.map(([, won]) => won));
   const rows: [string, string, string, boolean | null][] = [
     ['Overtakes after lap 1', '60 or more', avg('overtakes').toFixed(1), avg('overtakes') >= 60],
     ['Lead changes', '5 or more', avg('leads').toFixed(1), avg('leads') >= 5],
+    ['Of those, with the leader in the pits', '', avg('leadsInPits').toFixed(1), null],
     ['Cars within 5 s of the leader at half distance', '6 or more', avg('close').toFixed(1), avg('close') >= 6],
+    ['The same at three quarters', '', avg('closeLate').toFixed(1), null],
     ['Side-to-side contacts', '10 to 40', avg('side').toFixed(1), avg('side') >= 10 && avg('side') <= 40],
     ['Cars put out by contact', '2 or fewer', avg('out').toFixed(2), avg('out') <= 2],
     ["Winner's energy left", 'under 3%', `${(100 * avg('left')).toFixed(1)}%`, avg('left') < 0.03],
@@ -409,12 +459,24 @@ function report(races: RaceNumbers[], compared: RaceNumbers[], flats: number[]) 
     ['Nose-to-tail contacts', '', avg('other').toFixed(1), null],
     ['Spins', '', avg('spins').toFixed(1), null],
     ['Retired, all causes', '', avg('retired').toFixed(2), null],
+    ...(series.attackMode
+      ? ([
+          ['Attack Modes taken, and tries that missed the zone', '', `${mean(races.map((r) => r.modes)).toFixed(1)}, ${mean(races.map((r) => r.modesMissed)).toFixed(1)}`, null],
+          ['Place before the zone, after it, and when the power is gone', '', [0, 1, 2].map((k) => mean(races.flatMap((r) => r.modePlaces.map((places) => places[k]!))).toFixed(2)).join(', '), null],
+        ] as [string, string, string, null][])
+      : []),
+    ...(series.pitBoost || series.carSwap
+      ? ([
+          ['Compulsory stops, by lap', '', countBy(races.flatMap((r) => r.madeOn)), null],
+          ['Cars home without their stop', '', mean(races.map((r) => r.unserved)).toFixed(2), null],
+        ] as [string, string, string, null][])
+      : []),
     ['Race time', '8 to 10 min', `${avg('minutes').toFixed(1)} min`, null],
     ...(conditions.yellows ? ([['Full course yellows', '', `${avg('yellows').toFixed(2)}, ${avg('slow').toFixed(0)} s a race; ${share(races.map((r) => r.yellows > 0)).toFixed(0)}% of races have one`, null]] as [string, string, string, null][]) : []),
     ...(conditions.rain ? ([['Water on the road, 0 to 1', '', avg('water').toFixed(2), null]] as [string, string, string, null][]) : []),
     ...(conditions.wear ? ([["Tire wear at the flag: the winner's, and the most in the field", '', `${avg('worn').toFixed(2)}, ${avg('mostWorn').toFixed(2)}`, null]] as [string, string, string, null][]) : []),
   ];
-  console.log(`\n${races.length} races of ${LAPS} laps at ${track.name}, ${street.id} ${street.version}${Object.keys(conditions).length ? `, ${JSON.stringify(conditions)}` : ''}\n`);
+  console.log(`\n${races.length} races of ${LAPS} laps at ${track.name}, ${street.id} ${street.version}${Object.keys(series).length ? `, with ${Object.keys(series).join(' and ')}` : ''}${Object.keys(conditions).length ? `, ${JSON.stringify(conditions)}` : ''}\n`);
   console.log('| Measure | Target | Result | |\n|---|---|---|---|');
   for (const [name, target, result, ok] of rows) console.log(`| ${name} | ${target} | ${result} | ${ok === null ? '' : ok ? 'yes' : '**no**'} |`);
 }

@@ -9,7 +9,7 @@ Full course yellows, rain and tire wear, in `rules/street/conditions/`. Mileston
 - Events for the pages: `yellow`, `yellow-ends`, `green`, `weather` (`shared/street.ts`).
 
 ## Next
-1. Fresh tires in the box, a stop that is cheaper under a yellow, and Attack Mode off under one (`neutral(race)`): after the Series rules.
+1. Fresh tires in the box, and with a second car (`served` in `series/stops.ts`), and a stop that is cheaper under a yellow. Attack Mode is off under one already.
 
 ## Good to know
 - The engine's full spray (`wetness` wet) is made for fields half this size: 24 cars vanish in it. So it comes only on a soaked road (`SPRAY_FROM`), and damp spray before that.

@@ -9,6 +9,7 @@ import { TICK, type Race, type SurfaceGrip } from 'race-manager-3d-engine';
 import config from '../../../config/street.json' with { type: 'json' };
 import { mapEnergy, type EnergyMap, type Zone } from '../energy.ts';
 import type { StreetCar, StreetRace } from '../index.ts';
+import { ownBattery } from '../series/index.ts';
 
 const { rain: numbers } = config.conditions;
 
@@ -121,7 +122,7 @@ export function runRain(race: R, state: RainState): void {
     state.step = step;
     const water = step / numbers.steps;
     const grip = { asphalt: gripIn(water) };
-    race.state.energy = mapIn(race, water, state.plan.counts);
+    race.state.energy = ownBattery(race, mapIn(race, water, state.plan.counts));
     for (const car of race.cars) race.setGrip(car, grip);
   }
   if (race.t < state.reportAt) return;
