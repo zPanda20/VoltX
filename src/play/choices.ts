@@ -1,15 +1,16 @@
 /** What a team decides before the race, and the words for it. No page, so the tests can read it. */
 import config from '../../config/street.json' with { type: 'json' };
-import { PARTS, type EnergyCall, type EnergyPlan, type Part, type Parts, type StreetCalls } from '../../shared/street.ts';
+import { PARTS, type Aggression, type EnergyCall, type EnergyPlan, type Part, type Parts, type StreetCalls } from '../../shared/street.ts';
 
 export interface CarPlan {
   energy: EnergyPlan;
+  aggression: Aggression;
   /** Who decides about a stop for repairs. */
   repairs: 'driver' | 'never';
 }
-export const newPlan = (): CarPlan => ({ energy: 'even', repairs: 'driver' });
+export const newPlan = (): CarPlan => ({ energy: 'even', aggression: 'balanced', repairs: 'driver' });
 /** The part of a plan the rules take with the entry. The rest is ordered as the race begins. */
-export const entryCalls = (plan: CarPlan): StreetCalls => ({ plan: plan.energy });
+export const entryCalls = (plan: CarPlan): StreetCalls => ({ plan: plan.energy, aggression: plan.aggression });
 
 export interface Choice<T extends string> {
   value: T;
@@ -21,6 +22,11 @@ export const ENERGY_PLANS: Choice<EnergyPlan>[] = [
   { value: 'early', label: 'Early', hint: 'Uses more in the first half to fight for places, and saves later.' },
   { value: 'late', label: 'Late', hint: 'Saves in the first half, and has more left for the end.' },
 ];
+export const AGGRESSION: Choice<Aggression>[] = [
+  { value: 'clean', label: 'Clean', hint: 'Tries fewer passes and hip checks, and makes fewer mistakes.' },
+  { value: 'balanced', label: 'Balanced', hint: "The driver's own way of racing." },
+  { value: 'hard', label: 'Hard', hint: 'Tries more passes and hip checks, and makes more mistakes.' },
+];
 export const REPAIRS: Choice<CarPlan['repairs']>[] = [
   { value: 'driver', label: 'Driver decides', hint: 'Comes in when the damage would cost more time than the stop.' },
   { value: 'never', label: 'Stay out', hint: 'Keeps going with broken parts. You can still call the car in.' },
@@ -28,7 +34,7 @@ export const REPAIRS: Choice<CarPlan['repairs']>[] = [
 export const CALL_WORDS: Record<EnergyCall, Choice<EnergyCall>> = {
   save: { value: 'save', label: 'Save', hint: 'Lifts earlier and stays in the tow, to have more battery later' },
   hold: { value: 'hold', label: 'Hold', hint: 'Drives to the plan' },
-  attack: { value: 'attack', label: 'Attack', hint: 'Goes for every pass. Drains the battery fast' },
+  attack: { value: 'attack', label: 'Attack', hint: 'Goes for every pass. Up to three laps in a row can be saved back later. All race, the battery runs out early' },
 };
 
 /** "1st", "2nd", "11th". */
@@ -44,11 +50,23 @@ export function planWords(over: number): string {
 }
 
 /** Shorter than the captions' words: the pit wall is narrow. */
-const SHORT: Record<Part, string> = { nose: 'nose', coverFL: 'front left cover', coverFR: 'front right cover', coverRL: 'rear left cover', coverRR: 'rear right cover', tail: 'tail' };
+const COVERS: Partial<Record<Part, string>> = { coverFL: 'front left', coverFR: 'front right', coverRL: 'rear left', coverRR: 'rear right' };
+
+/** Covers in as few words as say which: "front covers", "three covers". */
+function coverWords(covers: readonly Part[]): string {
+  if (covers.length < 2) return covers.map((part) => `${COVERS[part]} cover`).join();
+  if (covers.length > 2) return covers.length === 4 ? 'all covers' : 'three covers';
+  const side = ['front', 'rear', 'left', 'right'].find((word) => covers.every((part) => COVERS[part]!.includes(word)));
+  return `${side ?? 'two'} covers`;
+}
 
 /** What is wrong with the car, the worst first, or ''. `flat`: it has a puncture. */
 export function damageWords(parts: Parts, flat = false): string {
-  const at = (level: number, word: string) => PARTS.filter((part) => parts[part] === level).map((part) => `${SHORT[part]} ${word}`);
+  const at = (level: number, word: string): string[] => {
+    const hurt = PARTS.filter((part) => parts[part] === level);
+    const names = [...hurt.filter((part) => !COVERS[part]), coverWords(hurt.filter((part) => COVERS[part]))].filter(Boolean);
+    return names.length ? [`${names.join(', ').replace(/, (?=[^,]*$)/, ' and ')} ${word}`] : [];
+  };
   const words = [...(flat ? ['puncture'] : []), ...at(2, 'broken'), ...at(1, 'bent')].join(', ');
   return words && `${words[0]!.toUpperCase()}${words.slice(1)}`;
 }

@@ -37,6 +37,12 @@ test('the events that matter get a caption, and everyday ones none', () => {
   assert.equal(words(event('lean-over', [5, 4], 0.2, 'cost')), 'Hip check: Car 66 loses out to Car 33');
   assert.equal(words(event('lean-over', [5, 4], 0, 'held')), null);
   assert.equal(words(event('lean', [5, 4], 2)), null);
+  assert.equal(words(event('dive', [5, 4], 2)), 'Dive: Car 66 goes for Car 33');
+  assert.equal(words(event('dive-over', [5, 4], 2, 'gained')), 'Dive: Car 66 gets past Car 33');
+  assert.equal(words(event('dive-over', [5, 4], 2, 'off')), null, 'it never went in');
+  assert.equal(words(event('dive-over', [5, 4], 2, 'cost')), null);
+  assert.equal(words(event('swap-over', [5, 4], 2, 'done')), 'Team order: Car 66 lets Car 33 past');
+  assert.equal(words(event('swap-over', [5, 4], 2, 'off')), null);
   assert.equal(words(event('damage', [7], 2, 'coverFL')), 'Damage: Car 2 loses the front left wheel cover');
   assert.equal(words(event('damage', [7], 1, 'nose')), null, 'a bent part is seen, not announced');
   assert.equal(words(event('contact', [1, 2], 9, 'side')), null, 'side knocks are normal');
