@@ -40,7 +40,7 @@ export interface Doing {
   leaning: boolean;
   /** Standing in its pit box. */
   inBox: boolean;
-  /** Told to dive on the car ahead: from the call until it is over. */
+  /** Diving on the car ahead: from pulling out until it is over. */
   diving: boolean;
   /** Told to let its teammate past. */
   swapping: boolean;
@@ -62,9 +62,9 @@ export interface StreetEvents {
   lean: { value: number };
   /** It is over. `value`: the seconds the cars touched, 0 if they never did. `note`: what came of it for the car that leaned. */
   'lean-over': { value: number; note: 'gained' | 'cost' | 'held' };
-  /** A dive that a team has called goes in, at a corner. `cars`: [who dives, on whom]. `value`: the lap. */
+  /** A dive goes in, at a corner. `cars`: [who dives, on whom]. `value`: the lap. */
   dive: { value: number };
-  /** A called dive is over, also when it never went in. The same `cars`. `note`: what came of it for the car that dived, or `off` when it never went in. */
+  /** A dive is over, also when it never went in. The same `cars`. `note`: what came of it for the car that dived, or `off` when it never went in. */
   'dive-over': { value: number; note: 'gained' | 'cost' | 'held' | 'off' };
   /** A team orders its cars to swap. `cars`: [who lets by, who comes past]. `value`: the lap. */
   swap: { value: number };
@@ -84,10 +84,8 @@ export type StreetEvent = keyof StreetEvents;
 /** Live calls a team may give one car: the engine's commands `{ car, type, value }`. */
 export type StreetCommand =
   | { type: 'energy'; value: EnergyCall }
-  /** Lean on the car alongside. Refused when nobody is there, or only the teammate. */
-  | { type: 'lean'; value?: null }
-  /** Go for the car ahead at the next heavy corner, whatever the plan says. It can go wrong. Refused when nobody is close enough ahead. */
-  | { type: 'dive'; value?: null }
+  /** How hard the driver races from now on: how often it leans on a car, dives and tries a pass. When it does is its own business. */
+  | { type: 'aggression'; value: Aggression }
   /** To the car in front: let the teammate past. false calls it off. Refused when the teammate isn't within a few seconds behind. */
   | { type: 'swap'; value: boolean }
   /** true: come in for repairs. false: stay out in spite of the damage. null: the driver decides. */

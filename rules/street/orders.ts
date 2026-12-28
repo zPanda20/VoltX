@@ -1,10 +1,8 @@
 /**
- * What a team can ask of a driver beside the energy calls: a dive on the car ahead, and to let the teammate past. And how
- * hard the driver should race, set before the start.
- *
- * Nothing here happens in a race without a team's calls, and no luck is drawn then, so such a race stays the same.
+ * What a team can ask of a driver beside the energy calls: how hard to race, before the start and during the race, and to let
+ * the teammate past. And the dive on the car ahead, which a driver decides on alone.
  */
-import type { Car, Race } from 'race-manager-3d-engine';
+import { TICK, type Car, type Race } from 'race-manager-3d-engine';
 import config from '../../config/street.json' with { type: 'json' };
 import { breakPart, brokenness } from './damage.ts';
 import { seenFrom } from './lean.ts';
@@ -27,12 +25,12 @@ export type Aggression = (typeof AGGRESSIONS)[number];
 export const aggressionOf = (rating: number, asked: Aggression | undefined): number =>
   asked === 'clean' || asked === 'hard' ? Math.max(hands.least, Math.min(hands.most, rating + hands[asked])) : rating;
 
-/** A dive the team has called. */
+/** A dive on the car ahead. */
 export interface Dive {
   /** The car it goes for. */
   car: number;
   since: number;
-  /** Its place, and how broken it was, when it was told. */
+  /** Its place, and how broken it was, when it began. */
   place: number;
   broken: number;
   /** Null while it waits for a corner. Then: does the move stick, or does the car run wide? */
@@ -63,17 +61,18 @@ function heavy(race: R, car: C): { brake: number; end: number } {
 const onRoad = (car: C): boolean => car.path === 'main' && car.state === 'drive' && !car.finished;
 const mates = (a: C, b: C): boolean => a !== b && a.entry.driver.team === b.entry.driver.team;
 
-/** Go for the car ahead at the next heavy corner. True, or why not. */
-export function callDive(race: R, car: C): true | string {
-  if (car.ext.dive) return 'it is going for it already';
-  if (!onRoad(car) || car.ext.empty || race.t < race.startTime + config.energy.opening) return 'it can not dive now';
+/**
+ * Does a driver who is going for the car ahead make a dive of it at this corner? By aggression: a clean one hardly ever,
+ * one with its elbows out often. A team says how hard its driver races, never when to dive (Luke).
+ */
+function mayDive(race: R, car: C): void {
+  if (!onRoad(car) || !car.ext.attacks || car.ext.empty || car.ext.call === 'save' || car.ext.swap || car.lap < 1) return;
   const other = race.cars[car.ext.behind];
-  if (!other || !onRoad(other) || other.progress - car.progress > numbers.from) return 'nobody is close enough ahead';
-  if (mates(car, other)) return 'that is its teammate';
-  // The newer order counts.
-  if (car.ext.swap) swapped(race, car, 'off');
+  if (!other || !onRoad(other) || mates(car, other) || inTruce(race, car, other) || other.progress - car.progress > numbers.near) return;
+  const { brake } = heavy(race, car);
+  if (brake > numbers.pullsOut || brake < numbers.brakes) return;
+  if (race.rng() >= numbers.perSecond * (car.aggr / 75) ** numbers.keen * TICK) return;
   car.ext.dive = { car: other.idx, since: race.t, place: race.positionOf(car.idx), broken: brokenness(car), sticks: null, hits: false, corner: 0 };
-  return true;
 }
 
 /** Is it in the move itself, on the brakes later than the other? */
@@ -82,11 +81,14 @@ export const lunges = (car: C): boolean => car.ext.dive !== null && car.ext.dive
 /** Has it been dived on, with a move that sticks? Then it has to leave the inside. */
 export const divedOn = (race: R, car: C): boolean => race.cars.some((other) => other.ext.dive?.car === car.idx && other.ext.dive.sticks === true && lunges(other));
 
-/** Once a step: the dives that were called. */
+/** Once a step: who dives, and the dives that are on. */
 export function dives(race: R): void {
   for (const car of race.cars) {
     const { dive } = car.ext;
-    if (!dive) continue;
+    if (!dive) {
+      mayDive(race, car);
+      continue;
+    }
     const other = race.cars[dive.car]!;
     const gap = other.progress - car.progress;
     if (dive.sticks !== null) {
@@ -104,7 +106,6 @@ export function dives(race: R): void {
       continue;
     }
     const { brake, end } = heavy(race, car);
-    // Already on the brakes: the next corner, then.
     if (brake > numbers.pullsOut || brake < -numbers.brakes || gap > numbers.near) continue;
     // Up the inside, or round the outside when the other covers that.
     const corner = race.line(car).corners.find(({ exit }) => exit > (car.s + end) % race.lapLength) ?? race.line(car).corners[0]!;

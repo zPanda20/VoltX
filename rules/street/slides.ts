@@ -211,7 +211,7 @@ function lose(race: R, car: C, slide: Sliding): void {
   const across = slide.dir * numbers.outward;
   car.vx += -car.tz * across;
   car.vz += car.tx * across;
-  race.event('spin', [car.idx], car.lap, 'hip check');
+  race.event('spin', [car.idx], car.lap, 'lean');
 }
 
 /** A spinning car that meets the wall breaks what it hits it with. */
