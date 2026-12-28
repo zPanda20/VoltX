@@ -36,6 +36,12 @@
     "repair": { "nose": [4, 8], "cover": [2, 4], "tail": [5, 10] }, "tire": 3
   },
   "pit": { "speed": 16.7, "stand": 2, "wonBack": 0.2, "decideAt": 250, "lineUpAt": 120 },
+  "series": {
+    "attackMode": { "power": 50, "seconds": 60, "uses": 2, "fromLap": 1, "plans": { "early": [0.2, 0.45], "middle": [0.35, 0.65], "late": [0.5, 0.8] }, "spread": 0.12, "waits": 1, "gapBehind": 0.8, "slowest": 20, "offLine": 6, "clearOfPits": 60, "before": 8, "after": 16, "movesOver": 70, "decides": 200, "wide": 1, "loses": 0.12 },
+    "stop": { "opens": 0.3, "closes": 0.7, "middle": 0.6, "penalty": 30 },
+    "pitBoost": { "gain": 0.1, "kilowatts": 600 },
+    "carSwap": { "battery": 0.57, "stand": 10 }
+  },
   "race": { "laps": 8 },
   "qualifying": { "groups": 4, "shootout": 6, "outLaps": 1, "gap": 6, "shootoutGap": 12, "lineAt": 2, "lineGap": 7, "lineWithin": 90, "green": 2, "runUp": 800, "push": 1.2, "mistakeRate": 0.006 },
   "knobs": {

@@ -8,6 +8,8 @@
 import { TICK, type Car, type Race, type RacingLine } from 'race-manager-3d-engine';
 import config from '../../config/street.json' with { type: 'json' };
 import type { StreetCar, StreetRace } from './index.ts';
+import { extraPower } from './series/attackMode.ts';
+import { tankOf } from './series/stops.ts';
 
 const { vehicle, energy: numbers } = config;
 const G = 9.81;
@@ -54,6 +56,8 @@ export interface EnergyMap {
   spent: number[];
   /** What a slower car loses: seconds a lap for each step of `SLOWER` in its speed. */
   loses: number[];
+  /** Laps at the end in which everyone races with what is left. Left out: `finale` of the config. 0 when a battery only has to last to a stop. */
+  finale?: number;
 }
 
 const SLOWER = 0.05;
@@ -259,10 +263,10 @@ export function liftFor({ shares }: EnergyMap, share: number): number {
  * What the plan wants left after this share of the race: enough for the finale, and next to nothing at the flag. A lap
  * flat out costs `flat` times an average one; a lap of the finale is planned at `keep` of the way from an average lap to that. The plans differ in how they get to the finale.
  */
-export function planned(plan: EnergyPlan, done: number, laps: number, { flat, saving }: EnergyMap): number {
-  const start = Math.max(0.1, 1 - numbers.finale / laps);
-  const keep = Math.min(0.9, (1 + numbers.keep * (flat - 1)) * (1 - start));
-  if (done >= start) return numbers.reserve + ((keep - numbers.reserve) * (1 - done)) / (1 - start);
+export function planned(plan: EnergyPlan, done: number, laps: number, { flat, saving, finale = numbers.finale }: EnergyMap): number {
+  const start = finale === 0 ? 1 : Math.max(0.1, 1 - finale / laps);
+  const keep = finale === 0 ? numbers.reserve : Math.min(0.9, (1 + numbers.keep * (flat - 1)) * (1 - start));
+  if (done >= start && start < 1) return numbers.reserve + ((keep - numbers.reserve) * (1 - done)) / (1 - start);
   const part = done / start;
   return 1 - (1 - keep) * part - LEAN[plan] * numbers.planLean * saving * 4 * part * (1 - part);
 }
@@ -295,10 +299,11 @@ export function useEnergy(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>
     e.empty = true;
   }
   // Counted in work, not in metres.
-  const { laps } = race.setup;
-  const work = workDone(map, car.progress / race.lapLength);
+  const done = workDone(map, car.progress / race.lapLength);
+  // The whole race on one battery, unless there is a compulsory stop.
+  const { left, done: work, laps, map: tank } = tankOf(race, car, done);
   const ahead = Math.max(0.03, Math.min(1, laps - work));
-  e.spare = (e.energy - planned(e.plan, Math.min(1, work / laps), laps, map)) / map.saving;
+  e.spare = (left - planned(e.plan, Math.min(1, work / laps), laps, tank)) / tank.saving;
   // In the finale only a car with something in hand goes on attacking. Once that is gone it needs a little more before it goes again.
   e.onAttack = e.call === 'attack' && (!inFinale(race, car) || e.spare > (e.onAttack ? 0 : numbers.attackAgain));
   e.attacked = Math.max(0, e.attacked + ((e.onAttack ? 1 : -1) * car.v * TICK) / race.lapLength);
@@ -306,10 +311,10 @@ export function useEnergy(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>
   if (e.spare >= 0) e.owes = false;
   else if (e.call === 'attack') e.owes = true;
   // A call moves what the driver lifts for, less and less over the last `keepFor` laps and a lap: nothing is worth saving past the flag.
-  const kept = (e.owes ? 0 : callKeeps(e.call)) * map.saving * Math.max(0, Math.min(1, (laps - work - ahead) / numbers.keepFor));
-  const share = ((e.energy - kept - planned(e.plan, Math.min(1, (work + ahead) / laps), laps, map)) * map.battery) / (ahead * map.lap);
+  const kept = (e.owes ? 0 : callKeeps(e.call)) * tank.saving * Math.max(0, Math.min(1, (laps - work - ahead) / numbers.keepFor));
+  const share = ((left - kept - planned(e.plan, Math.min(1, (work + ahead) / laps), laps, tank)) * tank.battery) / (ahead * tank.lap);
   // A driver knows how thirsty the car is today.
-  const lift = liftFor(map, (share * mood(race, car, laps - work, e.spare)) / e.uses);
+  const lift = liftFor(map, (share * mood(race, car, race.setup.laps - done, e.spare)) / e.uses);
   // Told to attack, a driver forgets the plan and lifts for a share of what it would, until the finale: then it wants to get home.
   e.lift = attacksOn(car) ? lift * attackLift(e.attacked) : lift;
 }
@@ -357,7 +362,7 @@ function towOf(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): number {
 export const rolling = (car: Car<StreetCar>): number => car.v - (drag(car.v, car.ext.tow) + climbAt(car)) * TICK;
 
 /** What the car gets to in this step at full power (m/s): more in a tow than in clean air. */
-export const driving = (car: Car<StreetCar>): number => car.v + (pull(car.v, car.ext.tow) - climbAt(car)) * TICK;
+export const driving = (car: Car<StreetCar>): number => car.v + (pull(car.v, car.ext.tow, numbers.racePower + extraPower(car)) - climbAt(car)) * TICK;
 
 /** The same for a car alone on the road in qualifying, where the motor gives more than in the race. */
 export const alone = (car: Car): number => car.v + (pull(car.v, 0, numbers.qualifyingPower) - climbAt(car)) * TICK;

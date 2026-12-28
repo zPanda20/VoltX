@@ -1,0 +1,171 @@
+/**
+ * Attack Mode: a zone on the outside of a slow corner. A car that drives through it loses a little time, and often a place,
+ * and then has more power for a while. Every car has to use it a set number of times.
+ */
+import { TICK, type Car, type DriveTarget, type Race } from 'race-manager-3d-engine';
+import config from '../../../config/street.json' with { type: 'json' };
+import type { StreetCar, StreetRace } from '../index.ts';
+import { TIMINGS, type Timing } from './index.ts';
+
+const { attackMode: numbers } = config.series;
+
+type R = Race<StreetCar, StreetRace>;
+type C = Car<StreetCar>;
+
+/** Room to the edge of the road from the middle of a car (m), as in the engine. */
+const EDGE = 1.1;
+
+/** Where it is: from and to along the lap (m), and on which side of the road (+1 right). A picture can draw it from this. */
+export interface ModeZone {
+  from: number;
+  to: number;
+  side: number;
+  /** The speed through it (m/s). */
+  speed: number;
+}
+
+/** One car's Attack Mode. */
+export interface ModeUse {
+  /** Seconds of extra power left, or 0. */
+  left: number;
+  used: number;
+  /** For each use: from how far into the race the driver means to take it, as a share of the distance. */
+  plan: number[];
+  /** The live call: take it the next time round, don't, or null for the driver's own plan. */
+  told: 'take' | 'wait' | null;
+  /** On its way through the zone. */
+  goes: boolean;
+  /** The lap on which it last came to the zone and made up its mind. */
+  asked: number;
+}
+
+/**
+ * The zone of this track: `attackZone` in the track's data (metres along the lap), or else the slow corner with the longest run
+ * after it to use the power on. Never beside the pit lane's ways in and out, where cars line up. Null when no corner will do.
+ */
+export function findZone(race: R): ModeZone | null {
+  const { main } = race.cars[0]!.lines.lines;
+  const { path, corners, vCap, d } = main!;
+  const { length } = path;
+  const given = (race.track.def.data as { attackZone?: number } | undefined)?.attackZone;
+  const pit = race.track.branch('pit');
+  const { zones } = race.state.energy!;
+  const after = (from: number, to: number) => (((to - from) % length) + length) % length;
+  let best: ModeZone | null = null;
+  let score = 0;
+  for (const { apex, dir } of corners) {
+    const i = path.indexAt(apex);
+    const speed = vCap[i]!;
+    // How far off the racing line the outside of the road is there.
+    const off = path.halfAt(apex) - EDGE + dir * d[i]!;
+    if (given === undefined) {
+      const beside = pit && after(pit.out.mainS - numbers.clearOfPits, apex) < after(pit.out.mainS - numbers.clearOfPits, pit.in.mainS + numbers.clearOfPits);
+      if (speed > numbers.slowest || off < numbers.offLine || beside) continue;
+    }
+    const run = Math.min(...zones.map(({ brake }) => after(apex, brake)));
+    const now = given === undefined ? run : length - Math.min(after(given, apex), after(apex, given));
+    if (now <= score) continue;
+    score = now;
+    best = { from: (apex - numbers.before + length) % length, to: (apex + numbers.after) % length, side: -dir, speed: speed * (1 - numbers.loses) };
+  }
+  return best;
+}
+
+export function planModes(race: R): void {
+  for (const car of race.cars) {
+    const drawn = TIMINGS[Math.floor(race.rng() * TIMINGS.length)]!;
+    const asked = (car.entry.calls as { attackMode?: unknown } | undefined)?.attackMode;
+    const timing: Timing = TIMINGS.find((t) => t === asked) ?? drawn;
+    // Not everyone on the same lap: a little earlier or later than the others with that plan.
+    const by = (race.rng() - 0.5) * numbers.spread;
+    car.ext.series!.mode = { left: 0, used: 0, plan: numbers.plans[timing].map((share) => share + by), told: null, goes: false, asked: -1 };
+  }
+}
+
+/** Is Attack Mode to be had now? A yellow flag can say no here. */
+const allowed = (car: C): boolean => car.lap >= numbers.fromLap && car.path === 'main' && car.state === 'drive' && !car.finished && !car.ext.empty && !car.ext.slide && !car.ext.dive;
+
+/** Metres from the car to the middle of the zone. */
+function toZone(race: R, car: C, { from }: ModeZone): number {
+  return (((from + numbers.before - car.s) % race.lapLength) + race.lapLength) % race.lapLength;
+}
+
+/** Does it go for the zone this time round? Asked once a lap. */
+function wants(race: R, car: C, mode: ModeUse): boolean {
+  if (mode.used >= numbers.uses || mode.left > 0 || mode.told === 'wait') return false;
+  if (mode.told === 'take') return true;
+  const { laps } = race.setup;
+  // The laps on which it still can: one for each use that is left, with this one.
+  if (laps - 1 - car.lap < numbers.uses - mode.used) return true;
+  if ((car.lap + 1) / laps < mode.plan[mode.used]!) return false;
+  // Its lap has come. With a car right behind, going wide gives the place away, so a driver waits a lap for a gap, but not for ever.
+  const late = (car.lap + 1) / laps - mode.plan[mode.used]! > numbers.waits / laps;
+  const gap = Math.min(...race.cars.filter((o) => o !== car && o.path === 'main' && race.racing(o) && o.progress < car.progress).map((o) => car.progress - o.progress));
+  return late || gap > numbers.gapBehind * car.v;
+}
+
+/** Once a step: who goes for it, who has got it, and whose power has run out. */
+export function modes(race: R): void {
+  const zone = race.state.series!.zone!;
+  for (const car of race.cars) {
+    const mode = car.ext.series!.mode!;
+    if (mode.left > 0) {
+      mode.left = race.racing(car) ? Math.max(0, mode.left - TICK) : 0;
+      if (mode.left === 0) race.event('attack-mode-over', [car.idx], mode.used);
+    }
+    const ahead = toZone(race, car, zone);
+    if (!mode.goes) {
+      if (ahead > numbers.decides || ahead < numbers.decides / 2 || mode.asked === car.lap || !allowed(car)) continue;
+      mode.asked = car.lap;
+      mode.goes = wants(race, car, mode);
+      continue;
+    }
+    if (!allowed(car)) {
+      mode.goes = false;
+      continue;
+    }
+    // Through the middle of the zone it has to be well out, or it has missed it: another car may be in the way.
+    if (ahead < race.lapLength / 2) continue;
+    mode.goes = false;
+    if (zone.side * car.d < race.pathOf(car).halfAt(car.s) - EDGE - numbers.wide) {
+      race.event('attack-mode-missed', [car.idx], car.lap);
+      continue;
+    }
+    mode.used++;
+    mode.told = null;
+    mode.left = numbers.seconds;
+    race.event('attack-mode', [car.idx], mode.used);
+  }
+}
+
+/** In `drive`: out to the zone and through it, slower than on the line. */
+export function throughZone(race: R, car: C, target: DriveTarget): void {
+  const mode = car.ext.series?.mode;
+  const zone = race.state.series?.zone;
+  if (!mode || !zone || car.path !== 'main') return;
+  const ahead = toZone(race, car, zone);
+  const inside = ahead > race.lapLength - numbers.after;
+  if (!mode.goes && !(inside && mode.asked === car.lap && mode.left > numbers.seconds - 3)) return;
+  if (ahead > numbers.movesOver && !inside) return;
+  target.follow = false;
+  target.d = zone.side * (race.pathOf(car).halfAt(car.s) - EDGE - 0.2);
+  target.v = Math.min(target.v, inside || ahead < numbers.before ? zone.speed : Math.max(zone.speed, race.brakingSpeed(car, ahead - numbers.before, zone.speed)));
+}
+
+/** Kilowatts it has on top of the others. */
+export const extraPower = (car: C): number => ((car.ext.series?.mode?.left ?? 0) > 0 ? numbers.power : 0);
+
+/** The live call. */
+export function callMode(car: C, value: unknown): true | string {
+  const mode = car.ext.series?.mode;
+  if (!mode) return 'there is no Attack Mode in this race';
+  if (value === true) {
+    if (mode.used >= numbers.uses) return 'it has used all its Attack Mode';
+    if (mode.left > 0) return 'it is in Attack Mode';
+    mode.told = 'take';
+  } else {
+    mode.told = value === false ? 'wait' : null;
+    if (value === false) mode.goes = false;
+  }
+  return true;
+}
