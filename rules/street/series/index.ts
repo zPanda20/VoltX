@@ -6,7 +6,7 @@
  */
 import type { Race, RaceSetup } from 'race-manager-3d-engine';
 import config from '../../../config/street.json' with { type: 'json' };
-import { saves } from '../energy.ts';
+import { saves, type EnergyMap } from '../energy.ts';
 import type { StreetCar, StreetRace } from '../index.ts';
 import { findZone, modes, planModes, type ModeUse, type ModeZone } from './attackMode.ts';
 import { planStops, type StopKind, type StopState, stopWindow } from './stops.ts';
@@ -16,14 +16,9 @@ export interface SeriesSwitches {
   attackMode?: boolean;
   /** Everyone stops once to charge. Not together with `carSwap`. */
   pitBoost?: boolean;
-  /** Everyone changes once to a second car with a full battery. */
+  /** Everyone changes once to a second car, charged for the laps that are left. */
   carSwap?: boolean;
 }
-/** The setup of a street race: the engine keeps what it doesn't know, in records too. */
-export interface StreetSetup extends RaceSetup {
-  series?: SeriesSwitches;
-}
-
 /** How early in the race a team wants something done. Left out, the driver picks. */
 export const TIMINGS = ['early', 'middle', 'late'] as const;
 export type Timing = (typeof TIMINGS)[number];
@@ -37,10 +32,13 @@ export interface SeriesCar {
 export interface SeriesRace {
   zone: ModeZone | null;
   stop: { kind: StopKind; from: number; to: number } | null;
+  /** Share of the usual battery that a car has in it at the start. */
+  battery: number;
 }
 
 export function switchesOf(setup: RaceSetup): SeriesSwitches {
-  const { series = {} } = setup as StreetSetup;
+  // The engine keeps what it doesn't know, in records too.
+  const { series = {} } = setup as RaceSetup & { series?: SeriesSwitches };
   if (series.pitBoost && series.carSwap) throw new Error('a race has either pit boost or car swaps, not both');
   return series;
 }
@@ -51,17 +49,22 @@ export function startSeries(race: Race<StreetCar, StreetRace>): void {
   if (!attackMode && !pitBoost && !carSwap) return;
   const kind = pitBoost ? 'boost' : carSwap ? 'swap' : null;
   const canStop = kind !== null && race.track.branch('pit') !== undefined;
+  const zone = attackMode ? findZone(race) : null;
   race.state.series = {
-    zone: attackMode ? findZone(race) : null,
+    zone,
     stop: canStop ? { kind, ...stopWindow(race.setup.laps) } : null,
+    battery: (canStop ? config.series[pitBoost ? 'pitBoost' : 'carSwap'].battery : 1) * (zone ? config.series.attackMode.battery : 1),
   };
-  // From here on the battery is the one a car starts with.
-  const energy = race.state.energy!;
-  const share = (canStop ? config.series[pitBoost ? 'pitBoost' : 'carSwap'].battery : 1) * (race.state.series.zone ? config.series.attackMode.battery : 1);
-  Object.assign(energy, saves(energy.lap * race.setup.laps, energy.battery * share));
+  race.state.energy = ownBattery(race, race.state.energy!);
   for (const car of race.cars) car.ext.series = { mode: null, stop: null };
-  if (race.state.series.zone) planModes(race);
+  if (zone) planModes(race);
   if (canStop) planStops(race);
+}
+
+/** The track's map with the battery that these rules give a car. The rain asks too, for each map it puts in place. */
+export function ownBattery(race: Race<StreetCar, StreetRace>, map: EnergyMap): EnergyMap {
+  const { series } = race.state;
+  return series ? { ...map, ...saves(map.lap * race.setup.laps, map.battery * series.battery) } : map;
 }
 
 /** Once a step. */

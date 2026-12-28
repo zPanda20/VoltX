@@ -1,0 +1,242 @@
+import assert from 'node:assert/strict';
+import { before, describe, test } from 'node:test';
+import { createRace, createRaceContext, initPhysics, raceChecksum, raceRecord, replayRace, step, Track, type Race, type RaceContext, type RaceEvent } from 'race-manager-3d-engine';
+import config from '../config/street.json' with { type: 'json' };
+import { drawn, forecastRain, neutral, tiresHold, type RainReport, type StreetConditions } from '../rules/street/conditions/index.ts';
+import { drawRain, gripIn } from '../rules/street/conditions/rain.ts';
+import { street, type StreetCar, type StreetRace } from '../rules/street/index.ts';
+import { nextSession, type QualifyingLap } from '../rules/street/qualifying.ts';
+import { standInSetup } from '../src/viewer/standIn.ts';
+import { monaco, tempelhof } from '../tracks/index.ts';
+
+type StreetRun = Race<StreetCar, StreetRace>;
+let ctx: RaceContext;
+before(async () => {
+  await initPhysics();
+  ctx = createRaceContext(new Track(monaco), street);
+});
+
+const { yellow, rain, wear } = config.conditions;
+const start = (seed: number, laps: number, conditions?: StreetConditions, on = ctx): StreetRun =>
+  createRace(on, { ...standInSetup(seed, laps), ...(conditions && { conditions }) }, { frames: 'none' });
+/** Drive until `done`, or to the end. `each` sees every step. */
+function drive(race: StreetRun, done: (race: StreetRun) => boolean = () => false, each?: (events: RaceEvent[]) => void): StreetRun {
+  while (!race.finished && !done(race)) {
+    const { events } = step(race);
+    each?.(events);
+  }
+  return race;
+}
+/** The first car on the lap that nothing has happened to, from this place in the order on. */
+const someone = (race: StreetRun, from: number) => race.cars[race.order.slice(from).find((i) => race.cars[i]!.state === 'drive' && race.cars[i]!.path === 'main')!]!;
+
+test('with everything off a race is the one it would be without conditions, and carries no trace of them', () => {
+  const [without, off] = [start(5, 2), start(5, 2, { yellows: false, rain: 'dry', wear: false })];
+  drive(without);
+  drive(off);
+  assert.equal(raceChecksum(off), raceChecksum(without));
+  assert.ok(!JSON.stringify([without.state, without.cars.map((c) => c.ext)]).match(/conditions|wear/));
+});
+
+test('a race with everything on comes out the same again, and as a replay', () => {
+  const all: StreetConditions = { yellows: true, rain: 'showers', wear: true };
+  const race = start(9, 3, all);
+  drive(race, (r) => r.t > 60);
+  race.fail(someone(race, 12), 'retired');
+  const again = start(9, 3, all);
+  const plain = drive(start(9, 3, all));
+  assert.equal(raceChecksum(drive(again)), raceChecksum(plain));
+  assert.equal(raceChecksum(replayRace(ctx, JSON.parse(JSON.stringify(raceRecord(plain))))), raceChecksum(plain));
+  race.dispose();
+});
+
+describe('full course yellow', () => {
+  /** A race in which a car stops on the track after a minute. */
+  function stopped(seed: number, laps = 5, on = ctx) {
+    const race = start(seed, laps, { yellows: true }, on);
+    drive(race, (r) => r.t > 60);
+    const car = someone(race, 15);
+    race.fail(car, 'retired');
+    return { race, car };
+  }
+
+  test('a car that stops brings one out: warned, slow together, nobody passes, then green', () => {
+    for (const seed of [1, 2, 3]) {
+      const { race, car } = stopped(seed);
+      const from = race.t;
+      const said: RaceEvent[] = [];
+      let order: number[] | null = null;
+      let fastest = 0;
+      let drops = 0;
+      const speed = race.cars.map((c) => c.v);
+      drive(race, () => said.some((e) => e.type === 'green'), (events) => {
+        said.push(...events);
+        const now = race.state.conditions!.yellow!.now;
+        for (const c of race.cars) {
+          if (neutral(race) && c.state === 'drive' && c.path === 'main' && !c.ext.slide) drops = Math.max(drops, speed[c.idx]! - c.v);
+          speed[c.idx] = c.v;
+        }
+        if (!neutral(race) || race.t < now!.from + 10) return;
+        for (const c of race.cars) if (c.path === 'main' && c.state === 'drive') fastest = Math.max(fastest, c.v);
+        order ??= [...now!.order!];
+        // Whoever goes to the pits or stops leaves the line; the others stay in it.
+        order = order.filter((i) => now!.order!.includes(i));
+        const places = order.filter((i) => race.cars[i]!.state === 'drive' && !race.cars[i]!.ext.empty).map((i) => race.cars[i]!.progress);
+        for (let i = 1; i < places.length; i++) assert.ok(places[i]! < places[i - 1]! + config.vehicle.length, `seed ${seed}: a car has gone by at ${race.t} s`);
+      });
+      const yellowAt = said.find((e) => e.type === 'yellow')!;
+      const ends = said.find((e) => e.type === 'yellow-ends')!;
+      const green = said.find((e) => e.type === 'green')!;
+      assert.deepEqual([yellowAt.cars, yellowAt.note], [[car.idx], 'stopped']);
+      assert.ok(yellowAt.t - from >= yellow.reacts[0]! - 0.1 && yellowAt.t - from <= yellow.reacts[1]! + 0.1);
+      assert.ok(green.t - ends.t > yellow.ends - 0.1 && green.t - yellowAt.t >= yellow.counts + yellow.lasts[0]! - 0.1);
+      assert.ok(fastest <= yellow.speed + 0.3, `${fastest} m/s under the yellow`);
+      // Slowing in the warning, together, keeps them from running into the queue.
+      assert.ok(drops < 3, `a car loses ${drops} m/s at once`);
+      const speeds = () => Math.max(...race.cars.map((c) => c.v));
+      const until = race.t + 8;
+      drive(race, (r) => r.t > until);
+      assert.ok(speeds() > yellow.speed + 10, 'and they race again');
+      race.dispose();
+    }
+  });
+
+  test('a car that stops when the green is near keeps it yellow, and one after the green gets a yellow of its own', () => {
+    for (const late of ['ending', 'just green'] as const) {
+      const { race } = stopped(6);
+      const said: string[] = [];
+      const hear = (events: RaceEvent[]) => void said.push(...events.filter((e) => ['yellow', 'yellow-ends', 'green'].includes(e.type)).map((e) => e.type));
+      const now = () => race.state.conditions!.yellow!.now;
+      drive(race, () => now()?.told === (late === 'ending' ? 'ends' : 'green'), hear);
+      const second = someone(race, 12);
+      race.fail(second, 'retired');
+      const at = race.t;
+      let held = true;
+      drive(race, (r) => r.t > at + yellow.lasts[0]!, (events) => {
+        hear(events);
+        if (race.t > at + yellow.reacts[1]! + yellow.counts + 0.1 || late === 'ending') held &&= neutral(race);
+      });
+      assert.ok(held, `${late}: they race while a car stands on the track`);
+      drive(race, () => now() === null, hear);
+      assert.deepEqual(said, late === 'ending' ? ['yellow', 'yellow-ends', 'yellow', 'yellow-ends', 'green'] : ['yellow', 'yellow-ends', 'green', 'yellow', 'yellow-ends', 'green']);
+      race.dispose();
+    }
+  });
+
+  test('a stop wins no places: a car in the pits is no faster than the others, and joins the line where it comes out', () => {
+    // The pit lane at Tempelhof is a short cut.
+    const short = createRaceContext(new Track(tempelhof), street);
+    for (const [seed, on] of [[5004, ctx], [5004, short], [5005, short]] as const) {
+      const { race } = stopped(seed, 5, on);
+      const now = () => race.state.conditions!.yellow!.now!;
+      drive(race, () => neutral(race));
+      const car = someone(race, 8);
+      const place = race.order.indexOf(car.idx);
+      step(race, [{ car: car.idx, type: 'box', value: true }]);
+      // For as long as the stop takes.
+      let fastest = 0;
+      const pits = () => {
+        now().until = race.t + 30;
+        if (neutral(race) && race.t > now().from + 10) fastest = Math.max(fastest, car.v);
+      };
+      drive(race, () => car.path === 'pit', pits);
+      drive(race, () => car.path === 'main', pits);
+      const out = race.t;
+      drive(race, () => race.t > out + 8, pits);
+      // Off the brakes into the lane it can be a little over.
+      assert.ok(car.ext.stops === 1 && fastest <= yellow.speed + 1, `${fastest} m/s with a stop`);
+      assert.ok(now().order!.includes(car.idx));
+      assert.ok(race.order.indexOf(car.idx) >= place, `from place ${place + 1} to ${race.order.indexOf(car.idx) + 1}`);
+      race.dispose();
+    }
+  });
+
+  test('not in the pits, and not on the last lap', () => {
+    for (const last of [true, false]) {
+      const race = start(4, 2, { yellows: true });
+      drive(race, (r) => (last ? Math.max(...r.cars.map((c) => c.progress)) > r.lapLength * 1.05 : r.t > 40));
+      const before = race.state.conditions!.yellow!.seen.length;
+      const car = someone(race, 20);
+      if (!last) car.path = 'pit';
+      race.fail(car, 'retired');
+      const until = race.t + 12;
+      let called = 0;
+      drive(race, (r) => r.t > until, (events) => void (called += events.filter((e) => e.type === 'yellow' && e.cars[0] === car.idx).length));
+      assert.equal(race.state.conditions!.yellow!.seen.length > before, true);
+      assert.equal(called, 0);
+      race.dispose();
+    }
+  });
+});
+
+describe('rain', () => {
+  test('dry, showers and wet are what they say, and any gives each its share', () => {
+    const plans = (call: 'showers' | 'wet' | 'any') => Array.from({ length: 1000 }, (_, seed) => drawRain(call, (nth) => drawn(seed, 1, nth)));
+    assert.equal(drawRain('dry', () => 0.5), null);
+    for (const call of ['showers', 'wet'] as const) {
+      for (const plan of plans(call)) {
+        assert.ok(plan && plan.rain.every(([at, amount], i) => amount >= 0 && amount <= 1 && (i === 0 || at >= plan.rain[i - 1]![0])));
+        assert.equal(call === 'wet', plan.rain.every(([, amount]) => amount > 0.3));
+        assert.equal(call === 'wet', plan.counts > 0);
+      }
+    }
+    const any = plans('any');
+    const dry = any.filter((plan) => !plan).length / any.length;
+    assert.ok(Math.abs(dry - rain.dryShare) < 0.05, `${dry} of the races stay dry`);
+  });
+
+  test('a wet road costs everyone grip and time, and teams hear the weather', () => {
+    const lap = (conditions?: StreetConditions) => {
+      const race = start(1, 3, conditions);
+      const reports: RainReport[] = [];
+      drive(race, (r) => r.cars.filter((c) => c.lapTimes.length > 1).length > 5, (events) => {
+        for (const e of events) if (e.type === 'weather') reports.push(JSON.parse(e.note!));
+      });
+      const times = race.cars.flatMap((c) => c.lapTimes.slice(1, 2)).sort((a, b) => a - b);
+      race.dispose();
+      return { seconds: times[2]!, race, reports };
+    };
+    const [dry, wet] = [lap(), lap({ rain: 'wet' })];
+    assert.ok(wet.seconds > dry.seconds * 1.04 && wet.seconds < dry.seconds * 1.2, `${dry.seconds} s dry, ${wet.seconds} s wet`);
+    assert.ok(wet.race.cars.every((c) => c.grip.asphalt === wet.race.cars[0]!.grip.asphalt && c.grip.asphalt! < 0.95));
+    assert.equal(dry.reports.length, 0);
+    assert.ok(wet.reports.length > 0 && wet.reports[0]!.laps.length === 3 && wet.reports[0]!.water > 0.3);
+    assert.ok(gripIn(0) === 1 && gripIn(1) < gripIn(0.5));
+  });
+
+  test('the forecast is right about now and less sure of later', () => {
+    const plan = { rain: [[0, 0], [0.5, 0], [0.6, 1]] as [number, number][], water: 0, counts: 0, drift: 0.25 };
+    assert.ok(Math.abs(forecastRain(plan, 0.55, 0.55) - 0.5) < 1e-9);
+    // Coming a quarter sooner than it will.
+    assert.equal(forecastRain(plan, 0, 0.48), 1);
+    assert.equal(forecastRain(plan, 0.45, 0.48), 0);
+  });
+});
+
+describe('tire wear', () => {
+  test('attacking wears tires faster than saving, and worn tires are slower', () => {
+    const race = start(2, 4, { wear: true });
+    step(race);
+    const [hard, easy] = [race.cars.filter((_, i) => i % 4 === 0), race.cars.filter((_, i) => i % 4 === 1)];
+    const orders = [...hard.map(({ idx }) => ({ car: idx, type: 'energy', value: 'attack' })), ...easy.map(({ idx }) => ({ car: idx, type: 'energy', value: 'save' }))];
+    assert.deepEqual(step(race, orders).rejected, []);
+    drive(race, (r) => r.t > 160);
+    const mean = (cars: typeof hard) => cars.reduce((sum, c) => sum + (c.ext.wear! * race.lapLength) / Math.max(1, c.progress), 0) / cars.length;
+    assert.ok(mean(hard) > mean(easy) * 1.3, `${mean(hard)} a lap attacking, ${mean(easy)} saving`);
+    const held = (worn: number) => tiresHold({ ext: { wear: worn } } as StreetRun['cars'][0]);
+    assert.equal(tiresHold({ ext: {} } as StreetRun['cars'][0]), 1);
+    assert.ok(held(0) === 1 && held(1) === 1 - wear.loses && held(9) === held(wear.most));
+    race.dispose();
+  });
+});
+
+test('in a weekend only the race has them', () => {
+  const event = { seed: 1, laps: 2, entries: standInSetup(1, 2).entries, conditions: { rain: 'wet' as const } };
+  const laps: QualifyingLap[][] = [];
+  for (let session = nextSession(event, laps)!; session.kind !== 'race'; session = nextSession(event, laps)!) {
+    assert.ok(!('conditions' in session.setup));
+    laps.push(session.entries.map((entry) => ({ entry, time: 90 + entry })));
+  }
+  assert.deepEqual((nextSession(event, laps)!.setup as { conditions?: StreetConditions }).conditions, { rain: 'wet' });
+  assert.ok(!('conditions' in nextSession({ ...event, conditions: undefined }, laps)!.setup));
+});

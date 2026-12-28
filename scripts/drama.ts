@@ -8,6 +8,7 @@
  *   npm run drama -- --from 1001   other seeds than 1 to 200
  *   npm run drama -- --set energy.thirst=0.6   try another number
  *   npm run drama -- --series attackMode    with a series rule on: attackMode, pitBoost or carSwap, or two as attackMode+pitBoost
+ *   npm run drama -- --yellows --rain wet --wear   with these conditions on: rain is dry, showers, wet or any
  *
  * Only Luke changes a target. How each number is counted is said beside it.
  */
@@ -17,8 +18,9 @@ import { fileURLToPath } from 'node:url';
 import { createRace, createRaceContext, initPhysics, raceResults, step, Track, type CarResult, type Race, type RaceContext } from 'race-manager-3d-engine';
 import config from '../config/street.json' with { type: 'json' };
 import { PLANS } from '../rules/street/energy.ts';
+import { neutral, RAINS, type RainCall, type StreetConditions } from '../rules/street/conditions/index.ts';
+import { gripIn } from '../rules/street/conditions/rain.ts';
 import { street, type StreetCar, type StreetRace } from '../rules/street/index.ts';
-import type { StreetSetup } from '../rules/street/series/index.ts';
 import { standInSetup } from '../src/viewer/standIn.ts';
 import { bern, monaco, tempelhof, tempelhofClockwise } from '../tracks/index.ts';
 import { PARC } from '../tracks/parc.ts';
@@ -43,7 +45,6 @@ function option<T extends number | string>(name: string, usual: T): T {
 /** The series rules that are on. */
 const series = Object.fromEntries(option<string>('--series', '').split('+').filter(Boolean).map((name) => [name, true]));
 for (const name of Object.keys(series)) if (!['attackMode', 'pitBoost', 'carSwap'].includes(name)) throw new Error(`no series rule ${name}`);
-const setupOf = (seed: number): StreetSetup => ({ ...standInSetup(seed, LAPS), series });
 
 // Try other numbers without editing the file: --set energy.thirst=0.6,battle.beaten=5
 for (const pair of option<string>('--set', '').split(',').filter(Boolean)) {
@@ -56,6 +57,11 @@ for (const pair of option<string>('--set', '').split(',').filter(Boolean)) {
 const asked = option<string>('--track', 'monaco');
 if (!Object.hasOwn(TRACKS, asked)) throw new Error(`no track ${asked}: pick one of ${Object.keys(TRACKS).join(', ')}`);
 const track = TRACKS[asked as keyof typeof TRACKS];
+
+const rain = option<string>('--rain', 'dry') as RainCall;
+if (!RAINS.includes(rain)) throw new Error(`no rain ${rain}: pick one of ${RAINS.join(', ')}`);
+const conditions: StreetConditions = { ...(process.argv.includes('--yellows') && { yellows: true }), ...(rain !== 'dry' && { rain }), ...(process.argv.includes('--wear') && { wear: true }) };
+const setupFor = (seed: number) => ({ ...standInSetup(seed, LAPS), ...(Object.keys(series).length && { series }), ...(Object.keys(conditions).length && { conditions }) });
 
 interface Job {
   seed: number;
@@ -136,8 +142,15 @@ interface RaceNumbers {
   /** Cars with another beside them, on average from the second lap on. */
   beside: number;
   plan: string;
-  /** Laps from the second on in which nothing happened to the car: no mistake, spin, contact, lean, damage or stop (s). */
-  clean: number[];
+  /** Full course yellows, and the seconds they held. */
+  yellows: number;
+  slow: number;
+  /** Water on the road, on average, and the wear of the winner's tires at the flag and of the field's most worn. */
+  water: number;
+  worn: number;
+  mostWorn: number;
+  /** Laps from the second on in which nothing happened to the car: no mistake, spin, contact, lean, damage or stop (s), and the water on the road at the end of each. */
+  clean: { seconds: number; water: number }[];
 }
 
 /**
@@ -160,18 +173,22 @@ const median = (list: number[]) => list.sort((a, b) => a - b)[list.length >> 1] 
 /** What ends a clean lap for the cars it names. */
 const UNCLEAN = new Set(['mistake', 'spin', 'contact', 'barrier', 'damage', 'puncture', 'failure', 'lean', 'lean-over', 'pit-in', 'pit-out', 'empty']);
 
+/** In the rain a lap flat out is timed in this many steps from dry to soaked. */
+const WETS = 4;
+
 /** After these a car is not whole until it has been to the pits. */
 const HURTS = new Set(['damage', 'puncture', 'failure', 'empty']);
 
 /**
  * A lap flat out at race power by a middling driver alone on the road: no lifting, and a battery that never runs low.
- * What a clean race lap is held against.
+ * What a clean race lap is held against, on a road as wet as it was.
  */
-function flatOut(ctx: RaceContext): number {
+function flatOut(ctx: RaceContext, water: number): number {
   const kept = { ...config.energy };
   Object.assign(config.energy, { leastLift: 0, finaleLift: 0, longestLift: 0, thirst: 1e-3, ease: 0 });
   const setup = standInSetup(1, 4);
   const race: Race<StreetCar, StreetRace> = createRace(ctx, { ...setup, entries: [setup.entries[4]!] }, { frames: 'none' });
+  if (water) race.setGrip(race.cars[0]!, { asphalt: gripIn(water) });
   const laps: number[] = [];
   while (!race.finished && race.tick < TICKS * 60 * 20) for (const e of step(race).events) if (e.type === 'lap') laps.push(e.t);
   Object.assign(config.energy, kept);
@@ -179,7 +196,7 @@ function flatOut(ctx: RaceContext): number {
 }
 
 function measure(ctx: RaceContext, seed: number): RaceNumbers {
-  const race: Race<StreetCar, StreetRace> = createRace(ctx, setupOf(seed), { frames: 'none' });
+  const race: Race<StreetCar, StreetRace> = createRace(ctx, setupFor(seed), { frames: 'none' });
   const mark = race.lapLength * LAPS * 0.5;
   const at: number[] = [];
   /** The same as `at` at three quarters: by then everyone has made a compulsory stop. */
@@ -199,7 +216,7 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
   const dirty = race.cars.map(() => false);
   const hurt = race.cars.map(() => false);
   const timed = race.cars.map(() => 0);
-  const clean: number[] = [];
+  const clean: RaceNumbers['clean'] = [];
   let secondLap = Infinity;
   const start = { beside: -1, moved: 0 };
   const besides: number[] = [];
@@ -208,13 +225,15 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
   let leader = race.order[0]!;
   const modePlaces: [number, number, number][] = [];
   const placeAt = race.cars.map(() => ({ before: 0, after: 0 }));
+  const waters: number[] = [];
+  let [yellows, slow] = [0, 0];
   // Twenty minutes is far longer than it takes.
   while (!race.finished && race.tick < TICKS * 60 * 20) {
     for (const car of race.cars) {
       if (car.lapTimes.length === timed[car.idx]) continue;
       timed[car.idx] = car.lapTimes.length;
       // Not the lap from the grid.
-      if (timed[car.idx]! > 1 && !dirty[car.idx] && !hurt[car.idx]) clean.push(car.lapTimes[timed[car.idx]! - 1]!);
+      if (timed[car.idx]! > 1 && !dirty[car.idx] && !hurt[car.idx]) clean.push({ seconds: car.lapTimes[timed[car.idx]! - 1]!, water: race.state.conditions?.rain?.water ?? 0 });
       dirty[car.idx] = false;
     }
     for (const car of race.cars) if (car.ext.series?.mode?.goes === false && car.ext.series.mode.left === 0) placeAt[car.idx]!.before = race.positionOf(car.idx) + 1;
@@ -231,6 +250,7 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
       if (e.type === 'pit-boost' || e.type === 'car-swap') madeOn.push(e.value!);
       if (e.type === 'penalty' && e.note === 'no stop') count.unserved++;
       if (e.type === 'lap' && e.value === 2) secondLap = e.t;
+      if (e.type === 'yellow') yellows++;
       if (UNCLEAN.has(e.type))
         for (const c of e.cars) {
           dirty[c] = true;
@@ -278,6 +298,12 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
         if (e.t - hitAt[e.cars[0]!]! < 5) count.out++;
       }
     }
+    if (neutral(race)) {
+      slow += 1 / TICKS;
+      // Nobody drives a clean lap under a yellow.
+      dirty.fill(true);
+    }
+    if (race.tick % TICKS === 0) waters.push(race.state.conditions?.rain?.water ?? 0);
     const fighting = () => race.cars.filter((c) => c.state === 'drive' && !c.finished && c.ext.battle.left + c.ext.battle.right > 0).length;
     if (start.beside < 0 && race.t >= race.startTime + START) {
       start.beside = fighting();
@@ -342,6 +368,11 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
     lifted: median(losses),
     left: extra(winner).energy,
     plan: extra(winner).plan,
+    yellows,
+    slow,
+    water: mean(waters),
+    worn: race.cars[winner.car]!.ext.wear ?? 0,
+    mostWorn: Math.max(...race.cars.map((c) => c.ext.wear ?? 0)),
   };
 }
 
@@ -371,12 +402,17 @@ const countBy = (list: number[]) =>
   [...new Set(list)].sort((a, b) => a - b).map((n) => `${n}: ${share(list.map((one) => one === n)).toFixed(0)}%`).join(', ');
 const share = (list: boolean[]) => (100 * list.filter(Boolean).length) / list.length;
 
-function report(races: RaceNumbers[], compared: RaceNumbers[], flat: number) {
+function report(races: RaceNumbers[], compared: RaceNumbers[], flats: number[]) {
   // Luke, 2026-12-27: counted on clean laps over a full race of about 30 laps at Monaco. First 13 to 20 s; shown what that does to the
   // pack, Luke chose about 110 s, and then said 120 to 160 s is fine if the racing is better for it. Other tracks have no target.
   const fullRace = (config.energy.raceKm * 1000) / new Track(track).paths.main!.length;
-  const lost = (median(races.flatMap((r) => r.clean)) - flat) * fullRace;
-  const avg = (key: 'overtakes' | 'leads' | 'leadsInPits' | 'close' | 'closeLate' | 'side' | 'other' | 'spins' | 'out' | 'retired' | 'lift' | 'lifted' | 'minutes' | 'left' | 'empty' | 'lateOvertakes' | 'lateLeads' | 'easy' | 'early' | 'field' | 'liftAll' | 'leans' | 'dives' | 'diveGained' | 'diveCost' | 'broken' | 'stops' | 'thrift' | 'besideStart' | 'moved' | 'beside') => mean(races.map((r) => r[key]));
+  const flat = flats[0]!;
+  const flatIn = (water: number) => {
+    const at = Math.min(Math.floor(water * WETS), WETS - 1);
+    return water ? flats[at]! + (flats[at + 1]! - flats[at]!) * (water * WETS - at) : flat;
+  };
+  const lost = median(races.flatMap((r) => r.clean.map(({ seconds, water }) => seconds - flatIn(water)))) * fullRace;
+  const avg = (key: 'overtakes' | 'leads' | 'leadsInPits' | 'close' | 'closeLate' | 'side' | 'other' | 'spins' | 'out' | 'retired' | 'lift' | 'lifted' | 'minutes' | 'left' | 'empty' | 'lateOvertakes' | 'lateLeads' | 'easy' | 'early' | 'field' | 'liftAll' | 'leans' | 'dives' | 'diveGained' | 'diveCost' | 'broken' | 'stops' | 'thrift' | 'besideStart' | 'moved' | 'beside' | 'yellows' | 'slow' | 'water' | 'worn' | 'mostWorn') => mean(races.map((r) => r[key]));
   const part = (key: 'gained' | 'cost' | 'touched', list = races) => (100 * list.reduce((sum, r) => sum + r[key], 0)) / Math.max(1, list.reduce((sum, r) => sum + r.leans, 0));
   const plans = PLANS.map((plan) => [plan, share(races.map((r) => r.plan === plan))] as const);
   const most = Math.max(...plans.map(([, won]) => won));
@@ -435,8 +471,11 @@ function report(races: RaceNumbers[], compared: RaceNumbers[], flat: number) {
         ] as [string, string, string, null][])
       : []),
     ['Race time', '8 to 10 min', `${avg('minutes').toFixed(1)} min`, null],
+    ...(conditions.yellows ? ([['Full course yellows', '', `${avg('yellows').toFixed(2)}, ${avg('slow').toFixed(0)} s a race; ${share(races.map((r) => r.yellows > 0)).toFixed(0)}% of races have one`, null]] as [string, string, string, null][]) : []),
+    ...(conditions.rain ? ([['Water on the road, 0 to 1', '', avg('water').toFixed(2), null]] as [string, string, string, null][]) : []),
+    ...(conditions.wear ? ([["Tire wear at the flag: the winner's, and the most in the field", '', `${avg('worn').toFixed(2)}, ${avg('mostWorn').toFixed(2)}`, null]] as [string, string, string, null][]) : []),
   ];
-  console.log(`\n${races.length} races of ${LAPS} laps at ${track.name}, ${street.id} ${street.version}${Object.keys(series).length ? `, with ${Object.keys(series).join(' and ')}` : ''}\n`);
+  console.log(`\n${races.length} races of ${LAPS} laps at ${track.name}, ${street.id} ${street.version}${Object.keys(series).length ? `, with ${Object.keys(series).join(' and ')}` : ''}${Object.keys(conditions).length ? `, ${JSON.stringify(conditions)}` : ''}\n`);
   console.log('| Measure | Target | Result | |\n|---|---|---|---|');
   for (const [name, target, result, ok] of rows) console.log(`| ${name} | ${target} | ${result} | ${ok === null ? '' : ok ? 'yes' : '**no**'} |`);
 }
@@ -480,5 +519,5 @@ if (process.send) {
   );
   const inOrder = (list: RaceNumbers[]) => list.sort((a, b) => a.seed - b.seed);
   await initPhysics();
-  report(inOrder(races), inOrder(compared), flatOut(createRaceContext(new Track(track), street)));
+  report(inOrder(races), inOrder(compared), Array.from({ length: conditions.rain ? WETS + 1 : 1 }, (_, i) => flatOut(createRaceContext(new Track(track), street), i / WETS)));
 }

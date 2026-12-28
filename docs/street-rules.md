@@ -68,24 +68,26 @@ The code is `rules/street/orders.ts`.
 
 Attack Mode, pit boost and car swaps, in `rules/street/series/`. Each is a switch in the race's setup: `series: { attackMode, pitBoost, carSwap }`. All are off when left out, and then a race is exactly the race without them: no extra draw, no extra state. Pit boost and car swaps together are refused. The numbers are in `series` of the config.
 
+**The leader rolls longer.** With any of the three on, a driver with clean air ahead rolls for up to `leader.rolls` of the road to a corner (`energy.liftShare` without them), unless it has more than `most` to spare. It wants to save there anyway (`ease`), but `liftShare` stopped it, so a leader could drive away while the others fought over the zone. At Tempelhof with Attack Mode it takes the cars within 5 s of the leader at half distance from 4.9 to 6.6 (16 races). Less extra power (30 kW), a shorter boost, or none for the leader did not.
+
 **Attack Mode**
 
 - **The zone** lies on the outside of a slow corner, `offLine` m off the racing line, from `before` m ahead of the apex to `after` m past it. The rules pick the corner: slower than `slowest`, wide enough, not beside the pit lane, with no other corner in the `clearBefore` m ahead of it (a car needs that room to move over), and of those the one with the longest run to the next braking zone, where the power is worth most. A track can name its own place with `attackZone` in its data (metres along the lap). `race.state.series.zone` says where it is.
 - A car that goes for it decides `decides` m ahead, moves over from `movesOver` m, gives up passing and defending until it is through, and takes the corner `loses` slower. It has to be within `wide` m of the zone's middle, or it has missed it (`attack-mode-missed`), mostly because another car was in the way.
 - It then has `power` kW more for `seconds`. The driver goes for passes as if told to attack, down to `dares` under its plan, but not when told to save. The extra power comes out of the same battery, which is `battery` times the usual size for it: without that 6% of the cars ran dry at Monaco, and everyone lifted 5 m longer.
 - Everyone takes it `uses` times, from lap `fromLap` on. When is a plan (`calls.attackMode`: early, middle or late; drawn when left out). Once its time has come a driver waits up to `waits` laps for a gap behind of `gapBehind` seconds.
-- **Live:** the command `attack-mode` with true takes it the next time round, false holds it back, null leaves it to the driver. The driver never throws it away: on the last laps that will do it goes whatever it was told. A driver who comes into the pits at the end of this lap waits a lap, unless told or at its last chance: the pit lane would take half of it. On the way over nobody dives.
+- **Live:** the command `attack-mode` with true takes it the next time round, false holds it back, null leaves it to the driver. The driver never throws it away: on the last laps that will do it goes whatever it was told, and the lap of a compulsory stop is not one of those. A driver who comes into the pits at the end of this lap waits a lap, unless told or at its last chance: the pit lane would take half of it. On the way over nobody dives. Under a full course yellow, from the warning on, nobody goes for it; power that is on already runs out.
 - 50 kW is Formula E's real step. 75 and 100 kW gave little more passing at Monaco.
 
 **The compulsory stop** (pit boost or car swap)
 
-- One stop for everyone, at the end of a lap between `opens` and `closes` of the distance: laps 3 to 5 of 8. The plan is `calls.stop` (early, middle, late), or drawn. `box` brings a car in for it, `box` false keeps it out, but not past the last lap of the window. Called in before the window opens, a car waits for its first lap, unless what is broken is worth a stop of its own. The battery is planned for the lap of the call, until the call is taken back.
+- One stop for everyone, at the end of a lap between `opens` and `closes` of the distance: laps 5 and 6 of 8. The plan is `calls.stop` (early, middle, late), or drawn. `box` brings a car in for it, `box` false keeps it out, but not past the last lap of the window. Called in before the window opens, a car waits for its first lap, unless what is broken is worth a stop of its own. The battery is planned for the lap of the call, until the call is taken back.
 - A stop for repairs within the window is the compulsory stop too, so what is broken waits for the window when that is near (`untilStop`). A bent part that costs `hurt` or more of the speed brings a driver in as soon as the window opens.
 - Whoever comes home without it gets `penalty` seconds.
 - **Pit boost** gives `gain` of the race's battery. It takes as long as charging that share of a full race's battery at `kilowatts`, scaled to this race's distance, plus the stand. A car starts with `battery` of the usual battery, so that the race as a whole asks for the same saving. The cars of a team share a box, so they come in on different laps.
-- **Car swap:** each car's battery holds `battery` of the usual one, and it stands for `stand` seconds. A driver plans its first car to the stop and its second from there to the flag; what is left in the first is lost, so most stop in the middle (`middle`). In the first it keeps `margin` of a lap in hand, or a car that has fought rolls the last metres to the pits. The end of lap 5 of 8 is further than a battery reaches, so a driver goes there only with `enough` times what the last lap takes at the very least. Without that, 12% of the cars at Tempelhof clockwise rolled to their swap. A stop on lap 3 of 8 is a gamble: in 9 races at Monaco 13 of 36 such cars ran dry on the last lap, against 3 of 36 for lap 4 and for lap 5, and still finished about as well. Coming in late leaves more in the second car than it can burn. The second car is whole, whatever was broken on the first. Teammates may change on the same lap, one behind the other.
+- **Car swap:** the first car's battery holds `battery` of the usual one. The second is charged for the laps that are left: `charge` of that battery for each, which asks for about as much saving as the first. Full, it was more than anyone could burn, and nobody lifted after the swap. A car stands for `stand` seconds. A driver plans its first car to the stop and its second from there to the flag; what is left in the first is lost, so most stop on the same lap (`middle`; with two laps in the window that is the later one). In the first it keeps `margin` of a lap in hand, or a car that has fought rolls the last metres to the pits. Nobody goes for a lap that is further than a battery reaches with all the saving there is without `enough` times what that lap takes at the very least: such a car comes in a lap earlier. The second car is whole, whatever was broken on the first. Teammates may change on the same lap, one behind the other.
 - `chaseTo`: with a compulsory stop cars get far apart, and a driver who sees no car within that many metres ahead drives its plan instead of chasing.
-- **The field spreads out.** Cars stop on different laps and the lane takes 45 to 50 s, so the field is far apart at half distance and does not fully close up again. Tried for it without success: a shorter stand (6 s), smaller and bigger batteries (0.53 and 0.62), and nearly everyone stopping on the same lap.
+- **Why the window opens after half distance.** A stop takes 45 to 50 s with the lane, so while the field stops it is far apart. With the window on laps 3 to 5 that fell on half distance: 1 to 5 cars within 5 s of the leader. Luke wants 6 there in every race (2026-12-28). Now everyone races together to the end of lap 4 and the stops decide the second half. The field does not fully close up after them: about 3 to 6 cars are within 5 s on lap 7. Tried without success: a shorter stand (6 s), batteries of other sizes, everyone on the same lap, and a window of one lap.
 
 ## Qualifying
 
@@ -187,6 +189,38 @@ What losing a lean and a driver's mistake do to a car (`rules/street/slides.ts`,
 - Measured in races of five laps, not yet again at eight: a stop for a puncture pays while about two laps are left. At Monaco a broken nose pays on the first lap, at Tempelhof just about. At Bern one broken part hardly ever does. Bent parts and wheel covers alone never do. The live call `box` brings a car in, or with `false` keeps it out.
 - One box a team. The second car waits behind the first.
 - A car that brakes too late for its box is repaired where it stops, a few metres on.
+
+## Conditions
+
+Three things a race can be asked for in `setup.conditions` (or `conditions` in an `EventSetup`), each on its own: `yellows`, `rain` and `wear`. They live in `rules/street/conditions/`, their numbers in the block `conditions`. Left out, a race is exactly the one it would be without them, and a test holds that. What they draw comes from streams of their own, so the same seed keeps its grid, its plans and its form. Qualifying is always dry and without yellows. Measure them with `npm run drama -- --yellows --rain showers --wear`.
+
+**Full course yellow.** When a car stops on the track the marshals call one. When a nose or a tail breaks off they do so in `debris` of the cases: with 0.15 seven races in ten had a yellow. A car that stops in the pits needs none.
+
+| Numbers | What they do |
+|---|---|
+| `reacts`, `counts` | Seconds until it is called, and then seconds of warning before it holds |
+| `speed`, `slows` | The speed for everyone (13.9 m/s is Formula E's 50 km/h), and how hard they slow for it (m/s²). They come down during the warning, together. When they only slowed once it held, a queue in a corner was at 50 km/h while the cars behind it were still braking for the corner's own speed, and ran into it |
+| `lasts`, `ends` | How long it holds, and how long before the green it is announced. Another incident makes it longer, also when the green was already announced |
+| `lastLaps` | None is called any more when the leader is in the last lap: a race is won at speed |
+| `greenBase`, `greenSpread` | How long a driver takes to react to the green. Good starters are quicker |
+| `holds`, `gives` | Nobody passes. A car that has come beside or past one that was ahead of it, up to `holds` metres, drives at `gives` of that car's speed until the order is right. Dives and leans under way are over |
+
+Gaps in metres stay about as they are, so a gap in seconds grows and nobody loses a lead. A lap under a yellow takes almost nothing from the battery, so everyone has more for the rest and lifts less. Going to the pits is allowed, but in the pit lane and on the way out a car is no faster than the others, or a stop would win it places. On a track where the pit lane is the shorter way, like Tempelhof, it also waits for the cars that were ahead of it (at `waits` of their speed). It joins the line where it comes out. A stop still costs less time than while the others race. Drivers don't reckon with that yet: `pits.ts` gets it with the Series rules. A safety car that bunches the field needs a change in the engine and comes later.
+
+**Rain.** `dry`, `showers`, `wet`, or `any`, which stays dry in `dryShare` of the races and is a shower in `showersShare` of the others. A shower comes and goes, or has just stopped at the start; a wet race never dries. The plan is drawn by share of the leader's race.
+
+| Numbers | What they do |
+|---|---|
+| `soak`, `dries` | The road gets wet in about `soak` seconds and takes `dries` seconds from soaked to dry |
+| `grip`, `steps` | The share of the dry grip for each amount of water, taken in steps. There is one tire for all weather, as in Formula E, so nobody has to stop. With 0.7 on a soaked road (now 0.76) there was far less passing |
+| `wheelspin` | How much likelier a poor start is on a wet road |
+| `maps` | The energy a lap takes is worked out for this many amounts of water, and mixed in between |
+| `lessEnergy` | A race that is wet all the way gets a smaller battery, by this share of what a wet lap saves. Corners are slower in the wet, so braking and pulling away take less. With a full battery nobody has to save, and then nobody passes. With 1 instead of 0.8, 7% of the cars ran dry. A shower takes nothing off: nobody knew |
+| `drift`, `reportEvery` | Teams get a forecast lap by lap. It is right about now, and up to `drift` too early or too late about later |
+
+A wet road makes a mistake turn into a spin more often: the engine does that under 0.8 of the grip.
+
+**Tire wear.** At 1 a set is worn out, which an average driver reaches at the flag, whatever the distance. A worn set takes `loses` of the speed in the corners. An attack wears it `attack` times as fast, saving `save` times, racing side by side or going for a pass `fights` times. A steady driver is easier on it (`consistency`), a wet road too (`wet`), and a slide leaves a `flatSpot`. Fresh tires in the box come with the Series rules.
 
 ## Walls
 

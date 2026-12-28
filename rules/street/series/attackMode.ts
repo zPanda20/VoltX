@@ -4,9 +4,11 @@
  */
 import { TICK, type Car, type DriveTarget, type Race } from 'race-manager-3d-engine';
 import config from '../../../config/street.json' with { type: 'json' };
+import { underYellow } from '../conditions/yellow.ts';
 import type { StreetCar, StreetRace } from '../index.ts';
 import { comesIn } from '../pits.ts';
 import { TIMINGS, type Timing } from './index.ts';
+import { stopDue, stopsAt } from './stops.ts';
 
 const { attackMode: numbers } = config.series;
 
@@ -86,13 +88,16 @@ export function planModes(race: R): void {
   }
 }
 
-/** Is Attack Mode to be had now? A yellow flag can say no here. */
-const allowed = (car: C): boolean => car.lap >= numbers.fromLap && car.path === 'main' && car.state === 'drive' && !car.finished && !car.ext.empty && !car.ext.slide && !car.ext.dive;
+/** Is Attack Mode to be had now? Not under a yellow, or the power would be gone before the green. */
+const allowed = (race: R, car: C): boolean => !underYellow(race) && car.lap >= numbers.fromLap && car.path === 'main' && car.state === 'drive' && !car.finished && !car.ext.empty && !car.ext.slide && !car.ext.dive;
 
 /** Metres from the car to the middle of the zone. */
 function toZone(race: R, car: C, { from }: ModeZone): number {
   return (((from + numbers.before - car.s) % race.lapLength) + race.lapLength) % race.lapLength;
 }
+
+/** Does it come to the zone before the way into the pits? Asked as it nears the zone. */
+const zoneBeforePits = (race: R, car: C): boolean => car.s < (race.track.branch('pit')?.out.mainS ?? 0);
 
 /** Does it go for the zone this time round? Asked once a lap. */
 function wants(race: R, car: C, mode: ModeUse): boolean {
@@ -101,11 +106,13 @@ function wants(race: R, car: C, mode: ModeUse): boolean {
   const { laps } = race.setup;
   // On the last lap there is no time to use it up.
   if (car.lap >= laps) return false;
-  // The laps on which it still can, whatever the team says: one for each use that is left.
-  if (laps - car.lap <= numbers.uses - mode.used) return true;
+  // The laps after this one on which it still can. The one on which it stops is no good: half of it would go to waste in the pit lane.
+  const beforePits = zoneBeforePits(race, car);
+  const later = laps - 1 - car.lap - (beforePits && stopDue(car) && stopsAt(race, car) > car.lap ? 1 : 0);
+  // It needs one for each use that is left, whatever the team says.
+  if (later < numbers.uses - mode.used) return true;
   if (mode.told === 'wait') return false;
-  // Half of it would go to waste in the pit lane.
-  if (car.s < (race.track.branch('pit')?.out.mainS ?? 0) && comesIn(race, car)) return false;
+  if (beforePits && comesIn(race, car)) return false;
   const over = car.progress / (laps * race.lapLength) - mode.plan[mode.used]!;
   if (over < 0) return false;
   // Its lap has come. With a car right behind, going wide gives the place away, so a driver waits a lap for a gap, but not for ever.
@@ -124,12 +131,12 @@ export function modes(race: R): void {
     }
     const ahead = toZone(race, car, zone);
     if (!mode.goes) {
-      if (ahead > numbers.decides || ahead < numbers.decides / 2 || mode.asked === car.lap || !allowed(car)) continue;
+      if (ahead > numbers.decides || ahead < numbers.decides / 2 || mode.asked === car.lap || !allowed(race, car)) continue;
       mode.asked = car.lap;
       mode.goes = wants(race, car, mode);
       continue;
     }
-    if (!allowed(car)) {
+    if (!allowed(race, car)) {
       mode.goes = false;
       continue;
     }
