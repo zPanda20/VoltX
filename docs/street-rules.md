@@ -253,7 +253,7 @@ A wet road makes a mistake turn into a spin more often: the engine does that und
 - The luck of a set is drawn when it goes on (`drawn`, by car and stop). The same driving always ends the same, and nothing is drawn from `race.rng`.
 - A puncture is the engine's: 16% of the speed, repaired in the box. The engine's own, from hits and at random, are still there, also with tire wear off.
 - A bent hub costs no speed and takes `damage.hub` seconds in the box. It is made only with tire wear on: without it a hub would do nothing.
-- Drivers reckon with the danger when they decide about a stop (`punctureCosts` in `pits.ts`): the chance on the old set and the chance on a new one, times what a puncture costs.
+- When drivers decide about a stop they count what a bent hub adds to the danger, times what a puncture costs (`punctureCosts` in `pits.ts`). The danger of worn tires is left to them as a risk. When they counted it too, more of them stopped, and at 20 laps one car fewer was within 5 s of the leader at half distance (Seoul, 96 races: 5.8 to 4.8).
 
 **Stops under a yellow.** `stopUnderYellow` in `yellow.ts` says what a stop costs a driver who comes to the pits now. Raced in 71 pairs at Monaco, Tempelhof and Bern: the same race with and without a stop, by a car that was 300 to 450 m from the pits when the marshals called.
 
