@@ -9,7 +9,7 @@ Full course yellows, rain and tire wear, in `rules/street/conditions/`. Mileston
 
 ## Next
 1. Fresh tires in the box, a stop that is cheaper under a yellow, and Attack Mode off under one (`neutral(race)`): after the Series rules.
-2. The safety car. The field has to queue behind it, which needs a change in `race-manager-3d-engine`.
+2. The safety car: built, and needs no change in the engine. Its own pull request comes next.
 
 ## Good to know
 - The engine's full spray (`wetness` wet) is made for fields half this size: 24 cars vanish in it. So it comes only on a soaked road (`SPRAY_FROM`), and damp spray before that.
