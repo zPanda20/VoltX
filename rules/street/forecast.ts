@@ -37,7 +37,7 @@ export interface Forecast {
 function onPlan(map: EnergyMap, plan: EnergyPlan, laps: number, stop: StopPlan | null, work: number): number {
   const { done, laps: to, map: tank } = tankAt(map, laps, stop, 0, work);
   const share = planned(plan, Math.min(1, done / to), to, tank);
-  return stop?.kind === 'boost' ? share * batteries(stop, laps) - (stop.made === null ? refilled('boost', 0, 0) : 0) : share * (stop?.kind === 'swap' && stop.made !== null ? refilled('swap', 0, laps - stop.made) : 1);
+  return stop?.kind === 'boost' ? share * batteries(stop, laps) - (stop.made === null ? refilled('boost', 0, 0, laps) : 0) : share * (stop?.kind === 'swap' && stop.made !== null ? refilled('swap', 0, laps - stop.made, laps) : 1);
 }
 
 /**
@@ -74,7 +74,7 @@ export function forecast(map: EnergyMap, plan: EnergyPlan, laps: number, call: E
     const lap = Math.floor(work + 1e-6);
     const pits = stop?.made === null ? stop.at - 1 + stop.out : Infinity;
     if (stop && work >= pits - 1e-6) {
-      energy = refilled(stop.kind, energy, laps - work);
+      energy = refilled(stop.kind, energy, laps - work, laps);
       if (stop.kind === 'swap') attacked = 0;
       stop = { ...stop, made: work };
       continue;

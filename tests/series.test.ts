@@ -126,11 +126,14 @@ for (const [name, series, event] of [['pit boost', { pitBoost: true }, 'pit-boos
         assert.ok(value! >= from && value! <= to, `car ${car} came in on lap ${value}`);
         const { energy } = race.cars[car!]!.ext;
         // The second car is charged for the laps that are left.
-        if (event === 'car-swap') assert.ok(Math.abs(energy - numbers.carSwap.charge * (LAPS - value! + 0.1)) < 0.05, `${energy} on lap ${value}`);
+        if (event === 'car-swap') assert.ok(Math.abs(energy - (numbers.carSwap.charge * (LAPS - value! + 0.1)) / LAPS) < 0.05, `${energy} on lap ${value}`);
         else assert.ok(Math.abs(energy - before[car!]! - numbers.pitBoost.gain) < 0.01);
       }
       before = race.cars.map(({ ext }) => ext.energy);
     });
+    // The batteries fit a race of any length.
+    const dry = said.filter(({ type }) => type === 'empty').length;
+    assert.ok(dry <= 2, `${dry} cars ran dry`);
     const stopped = said.filter(({ type }) => type === event).map(({ cars }) => cars[0]!);
     assert.equal(new Set(stopped).size, stopped.length, 'nobody twice');
     const late = race.cars.filter(({ idx }) => !stopped.includes(idx));
@@ -218,6 +221,20 @@ test('with the conditions on: rain keeps the battery these rules give, and under
     }
   });
   assert.ok(yellows > 0);
+});
+
+test('a second car has new tires', () => {
+  const setup: RaceSetup & StreetSetup = { ...standInSetup(3, LAPS), series: { carSwap: true }, conditions: { wear: true } };
+  const race: StreetRun = createRace(ctx, setup, { frames: 'none' });
+  let swaps = 0;
+  finish(race, (said) => {
+    for (const { type, cars: [car] } of said) {
+      if (type !== 'car-swap') continue;
+      swaps++;
+      assert.ok(race.cars[car!]!.ext.wear! < 0.01);
+    }
+  });
+  assert.ok(swaps > 15);
 });
 
 test('a race with the series rules replays exactly, live calls and all', () => {

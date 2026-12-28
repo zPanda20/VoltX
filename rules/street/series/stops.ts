@@ -136,8 +136,12 @@ export function served(race: R, car: C, work: number): void {
   if (!serves(car)) return;
   const e = car.ext;
   const { kind } = race.state.series!.stop!;
-  e.energy = refilled(kind, e.energy, race.setup.laps - work);
-  if (kind === 'swap') Object.assign(e, { attacked: 0, owes: false });
+  e.energy = refilled(kind, e.energy, race.setup.laps - work, race.setup.laps);
+  if (kind === 'swap') {
+    Object.assign(e, { attacked: 0, owes: false });
+    // Another car, other tires.
+    if (e.wear !== undefined) e.wear = 0;
+  }
   e.empty = false;
   Object.assign(e.series!.stop!, { made: work, serves: false });
   race.event(kind === 'swap' ? 'car-swap' : 'pit-boost', [car.idx], e.series!.stop!.at);
@@ -188,7 +192,7 @@ export function tankAt(map: EnergyMap, laps: number, stop: StopPlan | null, left
   }
   if (stop.made !== null) {
     const togo = laps - stop.made;
-    const charge = secondCar(togo);
+    const charge = secondCar(togo, laps);
     return { left: left / charge, done: work - stop.made, laps: togo, map: stretch(map, map.battery * charge, togo, true) };
   }
   // The way into the pits begins before the line. A little more than that, or a car that has fought rolls the last metres.
@@ -198,8 +202,8 @@ export function tankAt(map: EnergyMap, laps: number, stop: StopPlan | null, left
 export const tankOf = (race: R, car: C, work: number): Tank => tankAt(race.state.energy!, race.setup.laps, stopOf(race, car), car.ext.energy, work);
 
 /** What is in the second car, as a share of the battery: enough for the laps that are left, with as much saving to do as in the first car. */
-const secondCar = (togo: number): number => Math.min(1, carSwap.charge * togo);
-/** What is in the battery after the stop, from what was in it before. `togo`: laps from there to the flag. */
-export const refilled = (kind: StopKind, left: number, togo: number): number => (kind === 'swap' ? secondCar(togo) : left + pitBoost.gain);
+const secondCar = (togo: number, laps: number): number => Math.min(1, (carSwap.charge * togo) / laps);
+/** What is in the battery after the stop, from what was in it before. `togo`: laps from there to the flag, of the race's `laps`. */
+export const refilled = (kind: StopKind, left: number, togo: number, laps: number): number => (kind === 'swap' ? secondCar(togo, laps) : left + pitBoost.gain);
 /** Batteries a race takes. */
-export const batteries = (stop: StopPlan | null, laps: number): number => 1 + (stop ? refilled(stop.kind, 0, laps - (stop.made ?? stop.at - 1 + stop.out)) : 0);
+export const batteries = (stop: StopPlan | null, laps: number): number => 1 + (stop ? refilled(stop.kind, 0, laps - (stop.made ?? stop.at - 1 + stop.out), laps) : 0);
