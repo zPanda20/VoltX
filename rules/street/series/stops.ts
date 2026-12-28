@@ -82,7 +82,7 @@ export function wantsStop(race: R, car: C, told: 'box' | 'stay' | null, slower: 
   const { lap } = car;
   if (lap < from) return false;
   // The last chance, or a battery that won't last another lap: whatever the team has said.
-  if (lap >= to || (kind === 'swap' && car.ext.energy < needsForLap(race.state.energy!, car))) return true;
+  if (lap >= to || (kind === 'swap' && car.ext.energy < needsForLap(race, car))) return true;
   if (told) return told === 'box';
   const mate = race.cars.some((c) => c !== car && c.entry.driver.team === car.entry.driver.team && (c.path === 'pit' || (race.racing(c) && c.ext.series!.stop!.at === lap && c.branchDecided.pit === c.lap && c.lap === car.lap)));
   // A teammate in the box: once round again. For a change of cars both can stand there.
@@ -98,8 +98,15 @@ export function staysOut(race: R, car: C): void {
   if (stopDue(car) && stop && car.lap >= stop.at) stop.at = Math.min(race.state.series!.stop!.to, car.lap + 1);
 }
 
-/** Share of the battery that a lap takes at the very least, and `enough` times that: nobody has a clear road for a whole lap. */
-const needsForLap = ({ shares, lap, battery }: EnergyMap, car: C): number => ((shares.at(-1)! * lap) / battery) * car.ext.uses * carSwap.enough;
+/**
+ * What has to be in the battery to go round once more, as a share of it: what a lap takes at the very least. To a lap that is
+ * further than a battery reaches with all the saving there is, it takes `enough` times that.
+ */
+function needsForLap(race: R, car: C): number {
+  const { shares, lap, battery } = race.state.energy!;
+  const least = (shares.at(-1)! * lap) / battery;
+  return least * car.ext.uses * ((car.lap + outOf(race)) * least > 1 ? carSwap.enough : 1);
+}
 
 /** Into the pit lane, for whatever reason: within the window it makes its stop there too. */
 export function intoPits(race: R, car: C): void {
