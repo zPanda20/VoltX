@@ -51,8 +51,8 @@ test('a race has either pit boost or car swaps', () => {
   assert.throws(() => start(1, { pitBoost: true, carSwap: true }), /not both/);
 });
 
-test('the window for the stop is in the middle of the race, for any number of laps', () => {
-  assert.deepEqual(stopWindow(8), { from: 3, to: 5 });
+test('the window for the stop opens after half distance, for any number of laps', () => {
+  assert.deepEqual(stopWindow(8), { from: 5, to: 6 });
   for (let laps = 3; laps <= 40; laps++) {
     const { from, to } = stopWindow(laps);
     assert.ok(from >= 2 && to >= from && to < laps, `${laps} laps: ${from} to ${to}`);
@@ -125,7 +125,8 @@ for (const [name, series, event] of [['pit boost', { pitBoost: true }, 'pit-boos
         if (type !== event) continue;
         assert.ok(value! >= from && value! <= to, `car ${car} came in on lap ${value}`);
         const { energy } = race.cars[car!]!.ext;
-        if (event === 'car-swap') assert.ok(energy > 0.99);
+        // The second car is charged for the laps that are left.
+        if (event === 'car-swap') assert.ok(Math.abs(energy - numbers.carSwap.charge * (LAPS - value! + 0.1)) < 0.05, `${energy} on lap ${value}`);
         else assert.ok(Math.abs(energy - before[car!]! - numbers.pitBoost.gain) < 0.01);
       }
       before = race.cars.map(({ ext }) => ext.energy);
@@ -146,12 +147,11 @@ test('a team picks the lap of its stop, before the race and live', () => {
   const lapOf = new Map(finish(race).filter(({ type }) => type === 'car-swap').map(({ cars, value }) => [cars[0]!, value!]));
   assert.equal(lapOf.get(2), from);
   assert.equal(lapOf.get(5), from);
-  // A battery that won't last another lap brings it in before.
-  assert.ok(lapOf.get(8)! > from && lapOf.get(8)! <= to);
+  assert.equal(lapOf.get(8), to);
 });
 
 test('a call to come in counts for the compulsory stop: too early it waits, and the battery is planned for that lap', () => {
-  const race = start(6, { carSwap: true }, { 3: { stop: 'late' } }, 8);
+  const race = start(8, { carSwap: true }, { 3: { stop: 'late' } }, 8);
   while (race.t < race.startTime + 40) step(race);
   const car = race.cars[3]!;
   const { from, to } = stopWindow(8);
@@ -185,11 +185,11 @@ test('the forecast knows the stop: a plan that is held gets home, and the batter
     const map = race.state.energy!;
     const stop = stopOf(race, race.cars[2]!)!;
     const { uses, left } = planOf(map, 'even', 8, stop);
-    assert.equal(stop.at, 4);
+    assert.equal(stop.at, 6);
     // The first of two cars goes back with a little in hand.
     const inHand = series.carSwap ? numbers.carSwap.margin * uses[stop.at - 1]! : 0;
-    assert.ok(Math.abs(uses.reduce((a, b) => a + b) + left.at(-1)! + inHand - batteries(stop)) < 0.03, 'what is there is what it uses');
-    assert.ok(series.pitBoost ? left[stop.at - 1]! > left[stop.at - 2]! - uses[stop.at - 1]! + 0.09 : left[stop.at - 1]! > 0.9);
+    assert.ok(Math.abs(uses.reduce((a, b) => a + b) + left.at(-1)! + inHand - batteries(stop, 8)) < 0.03, 'what is there is what it uses');
+    assert.ok(series.pitBoost ? left[stop.at - 1]! > left[stop.at - 2]! - uses[stop.at - 1]! + 0.09 : left[stop.at - 1]! > left[stop.at - 2]!);
     const ahead = forecast(map, 'even', 8, 'hold', { work: 0, energy: 1, uses: 1, attacked: 0 }, stop);
     assert.equal(ahead.dry, null);
     ahead.laps.forEach((use, lap) => assert.ok(Math.abs(use - uses[lap]!) < 0.04, `lap ${lap + 1}: ${use} against ${uses[lap]}`));
