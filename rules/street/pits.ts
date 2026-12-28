@@ -104,9 +104,9 @@ function waitsFor(race: R, car: C): number {
   const reaches = (c: C): number => (c.path === 'pit' ? Math.max(0, box - c.s) : ((((way - c.s) % race.lapLength) + race.lapLength) % race.lapLength) + box) / config.conditions.yellow.speed;
   const ahead = reaches(car) - reaches(mate);
   if (ahead <= 0) return 0;
-  const serves = stopDue(mate) && mate.lap >= stop!.from;
-  const left = (mate.ext.stop ?? (serves ? compulsory(race, work(mate)) : work(mate))) - ahead;
-  return Math.max(0, left);
+  // On the road `stop` is still that of its last visit.
+  const inBox = mate.path === 'pit' ? (mate.ext.stop ?? stands(race, mate, work(mate))) : stopDue(mate) && mate.lap >= stop!.from ? compulsory(race, work(mate)) : work(mate);
+  return Math.max(0, inBox - ahead);
 }
 
 /**

@@ -402,6 +402,18 @@ describe('stops', () => {
       assert.equal(boxed(5, costs), alone);
       assert.ok(boxed(60, costs) > alone + 5, `${boxed(60, costs)} s against ${alone}`);
     }
+    // A teammate just ahead on its way in, also when it has stopped before.
+    call();
+    const alone = costs();
+    Object.assign(mate, { path: 'main', state: 'drive', s: car.s + 20, lap: car.lap, branch: 'pit', branchLap: car.lap });
+    mate.ext.parts = { ...whole(), nose: 2, tail: 2 };
+    const costsBehind = [null, 0, -0.01].map((stop) => {
+      mate.ext.stop = stop;
+      return costs();
+    });
+    assert.ok(costsBehind[0]! > alone + 2, `${costsBehind[0]} s against ${alone}`);
+    assert.deepEqual(costsBehind, [costsBehind[0], costsBehind[0], costsBehind[0]]);
+    Object.assign(mate, { branch: 'main', branchLap: -1 });
 
     // A compulsory stop, from every place in the line: the wait is on the bill, not on the price it is compared with.
     race.state.series = { stop: { kind: 'boost', from: car.lap, to: car.lap + 1 } } as StreetRace['series'];
