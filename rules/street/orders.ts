@@ -37,6 +37,8 @@ export interface Dive {
   broken: number;
   /** Null while it waits for a corner. Then: does the move stick, or does the car run wide? */
   sticks: boolean | null;
+  /** It is out of control enough to bend its nose if it meets the other car. */
+  hits: boolean;
   /** From the move on: progress (m) at the slowest point of the corner. */
   corner: number;
 }
@@ -68,7 +70,9 @@ export function callDive(race: R, car: C): true | string {
   const other = race.cars[car.ext.behind];
   if (!other || !onRoad(other) || other.progress - car.progress > numbers.from) return 'nobody is close enough ahead';
   if (mates(car, other)) return 'that is its teammate';
-  car.ext.dive = { car: other.idx, since: race.t, place: race.positionOf(car.idx), broken: brokenness(car), sticks: null, corner: 0 };
+  // The newer order counts.
+  if (car.ext.swap) swapped(race, car, 'off');
+  car.ext.dive = { car: other.idx, since: race.t, place: race.positionOf(car.idx), broken: brokenness(car), sticks: null, hits: false, corner: 0 };
   return true;
 }
 
@@ -86,6 +90,11 @@ export function dives(race: R): void {
     const other = race.cars[dive.car]!;
     const gap = other.progress - car.progress;
     if (dive.sticks !== null) {
+      if (dive.hits && onRoad(car) && onRoad(other) && meets(car, other)) {
+        dive.hits = false;
+        race.event('contact', [car.idx, other.idx], Math.max(0, car.v - other.v), 'side');
+        breakPart(race, car, 'nose', 1);
+      }
       // It is judged a little after the corner: a car that runs wide may lose the place again.
       if (car.progress > dive.corner + numbers.judged || !onRoad(car)) over(race, car, dive);
       continue;
@@ -112,17 +121,23 @@ export function dives(race: R): void {
     dive.corner = car.progress + end;
     race.event('dive', [car.idx, other.idx], car.lap);
     if (dive.sticks) continue;
-    // Too late on the brakes: it runs out to the wall, and now and then into the other car first.
+    // Too late on the brakes: it runs out to the wall, and now and then into the other car, if that is still there.
     runsWide(race, car, -corner.dir, dive.corner, numbers.loss);
-    if (race.rng() < numbers.hits) breakPart(race, car, 'nose', 1);
+    dive.hits = race.rng() < numbers.hits;
   }
+}
+
+/** Its nose is against the other car, or as good as. */
+function meets(car: C, other: C): boolean {
+  const { along, across } = seenFrom(car, other);
+  return along > 0 && along < vehicle.length + numbers.touch && Math.abs(across) < vehicle.width + numbers.touch;
 }
 
 function over(race: R, car: C, dive: Dive): void {
   const other = race.cars[dive.car]!;
   const ahead = race.racing(car) && (!race.racing(other) || car.progress > other.progress);
   const cost = !race.racing(car) || race.positionOf(car.idx) > dive.place || brokenness(car) > dive.broken;
-  race.event('dive-over', [car.idx, other.idx], car.lap, ahead ? 'gained' : cost ? 'cost' : 'held');
+  race.event('dive-over', [car.idx, other.idx], car.lap, dive.sticks === null ? 'off' : ahead ? 'gained' : cost ? 'cost' : 'held');
   car.ext.dive = null;
 }
 
@@ -138,6 +153,8 @@ export function callSwap(race: R, car: C, value: unknown): true | string {
   if (!onRoad(car) || !onRoad(mate)) return 'one of them is not on the road';
   if (mate.progress > car.progress) return 'its teammate is ahead already';
   if (car.progress - mate.progress > swap.within * Math.max(swap.least, mate.v)) return 'its teammate is too far back';
+  if (lunges(car)) return 'it is diving into the corner';
+  if (car.ext.dive) over(race, car, car.ext.dive);
   if (!car.ext.swap) race.event('swap', [car.idx, mate.idx], car.lap);
   car.ext.swap = { car: mate.idx };
   return true;
