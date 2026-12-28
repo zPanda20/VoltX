@@ -28,6 +28,8 @@ export interface StreetCar {
   call: EnergyCall;
   /** Told to attack, and doing so: not in the finale with nothing in hand. */
   onAttack: boolean;
+  /** How long it has been attacking (laps). It goes down again while the car does not. */
+  attacked: number;
   /** It has attacked and is still behind its plan for it. */
   owes: boolean;
   /** How far before a braking zone it has to come off the power to make the battery last (m). */
@@ -153,7 +155,7 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
       aggression: aggressionOf(entry.driver.ratings.aggression, AGGRESSIONS.find((a) => a === asked.aggression)),
       style: 'balanced',
       start,
-      ext: { energy: 1, plan, call: 'hold', onAttack: false, owes: false, uses: 1 + config.energy.form * (2 * rng() - 1), lift: 0, spare: 0, tow: 0, speed: 0, empty: false, rolls: false, attacks: false, rolled: 0, behind: -1, leading: false, battle: newBattling(), parts: whole(), leaning: null, slide: null, calm: 0, told: null, dive: null, swap: null, truce: null, stop: null, stops: 0 },
+      ext: { energy: 1, plan, call: 'hold', onAttack: false, attacked: 0, owes: false, uses: 1 + config.energy.form * (2 * rng() - 1), lift: 0, spare: 0, tow: 0, speed: 0, empty: false, rolls: false, attacks: false, rolled: 0, behind: -1, leading: false, battle: newBattling(), parts: whole(), leaning: null, slide: null, calm: 0, told: null, dive: null, swap: null, truce: null, stop: null, stops: 0 },
     };
   },
 

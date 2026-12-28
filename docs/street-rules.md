@@ -28,8 +28,8 @@ In the race a team gives each car one of three calls, with the command `energy`.
 
 - **Hold:** the driver follows the plan, as every car without a team does. It goes for a pass when it has more in the battery than its plan wants (`passSpare`), and the more it has, the later it comes off the power for it (`spendAll`, down to `passLift` of its lift).
 - **Save:** the driver lifts for `callKeeps` of the battery more than the plan wants and stays in the tow: it goes past nobody but a car in trouble. Over the last `keepFor` laps the amount fades to nothing, and in the finale a saver races like everyone else: nothing is worth saving past the flag. `callKeeps` was 0.15: with 0.08 a saver banks as much in five laps, because it keeps the tow, and loses one place instead of two.
-- **Attack:** the driver forgets the plan. It lifts for only `attackLift` of what the plan wants, goes for every pass and stays on the power for it. Others let it by (`yieldFrom`). In the finale it goes on for as long as the car has more in hand than its plan: that is what it was saved for. Once that is used up it needs `attackAgain` over its plan before it attacks again, or it would change its mind every moment. A car with nothing in hand has to get home. `attackLift` was 0.1: an attacker with 0.5 gains the same places, because they come from going for every pass and being let by, and uses less.
-- **Paying for an attack** (`owes`): a car that has attacked and is behind its plan makes up for it as soon as it is told to hold or save. Before this, half of them ran dry on the last lap: the driver wanted to lift for 400 m, but nobody rolls for more than `liftShare` of the road to a corner, so it could not save fast enough. Now it may roll for longer, by `owesLift` times what is missing for each lap that is left, up to `owesMost`. In the finale it goes for a pass only when it is less than `owesSpare` short.
+- **Attack:** the driver forgets the plan. It lifts for only `attackLift` of what the plan wants, goes for every pass and stays on the power for it. Others let it by (`yieldFrom`). In the finale it goes on for as long as the car has more in hand than its plan: that is what it was saved for. Once that is used up it needs `attackAgain` over its plan before it attacks again, or it would change its mind every moment. A car with nothing in hand has to get home. A short attack can be paid for, a long one can't (Luke, 2026-12-28: attacking all race has to run dry sooner): after `attackFresh` laps of it the driver hardly lifts any more (down to `attackLast`) and the hot battery gives up `attackHeat` more than the car uses, both growing over `attackFades` laps. Laps without attacking cool it down as fast. `attackLift` was 0.1: an attacker with 0.5 gains the same places, because they come from going for every pass and being let by, and uses less.
+- **Paying for an attack** (`owes`): a car that has attacked and is behind its plan makes up for it as soon as it is told to hold or save, and in the finale also when it is still told to attack but has nothing in hand. Before this, half of them ran dry on the last lap: the driver wanted to lift for 400 m, but nobody rolls for more than `liftShare` of the road to a corner, so it could not save fast enough. Now it may roll for longer, by `owesLift` times what is missing for each lap that is left, up to `owesMost`. In the finale it goes for a pass only when it is less than `owesSpare` short.
 - A driver lets a car go that has pulled out beside it with `yieldSpare` more in hand: fighting costs both of them energy.
 
 What the calls are worth over eight laps, on rules version 15: 40 races for each, on the same days, from 5th, 11th and 17th on the grid (120 cars a cell). The place is the average at the flag, give or take 0.6; hold is the car left alone. `npx tsx scripts/calls.ts` measures it again.
@@ -40,14 +40,16 @@ What the calls are worth over eight laps, on rules version 15: 40 races for each
 | Attack two laps, then save | 11.2 | 9.8 | 10.5 | 13.3 |
 | Attack three laps, then save | 10.9 | 10.4 | 10.7 | 13.6 |
 | Attack three laps, then hold | 10.7 | 10.0 | 10.8 | 13.8 |
-| Save five laps, then attack | 9.7 | 9.8 | 10.6 | 12.9 |
+| Save five laps, then attack | 9.7 | 9.9 | 10.7 | 12.9 |
 | Save all race | 11.6 | 10.7 | 11.9 | 14.0 |
-| Attack all race | 15.0 | 11.2 | 12.1 | 18.1 |
+| Attack four laps, then save | 13.8 | 11.8 | 11.7 | 16.8 |
+| Attack all race | 22.1 | 21.6 | 21.5 | 21.1 |
 
 - **Both of Luke's strategies are possible:** attack early and save hard late, or save early and attack hard late. At Monaco and Tempelhof they end between 0.4 places behind and 1.1 ahead of holding. Most of those differences are within what chance does; saving first at Monaco is the clearest gain.
 - **At Bern both still cost places:** 1.8 to 2.3 for attacking first, 1.4 for saving first.
 - An attacking car is about four places further up after three laps and gives them back while it saves. Of 1,440 cars that attacked for two or three laps before holding or saving, 19 ran dry, all at Bern. On version 14 it was about half of them at Monaco and Tempelhof.
-- Attacking all race it is 6th or 7th after six laps, and most run dry on the last lap: 81 of 120 at Monaco, 70 at Tempelhof, 58 clockwise, 106 at Bern, at 7.5 to 7.8 laps. On version 14 the battery was empty at 6.6 laps.
+- Attacking all race it is 5th or 6th after six laps, and then the battery is empty: at 6.5 laps at Monaco and Tempelhof and 6.1 at Bern, in 466 of 480 cars. It ends near the back. Before `attackHeat` most of them lasted into the last lap.
+- Three laps is about as long as an attack can be: with four, 30 of 120 cars ran dry at Monaco, 24 at Tempelhof, 9 clockwise and 65 at Bern, all on the last lap.
 - One car's finish swings by far more than these averages from race to race: the same car on twelve days finished between 3rd and 23rd whatever it was told. So a few races say nothing about a call.
 - The test "saving first and attacking later beats holding" (`tests/energy.test.ts`) still counts as not yet met: it has too few races to show a gain of one place. The other teams' drivers only hold for now.
 

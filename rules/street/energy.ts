@@ -279,7 +279,7 @@ export function useEnergy(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>
   // A knock changes the speed at once, and isn't the motor's work.
   if (Math.abs(push) < 40) {
     const used = cost(push + drag(car.v, e.tow) + climbAt(car), car.v);
-    e.energy -= (used * e.uses * car.v * TICK) / map.battery;
+    e.energy -= (used * e.uses * (1 + (used > 0 && e.onAttack ? numbers.attackHeat * tired(e.attacked) : 0)) * car.v * TICK) / map.battery;
   }
   if (e.energy <= 0) {
     e.energy = 0;
@@ -296,6 +296,7 @@ export function useEnergy(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>
   e.spare = (e.energy - planned(e.plan, Math.min(1, work / laps), laps, map)) / map.saving;
   // In the finale only a car with something in hand goes on attacking. Once that is gone it needs a little more before it goes again.
   e.onAttack = e.call === 'attack' && (!inFinale(race, car) || e.spare > (e.onAttack ? 0 : numbers.attackAgain));
+  e.attacked = Math.max(0, e.attacked + ((e.onAttack ? 1 : -1) * car.v * TICK) / race.lapLength);
   // Whoever has attacked has to make up for it before anything else.
   if (e.spare >= 0) e.owes = false;
   else if (e.call === 'attack') e.owes = true;
@@ -305,7 +306,7 @@ export function useEnergy(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>
   // A driver knows how thirsty the car is today.
   const lift = liftFor(map, (share * mood(race, car, laps - work, e.spare)) / e.uses);
   // Told to attack, a driver forgets the plan and lifts for a share of what it would, until the finale: then it wants to get home.
-  e.lift = attacksOn(car) ? lift * numbers.attackLift : lift;
+  e.lift = attacksOn(car) ? lift * attackLift(e.attacked) : lift;
 }
 
 /**
@@ -358,6 +359,15 @@ export const alone = (car: Car): number => car.v + (pull(car.v, 0, numbers.quali
 
 /** The last part of the race, when everyone goes with what is left. */
 export const inFinale = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): boolean => car.progress > (race.setup.laps - numbers.finale) * race.lapLength;
+
+const tired = (attacked: number): number => Math.max(0, Math.min(1, (attacked - numbers.attackFresh) / numbers.attackFades));
+
+/**
+ * The share of the usual lift that an attacker keeps. A short attack can be paid for; one that goes on past `attackFresh` laps
+ * takes ever more out of the battery, down to `attackLast` after `attackFades` more.
+ */
+const attackLift = (attacked: number): number =>
+  numbers.attackLift + (numbers.attackLast - numbers.attackLift) * tired(attacked);
 
 /** Told to attack, and still doing so: in the finale only a car that has saved for it. */
 export const attacksOn = (car: Car<StreetCar>): boolean => car.ext.call === 'attack' && car.ext.onAttack;
