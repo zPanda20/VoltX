@@ -41,7 +41,7 @@
     "leader": { "rolls": 0.75 },
     "stop": { "opens": 0.6, "closes": 0.75, "middle": 0.9, "hurt": 0.05, "penalty": 30 },
     "pitBoost": { "battery": 0.9, "gain": 0.1, "kilowatts": 600 },
-    "carSwap": { "battery": 0.75, "charge": 0.163, "stand": 10, "margin": 0.2, "enough": 1.2 }
+    "carSwap": { "battery": 0.75, "charge": 1.304, "stand": 10, "margin": 0.2, "enough": 1.2 }
   },
   "conditions": {
     "yellow": { "speed": 13.9, "slows": 10, "reacts": [3, 7], "counts": 4, "lasts": [30, 45], "ends": 4, "lastLaps": 1, "debris": 0.08, "greenBase": 0.1, "greenSpread": 0.5, "holds": 60, "gives": 0.85, "waits": 0.5 },

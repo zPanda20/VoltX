@@ -404,7 +404,7 @@ export const lifts = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>, li
  */
 function mostRolled(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): number {
   // Nobody wants to lead a race that these rules pull apart: with clean air ahead a driver rolls long and lets the field close up.
-  if (car.ext.series && car.ext.leading && car.ext.spare <= leaderKeeps(car)) return config.series.leader.rolls;
+  if (car.ext.series && car.ext.leading && !attacksOn(car) && car.ext.spare <= leaderKeeps(car)) return config.series.leader.rolls;
   // So it is when a long stretch before or after a compulsory stop leaves it short.
   if (!(car.ext.owes || car.ext.series?.stop) || attacksOn(car)) return numbers.liftShare;
   const lapsLeft = Math.max(0.5, lapsOfBattery(race, car));
