@@ -59,8 +59,8 @@ Attack Mode, car swaps and pit boost switches; full course yellow, then safety c
 ### M5. Season
 Teams, drivers, market, 12-round calendar, points, garage.
 
-### M6. Parc Fermé
-Series picker there, fictional brands swapped in. Planned in that project, not this one.
+### M6. Motorsport World
+VoltX joins `zPanda20/Motorsport-World` as one of its series, with its real names and sponsors. Planned in that project, not this one.
 
 ## First threads
 
