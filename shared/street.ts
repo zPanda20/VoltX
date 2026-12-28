@@ -5,11 +5,15 @@
  */
 import type { EnergyCall, EnergyPlan } from '../rules/street/energy.ts';
 import type { Aggression } from '../rules/street/orders.ts';
+import type { Timing } from '../rules/street/series/index.ts';
 import { PARTS, type Level, type Part, type Parts } from '../rules/street/damage.ts';
 
 export { CALLS, PLANS, type EnergyCall, type EnergyPlan } from '../rules/street/energy.ts';
 export { AGGRESSIONS, type Aggression } from '../rules/street/orders.ts';
 export { PARTS, type Level, type Part, type Parts } from '../rules/street/damage.ts';
+/** The series rules a race can switch on, in its setup's `series`, and what the race then keeps: the zone and the window for the stop. */
+export { TIMINGS, type SeriesCar, type SeriesRace, type SeriesSwitches, type StreetSetup, type Timing } from '../rules/street/series/index.ts';
+export { stopWindow } from '../rules/street/series/stops.ts';
 
 /**
  * The numbers each frame carries for a car, in this order (the engine's `channels`).
@@ -44,8 +48,12 @@ export interface Doing {
   diving: boolean;
   /** Told to let its teammate past. */
   swapping: boolean;
+  /** It has the extra power of Attack Mode. */
+  attackMode: boolean;
+  /** On its way over to the Attack Mode zone. */
+  crossing: boolean;
 }
-export const unpackDoing = (packed: number): Doing => ({ rolling: (packed & 1) > 0, attacking: (packed & 2) > 0, leaning: (packed & 4) > 0, inBox: (packed & 8) > 0, diving: (packed & 16) > 0, swapping: (packed & 32) > 0 });
+export const unpackDoing = (packed: number): Doing => ({ rolling: (packed & 1) > 0, attacking: (packed & 2) > 0, leaning: (packed & 4) > 0, inBox: (packed & 8) > 0, diving: (packed & 16) > 0, swapping: (packed & 32) > 0, attackMode: (packed & 64) > 0, crossing: (packed & 128) > 0 });
 
 /**
  * Events of the street rules, beside the engine's own (`overtake`, `lead`, `lap`, `spin`, `puncture`, `finish`...).
@@ -74,6 +82,16 @@ export interface StreetEvents {
   'pit-in': { value: number };
   /** `cars`: [the car]. `value`: the place it rejoins in, 1 the leader. */
   'pit-out': { value: number };
+  /** Attack Mode is on: the car went through the zone. `cars`: [the car]. `value`: 1 for its first time, 2 for its second. */
+  'attack-mode': { value: number };
+  /** The extra power is gone. The same `cars` and `value`. */
+  'attack-mode-over': { value: number };
+  /** It went for the zone and did not get far enough across: most often another car was in the way. `cars`: [the car]. `value`: its lap. */
+  'attack-mode-missed': { value: number };
+  /** The compulsory stop is made: a charge. `cars`: [the car]. `value`: the lap it came in on. */
+  'pit-boost': { value: number };
+  /** The compulsory stop is made: it goes on in its second car. `cars`: [the car]. `value`: the lap it came in on. */
+  'car-swap': { value: number };
   /** Qualifying only. A car leaves the grid for its out lap. `cars`: [the car]. */
   out: Record<string, never>;
   /** Qualifying only. A car has set its lap. `cars`: [the car]. `value`: seconds, to a thousandth. */
@@ -88,8 +106,10 @@ export type StreetCommand =
   | { type: 'aggression'; value: Aggression }
   /** To the car in front: let the teammate past. false calls it off. Refused when the teammate isn't within a few seconds behind. */
   | { type: 'swap'; value: boolean }
-  /** true: come in for repairs. false: stay out in spite of the damage. null: the driver decides. */
-  | { type: 'box'; value: boolean | null };
+  /** true: come in, for repairs or for the compulsory stop. false: stay out in spite of the damage. null: the driver decides. */
+  | { type: 'box'; value: boolean | null }
+  /** true: Attack Mode the next time round. false: not yet; the driver still takes it at its last chance. null: the driver decides. */
+  | { type: 'attack-mode'; value: boolean | null };
 
 /** What a team sets before the race: an entry's `calls`. */
 export interface StreetCalls {
@@ -97,6 +117,9 @@ export interface StreetCalls {
   plan?: EnergyPlan;
   /** How hard the driver races. Left out, or balanced: its own way. */
   aggression?: Aggression;
+  /** When to take Attack Mode, and when to make the compulsory stop. Left out, the driver picks. */
+  attackMode?: Timing;
+  stop?: Timing;
 }
 
 /** `extra` on each line of the engine's `raceResults`. */

@@ -1,0 +1,159 @@
+import assert from 'node:assert/strict';
+import { before, test } from 'node:test';
+import { createRace, createRaceContext, initPhysics, raceChecksum, raceRecord, replayRace, step, Track, type Race, type RaceContext } from 'race-manager-3d-engine';
+import config from '../config/street.json' with { type: 'json' };
+import { extraPower } from '../rules/street/series/attackMode.ts';
+import { street, type StreetCar, type StreetRace } from '../rules/street/index.ts';
+import { stopWindow, unpackDoing, type SeriesSwitches, type StreetCalls, type StreetCommand, type StreetSetup } from '../shared/street.ts';
+import { standInSetup } from '../src/viewer/standIn.ts';
+import { bern, monaco, tempelhof, tempelhofClockwise } from '../tracks/index.ts';
+import { PARC } from '../tracks/parc.ts';
+
+type StreetRun = Race<StreetCar, StreetRace>;
+const { series: numbers } = config;
+let ctx: RaceContext;
+before(async () => {
+  await initPhysics();
+  ctx = createRaceContext(new Track(monaco), street);
+});
+
+const LAPS = 5;
+const start = (seed: number, series: SeriesSwitches | undefined, calls: Record<number, StreetCalls> = {}, laps = LAPS): StreetRun => {
+  const setup = { ...standInSetup(seed, laps), ...(series && { series }) };
+  for (const [car, call] of Object.entries(calls)) setup.entries[Number(car)]!.calls = call;
+  return createRace(ctx, setup, { frames: 'none' });
+};
+interface Said { type: string; cars: number[]; value?: number; note?: string; t: number }
+/** To the flag, with a look at the race after every step. */
+function finish(race: StreetRun, each: (said: Said[]) => void = () => {}): Said[] {
+  const all: Said[] = [];
+  while (!race.finished && race.t < 1500) {
+    const said = step(race).events as Said[];
+    each(said);
+    all.push(...said);
+  }
+  assert.ok(race.finished);
+  return all;
+}
+const order = (race: StreetRun, car: number, command: StreetCommand): string[] => step(race, [{ car, ...command }] as never).rejected.map((r) => JSON.stringify(r));
+
+test('with everything switched off a race is the race without the series rules', () => {
+  const [without, off] = [undefined, { attackMode: false, pitBoost: false, carSwap: false }].map((series) => start(2, series, {}, 2));
+  for (const race of [without!, off!]) {
+    finish(race);
+    assert.equal(race.state.series, undefined);
+    assert.ok(race.cars.every(({ ext }) => ext.series === undefined));
+  }
+  assert.equal(raceChecksum(off!), raceChecksum(without!));
+});
+
+test('a race has either pit boost or car swaps', () => {
+  assert.throws(() => start(1, { pitBoost: true, carSwap: true }), /not both/);
+});
+
+test('the window for the stop is in the middle of the race, for any number of laps', () => {
+  assert.deepEqual(stopWindow(8), { from: 3, to: 5 });
+  for (let laps = 3; laps <= 40; laps++) {
+    const { from, to } = stopWindow(laps);
+    assert.ok(from >= 2 && to >= from && to < laps, `${laps} laps: ${from} to ${to}`);
+  }
+});
+
+test('every track has a zone for Attack Mode, off the racing line and clear of the pits', () => {
+  const layouts = [monaco, bern, tempelhof, tempelhofClockwise, ...Object.values(PARC).map(({ def }) => def)];
+  for (const def of layouts) {
+    const track = new Track(def);
+    const setup: StreetSetup = { ...standInSetup(1, LAPS), series: { attackMode: true } };
+    const race: StreetRun = createRace(createRaceContext(track, street), setup, { frames: 'none' });
+    step(race);
+    const zone = race.state.series?.zone;
+    assert.ok(zone, `${def.name} has none`);
+    const { path, d } = race.cars[0]!.lines.lines.main!;
+    const mid = (zone.from + numbers.attackMode.before) % race.lapLength;
+    assert.ok(zone.d <= path.halfAt(mid) - 1, `${def.name}: it is on the road`);
+    assert.ok(Math.abs(zone.side * zone.d - d[path.indexAt(mid)]!) > 3, `${def.name}: it is off the line`);
+    const pit = track.branch('pit');
+    const after = (from: number) => (((mid - from) % race.lapLength) + race.lapLength) % race.lapLength;
+    if (pit) assert.ok(after(pit.out.mainS) > after(pit.in.mainS), `${def.name}: it is beside the pit lane`);
+  }
+});
+
+test('Attack Mode: everyone takes it, for as long as it lasts, and it gives more power', () => {
+  const race = start(4, { attackMode: true });
+  const on = new Map<number, number>();
+  const taken = race.cars.map(() => 0);
+  finish(race, (said) => {
+    for (const { type, cars: [car], value, t } of said) {
+      if (type === 'attack-mode') {
+        assert.equal(value, ++taken[car!]!);
+        assert.ok(race.cars[car!]!.lap >= numbers.attackMode.fromLap);
+        on.set(car!, t);
+      }
+      if (type === 'attack-mode-over') {
+        assert.ok(t - on.get(car!)! < numbers.attackMode.seconds + 0.1);
+        on.delete(car!);
+      }
+    }
+    for (const car of race.cars) {
+      assert.equal(unpackDoing(street.channelValues!(race, car)[3]!).attackMode, on.has(car.idx));
+      assert.equal(extraPower(car), on.has(car.idx) ? numbers.attackMode.power : 0);
+    }
+  });
+  assert.ok(taken.reduce((a, b) => a + b) >= 24 * numbers.attackMode.uses * 0.8, `${taken.join(' ')}`);
+});
+
+test('a team can call for Attack Mode or hold it back, and the driver never throws it away', () => {
+  const race = start(4, { attackMode: true });
+  while (race.cars[6]!.lap < 2) step(race);
+  assert.deepEqual(order(race, 6, { type: 'attack-mode', value: false }), []);
+  assert.deepEqual(order(race, 7, { type: 'attack-mode', value: true }), []);
+  const said = finish(race);
+  const lapsOf = (car: number) => said.filter(({ type, cars }) => type.startsWith('attack-mode') && type !== 'attack-mode-over' && cars[0] === car);
+  const first = (car: number) => lapsOf(car)[0]!.t;
+  assert.ok(first(7) < first(6));
+  assert.ok(lapsOf(6).length > 0, 'told to wait, it goes at its last chance');
+  assert.match(order(start(4, undefined), 6, { type: 'attack-mode', value: true })[0]!, /no Attack Mode/);
+});
+
+for (const [name, series, event] of [['pit boost', { pitBoost: true }, 'pit-boost'], ['car swaps', { carSwap: true }, 'car-swap']] as const) {
+  test(`${name}: every car stops once, within the window, and the battery is fuller for it`, () => {
+    const race = start(4, series);
+    const { from, to } = stopWindow(LAPS);
+    let before = race.cars.map(({ ext }) => ext.energy);
+    const said = finish(race, (events) => {
+      for (const { type, cars: [car], value } of events) {
+        if (type !== event) continue;
+        assert.ok(value! >= from && value! <= to, `car ${car} came in on lap ${value}`);
+        const { energy } = race.cars[car!]!.ext;
+        if (event === 'car-swap') assert.ok(energy > 0.99);
+        else assert.ok(Math.abs(energy - before[car!]! - numbers.pitBoost.gain) < 0.01);
+      }
+      before = race.cars.map(({ ext }) => ext.energy);
+    });
+    const stopped = said.filter(({ type }) => type === event).map(({ cars }) => cars[0]!);
+    assert.equal(new Set(stopped).size, stopped.length, 'nobody twice');
+    const late = race.cars.filter(({ idx }) => !stopped.includes(idx));
+    // Only a car that retired has none.
+    assert.ok(late.every(({ state }) => state === 'retired'), `without a stop: ${late.map(({ idx, state }) => `${idx} ${state}`)}`);
+  });
+}
+
+test('a team picks the lap of its stop, before the race and live', () => {
+  const race = start(4, { carSwap: true }, { 2: { stop: 'early' }, 8: { stop: 'late' }, 5: { stop: 'late' } }, 8);
+  const { from, to } = stopWindow(8);
+  while (race.cars[5]!.lap < from) step(race);
+  assert.deepEqual(order(race, 5, { type: 'box', value: true }), []);
+  const lapOf = new Map(finish(race).filter(({ type }) => type === 'car-swap').map(({ cars, value }) => [cars[0]!, value!]));
+  assert.equal(lapOf.get(2), from);
+  assert.equal(lapOf.get(5), from);
+  // A battery that won't last another lap brings it in before.
+  assert.ok(lapOf.get(8)! > from && lapOf.get(8)! <= to);
+});
+
+test('a race with the series rules replays exactly, live calls and all', () => {
+  const race = start(9, { attackMode: true, pitBoost: true }, { 3: { attackMode: 'late', stop: 'early' } }, 4);
+  while (race.cars[1]!.lap < 2) step(race);
+  order(race, 1, { type: 'attack-mode', value: true });
+  finish(race);
+  assert.equal(raceChecksum(replayRace(ctx, raceRecord(race))), raceChecksum(race));
+});

@@ -64,6 +64,29 @@ The code is `rules/street/orders.ts`.
 - **Box** with null gives the decision back to the driver.
 - Teammates may lean on each other, except during a swap.
 
+## Series rules
+
+Attack Mode, pit boost and car swaps, in `rules/street/series/`. Each is a switch in the race's setup: `series: { attackMode, pitBoost, carSwap }`. All are off when left out, and then a race is exactly the race without them: no extra draw, no extra state. Pit boost and car swaps together are refused. The numbers are in `series` of the config.
+
+**Attack Mode**
+
+- **The zone** lies on the outside of a slow corner, `offLine` m off the racing line, from `before` m ahead of the apex to `after` m past it. The rules pick the corner: slower than `slowest`, wide enough, not beside the pit lane, with no other corner in the `clearBefore` m ahead of it (a car needs that room to move over), and of those the one with the longest run to the next braking zone, where the power is worth most. A track can name its own place with `attackZone` in its data (metres along the lap). `race.state.series.zone` says where it is.
+- A car that goes for it decides `decides` m ahead, moves over from `movesOver` m, gives up passing and defending until it is through, and takes the corner `loses` slower. It has to be within `wide` m of the zone's middle, or it has missed it (`attack-mode-missed`), mostly because another car was in the way.
+- It then has `power` kW more for `seconds`. The driver goes for passes as if told to attack, down to `dares` under its plan, but not when told to save. The extra power comes out of the same battery.
+- Everyone takes it `uses` times, from lap `fromLap` on. When is a plan (`calls.attackMode`: early, middle or late; drawn when left out). Once its time has come a driver waits up to `waits` laps for a gap behind of `gapBehind` seconds.
+- **Live:** the command `attack-mode` with true takes it the next time round, false holds it back, null leaves it to the driver. The driver never throws it away: on the last laps that will do it goes whatever it was told.
+- 50 kW is Formula E's real step. 75 and 100 kW gave little more passing at Monaco.
+
+**The compulsory stop** (pit boost or car swap)
+
+- One stop for everyone, at the end of a lap between `opens` and `closes` of the distance: laps 3 to 5 of 8. The plan is `calls.stop` (early, middle, late), or drawn. `box` brings a car in for it, `box` false keeps it out, but not past the last lap of the window.
+- A stop for repairs within the window is the compulsory stop too, so what is broken waits for the window when that is near (`untilStop`). A bent part that costs `hurt` or more of the speed brings a driver in as soon as the window opens.
+- Whoever comes home without it gets `penalty` seconds.
+- **Pit boost** gives `gain` of the race's battery. It takes as long as charging that share of a full race's battery at `kilowatts`, scaled to this race's distance, plus the stand. A car starts with `battery` of the usual battery, so that the race as a whole asks for the same saving. The cars of a team share a box, so they come in on different laps.
+- **Car swap:** each car's battery holds `battery` of the usual one, and it stands for `stand` seconds. A driver plans its first car to the stop and its second from there to the flag; what is left in the first is lost, so most stop in the middle (`middle`). Coming in late leaves more in the second car than it can burn. The second car is whole, whatever was broken on the first. Teammates may change on the same lap, one behind the other.
+- `chaseTo`: with a compulsory stop cars get far apart, and a driver who sees no car within that many metres ahead drives its plan instead of chasing.
+- **The field spreads out.** Cars stop on different laps and the lane takes 45 to 50 s, so the field is far apart at half distance and does not fully close up again. Tried for it without success: a shorter stand (6 s), smaller and bigger batteries (0.53 and 0.62), and nearly everyone stopping on the same lap.
+
 ## Qualifying
 
 Groups, then a shootout (CLAUDE.md, Default). The code is `rules/street/qualifying.ts`, the numbers are `qualifying` in the config.
