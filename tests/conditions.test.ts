@@ -5,7 +5,7 @@ import config from '../config/street.json' with { type: 'json' };
 import { drawn, forecastRain, neutral, tiresHold, type RainReport, type StreetConditions } from '../rules/street/conditions/index.ts';
 import { drawRain, gripIn } from '../rules/street/conditions/rain.ts';
 import { whole } from '../rules/street/damage.ts';
-import { choice, wouldStop } from '../rules/street/pits.ts';
+import { cheapNow, choice, wouldStop } from '../rules/street/pits.ts';
 import { street, type StreetCar, type StreetRace } from '../rules/street/index.ts';
 import { nextSession, type QualifyingLap } from '../rules/street/qualifying.ts';
 import { addressOf, conditionsIn, flagAt, flagWords, forecastWords, weatherAt, weatherWords } from '../src/race/conditions.ts';
@@ -377,6 +377,47 @@ describe('stops', () => {
     call(true);
     const [first, back] = [choice(race, car).stop, choice(race, { ...car, idx: last.idx }).stop];
     assert.ok(first > back + 5 && first <= usual, `${first} s for the leader, ${back} for the last`);
+    race.dispose();
+  });
+
+  test('a driver with a teammate in the box counts what is left of that stop, and that never makes a stop look cheaper', () => {
+    const { race, car, call } = near(12, 200);
+    const mate = race.cars.find((c) => c !== car && c.entry.driver.team === car.entry.driver.team)!;
+    // The teammate stands in its box, with this many seconds to go.
+    const boxed = <T>(stop: number, asks: () => T): T => {
+      const was = { path: mate.path, s: mate.s, stop: mate.ext.stop };
+      Object.assign(mate, { path: 'pit', s: 100 });
+      mate.ext.stop = stop;
+      const answer = asks();
+      Object.assign(mate, { path: was.path, s: was.s });
+      mate.ext.stop = was.stop;
+      return answer;
+    };
+    const costs = () => choice(race, car).stop;
+    assert.equal(boxed(60, costs), costs(), 'without a yellow nothing changes');
+    for (const safetyCar of [false, true]) {
+      call(safetyCar);
+      const alone = costs();
+      // Gone before this car gets there, or not.
+      assert.equal(boxed(5, costs), alone);
+      assert.ok(boxed(60, costs) > alone + 5, `${boxed(60, costs)} s against ${alone}`);
+    }
+
+    // A compulsory stop, from every place in the line: the wait is on the bill, not on the price it is compared with.
+    race.state.series = { stop: { kind: 'boost', from: car.lap, to: car.lap + 1 } } as StreetRace['series'];
+    car.ext.series = { stop: { at: car.lap + 1, made: null, serves: false } } as StreetCar['series'];
+    let cheap = 0;
+    for (const safetyCar of [false, true]) {
+      call(safetyCar);
+      for (const idx of race.order.filter((i) => race.cars[i]!.path === 'main' && i !== mate.idx)) {
+        const there = { ...car, idx };
+        const alone = cheapNow(race, there);
+        if (alone) cheap++;
+        assert.ok(alone || !boxed(25, () => cheapNow(race, there)), `car ${idx} comes in because its teammate is there`);
+      }
+      assert.ok(!boxed(60, () => cheapNow(race, car)));
+    }
+    assert.ok(cheap > 0);
     race.dispose();
   });
 
