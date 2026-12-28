@@ -4,7 +4,7 @@ Full course yellows, rain and tire wear, in `rules/street/conditions/`. Mileston
 
 ## Done
 - The rules for all three, asked for in `setup.conditions` and off when left out. `npm run drama` has `--yellows`, `--rain` and `--wear`.
-- **Safety car** (`safetyCar.ts` here and in `src/race/`), as an option on top of the yellows. No engine change was needed.
+- **Safety car** (`safetyCar.ts` here and in `src/race/`), as an option on top of the yellows. No engine change was needed. Raced 48 times on each of five tracks: the same as with yellows alone, and no target lost by it (Monaco's clean lap is 117 s for both; one plan won 52% at Marrakesh, 50% without).
 - **On the page** (`src/race/conditions.ts` reads the events, `src/race/weather.ts` draws): Weather, Yellows and Tire wear on the first screen, all off to begin with. The address keeps them: `?rain=showers&yellows=1&wear=1` (`yellows=safety` with the safety car). A yellow counts down over the header, the weather stands beside the clock, the pit wall has the forecast and what is left of the tires. In the rain the sky is grey, the road dark and shiny, and drops fall, not under a roof. A stopped car is taken away when a yellow ends.
 - Events for the pages: `yellow`, `yellow-ends`, `green`, `weather` (`shared/street.ts`).
 
