@@ -185,13 +185,16 @@ test('a call to come in counts for the compulsory stop: too early it waits, and 
 });
 
 test('nobody takes Attack Mode on the way into the pits', () => {
-  const race = start(7, { attackMode: true, pitBoost: true }, {}, 8);
-  const wasted = new Set<number>();
-  const said = finish(race, () => {
-    for (const { idx, path, ext } of race.cars) if (path === 'pit' && ext.series!.mode!.left > 0) wasted.add(idx);
-  });
-  assert.ok(said.filter(({ type }) => type === 'attack-mode').length > 30);
-  assert.ok(wasted.size <= 2, `${wasted.size} cars came in with it on`);
+  // In Paris the zone is just after the line: a driver makes up its mind on the lap before, past the way into the pits.
+  for (const there of [ctx, createRaceContext(new Track(PARC.paris.def), street)]) {
+    const race: StreetRun = createRace(there, { ...standInSetup(7, 8), series: { attackMode: true, pitBoost: true } } as RaceSetup, { frames: 'none' });
+    const wasted = new Set<number>();
+    const said = finish(race, () => {
+      for (const { idx, path, ext } of race.cars) if (path === 'pit' && ext.series!.mode!.left > 0) wasted.add(idx);
+    });
+    assert.ok(said.filter(({ type }) => type === 'attack-mode').length > 30);
+    assert.ok(wasted.size <= 2, `${wasted.size} cars came in with it on`);
+  }
 });
 
 test('the forecast knows the stop: a plan that is held gets home, and the battery is fuller after it', () => {

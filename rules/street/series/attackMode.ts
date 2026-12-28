@@ -99,8 +99,15 @@ function toZone(race: R, car: C, { from }: ModeZone): number {
 /** The lap on which it comes to the zone next: past it, or with the zone just after the line, that is the lap after this one. */
 const zoneLap = (race: R, car: C, { from }: ModeZone): number => car.lap + (car.s > (from + numbers.before) % race.lapLength ? 1 : 0);
 
-/** Does it come to the zone before the way into the pits? Asked as it nears the zone. */
-const zoneBeforePits = (race: R, car: C): boolean => car.s < (race.track.branch('pit')?.out.mainS ?? 0);
+/** How far round the lap the way into the pits begins (m). */
+const pitsAt = (race: R): number => race.track.branch('pit')?.out.mainS ?? 0;
+/** Does a car that stops on a lap come through the zone first, and take the power into the pit lane? */
+const zoneBeforePits = (race: R): boolean => (race.state.series!.zone!.from + numbers.before) % race.lapLength < pitsAt(race);
+/** Does it go into the pits on `lap`, the one on which it reaches the zone, or before it gets there? */
+function stopsOn(race: R, car: C, lap: number): boolean {
+  if (lap === car.lap) return zoneBeforePits(race) && comesIn(race, car);
+  return (car.s < pitsAt(race) && comesIn(race, car)) || (zoneBeforePits(race) && stopDue(car) && stopsAt(race, car) === lap);
+}
 
 /** Does it go for the zone this time round, on `lap`? Asked once a lap. */
 function wants(race: R, car: C, mode: ModeUse, lap: number): boolean {
@@ -110,12 +117,11 @@ function wants(race: R, car: C, mode: ModeUse, lap: number): boolean {
   // On the last lap there is no time to use it up.
   if (lap >= laps) return false;
   // The laps after this one on which it still can. The one on which it stops is no good: half of it would go to waste in the pit lane.
-  const beforePits = zoneBeforePits(race, car);
-  const later = laps - 1 - lap - (beforePits && stopDue(car) && stopsAt(race, car) > lap ? 1 : 0);
+  const later = laps - 1 - lap - (zoneBeforePits(race) && stopDue(car) && stopsAt(race, car) > lap ? 1 : 0);
   // It needs one for each use that is left, whatever the team says.
   if (later < numbers.uses - mode.used) return true;
   if (mode.told === 'wait') return false;
-  if (beforePits && comesIn(race, car)) return false;
+  if (stopsOn(race, car, lap)) return false;
   const over = car.progress / (laps * race.lapLength) - mode.plan[mode.used]!;
   if (over < 0) return false;
   // Its lap has come. With a car right behind, going wide gives the place away, so a driver waits a lap for a gap, but not for ever.
