@@ -8,7 +8,7 @@ import { street, type StreetCar, type StreetRace } from '../rules/street/index.t
 import config from '../config/street.json' with { type: 'json' };
 import { BatteryUse, CarCalls } from '../src/play/calls.ts';
 import { dryLap, phases, phaseWords, planBars, raceBars } from '../src/play/chart.ts';
-import { damageWords, entryCalls, newPlan, ordinal, planWords, standsFor } from '../src/play/choices.ts';
+import { damageWords, entryCalls, modeLaps, newPlan, seriesFrom, seriesWords, ordinal, planWords, standsFor } from '../src/play/choices.ts';
 import { LiveRace } from '../src/race/live.ts';
 import { standInSetup, standInTrack } from '../src/viewer/standIn.ts';
 import { monaco } from '../tracks/index.ts';
@@ -91,7 +91,7 @@ test('a call the rules refuse is taken back and explained', () => {
 });
 
 test('the plan goes in with the entry, and staying out holds from the grid and after a stop', () => {
-  assert.deepEqual(entryCalls({ ...newPlan(), energy: 'late' }), { plan: 'late', aggression: 'balanced' });
+  assert.deepEqual(entryCalls({ ...newPlan(), energy: 'late' }), { plan: 'late', aggression: 'balanced', attackMode: 'middle', stop: 'middle' });
   assert.equal(entryCalls({ ...newPlan(), aggression: 'hard' }).aggression, 'hard');
   const { live, calls, run, ext } = playing(7, 3, true);
   run(1);
@@ -282,4 +282,49 @@ test('damage in words, and the stop as long as the rules make it', () => {
   assert.equal(damageWords({ ...whole(), coverFL: 1, coverRR: 1 }), 'Two covers bent');
   assert.equal(damageWords({ ...whole(), coverFR: 1, coverRR: 1 }), 'Right covers bent');
   for (const puncture of [false, true]) assert.equal(standsFor(parts, puncture), config.pit.stand + repairTime({ ext: { parts }, puncture } as never));
+});
+
+test('the address carries the rules that are on, and only one kind of stop', () => {
+  assert.deepEqual(seriesFrom(null), {});
+  assert.deepEqual(seriesFrom('attackMode,carSwap'), { attackMode: true, carSwap: true });
+  assert.deepEqual(seriesFrom('carSwap,pitBoost,nonsense'), { pitBoost: true });
+  assert.equal(seriesWords(seriesFrom('attackMode,pitBoost')), 'attackMode,pitBoost');
+  assert.equal(seriesWords({}), '');
+});
+
+test('the plan says about which laps Attack Mode is for', () => {
+  for (const timing of ['early', 'middle', 'late'] as const) {
+    const laps = modeLaps(timing, 8);
+    assert.equal(laps.length, config.series.attackMode.uses);
+    assert.ok(laps[0]! >= config.series.attackMode.fromLap && laps.at(-1)! < 8);
+  }
+  assert.ok(modeLaps('early', 8)[0]! < modeLaps('late', 8)[0]!);
+});
+
+test('what a lap took is counted right through a stop that fills the battery', () => {
+  const use = new BatteryUse();
+  for (let k = 0; k <= 60; k++) use.update(k < 30 ? 1 - k * 0.01 : 1 - (k - 30) * 0.01, k / 20);
+  assert.ok(Math.abs(use.lap(0)! - 0.2) < 1e-9);
+  // It stood still at the stop: half a lap before it and half a lap after.
+  assert.ok(Math.abs(use.lap(1)! - 0.19) < 1e-9);
+  assert.ok(Math.abs(use.lap(2)! - 0.2) < 1e-9);
+});
+
+test('Attack Mode is called, taken back and done, and a plan to stay out makes room for the compulsory stop', () => {
+  const sent: Command[] = [];
+  const calls = new CarCalls(3, (command) => sent.push(command), true);
+  calls.toggleMode(1);
+  assert.deepEqual([calls.mode, sent.at(-1)!.value], [true, true]);
+  calls.toggleMode(2);
+  assert.deepEqual([calls.mode, sent.at(-1)!.value], [false, null]);
+  calls.toggleMode(3);
+  calls.happened({ t: 9, tick: 540, type: 'attack-mode', cars: [3], value: 1 }, 9);
+  assert.equal(calls.mode, false);
+  calls.stopDue(10);
+  assert.deepEqual([calls.box, sent.at(-1)!.value], [null, null]);
+  calls.setBox('stay', 11);
+  calls.stopDue(12);
+  assert.equal(calls.box, 'stay', 'told to stay out once more, it does');
+  calls.stopped(20);
+  assert.deepEqual([calls.box, sent.at(-1)!.value], ['stay', false], 'and the plan holds again after the stop');
 });

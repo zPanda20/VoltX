@@ -34,7 +34,7 @@ export class Tower {
     this.rows = entries.map(({ driver }, i) => {
       const make = makeOf(driver.team);
       const li = document.createElement('li');
-      li.innerHTML = `<span class="pos"></span>${teamBar(make.colors)}${plate(driver.number, make.colors)}<span class="code">${esc(driver.code)}</span><span class="moved"></span><span class="hurt" title="Damage"></span><span class="cell" title="Battery. Green: lift and coast. Orange: attacking."><i></i></span><span class="pct"></span><span class="gap"></span>`;
+      li.innerHTML = `<span class="pos"></span>${teamBar(make.colors)}${plate(driver.number, make.colors)}<span class="code">${esc(driver.code)}</span><span class="moved"></span><span class="hurt" title="Damage"></span><span class="cell" title="Battery. Green: lift and coast. Orange: attacking. Purple: Attack Mode."><i></i></span><span class="pct"></span><span class="gap"></span>`;
       li.title = `${driver.name}, ${make.name}`;
       setClass(li, 'mine', mine.includes(i));
       li.onclick = () => pick(i);
@@ -90,6 +90,7 @@ export class Tower {
       setClass(r.cell, 'low', pct < 12);
       setClass(r.cell, 'coast', row.doing.rolling && !row.doing.attacking);
       setClass(r.cell, 'attack', row.doing.attacking);
+      setClass(r.cell, 'mode', row.doing.attackMode);
       setText(r.pct, row.out || row.timed ? '' : String(pct));
       setClass(r.gap, 'run', !!row.timed && row.timed.lap === null && !row.out);
       setText(r.gap, row.gap);

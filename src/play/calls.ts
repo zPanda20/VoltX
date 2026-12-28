@@ -11,6 +11,10 @@ export class CarCalls {
   box: 'in' | 'stay' | null = null;
   /** It has been told to let its teammate past. */
   swapping = false;
+  /** Told to take Attack Mode the next time round. */
+  mode = false;
+  /** The plan to stay out has made room for the compulsory stop. */
+  private lifted = false;
   /** What was sent and has not been answered yet. A call that is not refused in the next step has been taken. */
   private readonly sent = new Map<Command, { at: number; undo: () => void }>();
   private note = '';
@@ -59,6 +63,21 @@ export class CarCalls {
     this.order('box', this.box === null ? null : this.box === 'in', now, () => Object.assign(this, { box: was, staysOut }));
   }
 
+  /** Attack Mode the next time round, or leave it to the plan again. */
+  toggleMode(now: number): void {
+    this.mode = !this.mode;
+    this.noteUntil = -1;
+    this.order('attack-mode', this.mode ? true : null, now, () => (this.mode = false));
+  }
+
+  /** The compulsory stop is due by the plan. A plan to stay out with damage doesn't mean that one. */
+  stopDue(now: number): void {
+    if (!this.staysOut || this.box !== 'stay' || this.lifted) return;
+    this.lifted = true;
+    this.box = null;
+    this.order('box', null, now, () => {});
+  }
+
   /** Let the teammate past, or call that off. */
   toggleSwap(now: number): void {
     this.swapping = !this.swapping;
@@ -71,6 +90,8 @@ export class CarCalls {
   happened(event: RaceEvent, now: number): void {
     if (event.cars[0] !== this.car) return;
     if (event.type === 'pit-out') this.stopped(now);
+    else if (event.type === 'attack-mode') this.mode = false;
+    else if (event.type === 'attack-mode-missed') this.say(`Missed the zone${this.mode ? ', tries again' : ''}`, now);
     else if (event.type === 'swap') this.swapping = true;
     else if (event.type === 'swap-over') {
       this.swapping = false;
@@ -102,13 +123,14 @@ export class CarCalls {
   /** It has left the pits: that order is done, and the plan holds again. */
   stopped(now: number): void {
     this.box = null;
+    this.lifted = false;
     if (this.staysOut) this.setBox('stay', now);
   }
 
   /** A word about the last call, or ''. */
   words(now: number): string {
     if (now <= this.noteUntil) return this.note;
-    return this.swapping ? 'Letting the teammate past' : '';
+    return this.swapping ? 'Letting the teammate past' : this.mode ? 'Attack Mode next time round' : '';
   }
 
   private say(note: string, now: number): void {
@@ -129,19 +151,26 @@ const MARKS = 20;
 export class BatteryUse {
   /** Battery left as the car passed each twentieth of a lap. */
   private readonly marks: number[] = [];
+  /** What stops have put in: the marks count on without it. */
+  private given = 0;
+  private last = 1;
 
   /**
    * @param energy share of the battery left
    * @param laps driven so far
    */
   update(energy: number, laps: number): void {
+    // Braking wins back a little. This much at once is a charge, or another car.
+    if (energy > this.last + 0.03) this.given += energy - this.last;
+    this.last = energy;
     const at = Math.floor(laps * MARKS);
-    if (at >= 0) this.marks[at] ??= energy;
+    if (at >= 0) this.marks[at] ??= energy - this.given;
   }
 
   /** What this lap has taken so far, with `energy` left now. */
   since(lap: number, energy: number): number {
-    return Math.max(0, (this.marks[lap * MARKS] ?? energy) - energy);
+    const left = energy - this.given;
+    return Math.max(0, (this.marks[lap * MARKS] ?? left) - left);
   }
 
   /** What this lap took, from 0, or null if it was not seen whole. */

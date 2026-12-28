@@ -1,23 +1,25 @@
 /** The pit wall: both cars of the player's team during the race, with their live calls. */
 import { FLAG, sampleCar, type Entry, type Race, type RaceEvent, type Standing } from 'race-manager-3d-engine';
+import config from '../../config/street.json' with { type: 'json' };
 import { makeOf } from '../../data/makes.ts';
 import type { StreetCar, StreetRace } from '../../rules/street/index.ts';
-import { CALLS, forecast, planLaps, workDone, wouldStop, type EnergyCall } from '../../shared/street.ts';
+import { batteries, CALLS, forecast, planLaps, stopOf, tankOf, workDone, wouldStop, type EnergyCall, type SeriesSwitches } from '../../shared/street.ts';
 import { esc, plate, setClass, setText, teamBar } from '../race/graphics/dom.ts';
 import type { LiveRace } from '../race/live.ts';
 import { doingWords, type TowerRow } from '../race/rows.ts';
 import { BatteryUse, CarCalls } from './calls.ts';
-import { dryLap, phases, phaseWords, raceBars, raceChart } from './chart.ts';
-import { AGGRESSION, CALL_WORDS, damageWords, planWords, standsFor, type CarPlan } from './choices.ts';
+import { dryLap, phases, phaseWords, raceBars, raceChart, type Mark } from './chart.ts';
+import { AGGRESSION, CALL_WORDS, damageWords, planWords, SERIES, standsFor, type CarPlan } from './choices.ts';
 import './play.css';
 
-/** Keys for the first and the second car, by their place on the keyboard: save, stick to plan, attack, let past, box, stay out, and how hard to race: clean, balanced, elbows out. */
+/** Keys for the first and the second car, by their place on the keyboard: save, stick to plan, attack, let past, box, stay out, and how hard to race: clean, balanced, elbows out. The last one is Attack Mode. */
 const KEYS = [
-  ['KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT', 'KeyY', 'KeyU', 'KeyI', 'KeyO'],
-  ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyL'],
+  ['KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT', 'KeyY', 'KeyU', 'KeyI', 'KeyO', 'KeyP'],
+  ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon'],
 ] as const;
 /** Place of Stay out among the buttons. */
 const STAY = 5;
+const MODE = 9;
 /** Race seconds between two looks ahead. */
 const LOOKS = 0.5;
 
@@ -25,8 +27,8 @@ interface Line {
   car: number;
   calls: CarCalls;
   use: BatteryUse;
-  /** What each lap takes by the plan, from the first look on. */
-  plan: number[] | null;
+  /** The laps, from 1, on which it took Attack Mode. */
+  modes: number[];
   /** The call the pointer is on: the chart shows what it would do. */
   tries: EnergyCall | null;
   /** When the chart was drawn, and for which call. */
@@ -53,6 +55,7 @@ export class PitWall {
     plans: readonly CarPlan[],
     private readonly lapLength: number,
     follow: (car: number) => void,
+    private readonly series: SeriesSwitches = {},
   ) {
     host.innerHTML = '';
     this.lines = cars.map((car, i) => {
@@ -60,18 +63,19 @@ export class PitWall {
       const { colors } = makeOf(driver.team);
       const calls = new CarCalls(car, (command) => live.send(command), plans[i]?.repairs === 'never', plans[i]?.aggression);
       const box = document.createElement('section');
-      const key = (k: number) => `<kbd>${KEYS[i]?.[k]?.slice(3) ?? ''}</kbd>`;
+      const key = (k: number) => `<kbd>${KEYS[i]?.[k]?.replace('Key', '').replace('Semicolon', ';') ?? ''}</kbd>`;
       box.innerHTML = `<button class="who" title="Stay with this car"><span class="place"></span>${teamBar(colors)}${plate(driver.number, colors)}<strong>${esc(driver.name)}</strong><span class="cell"><i></i></span><b class="pct"></b></button>
         <p class="near"></p><div class="ahead" role="img"></div><p class="battery"></p><p class="damage"></p>
         <div class="energy" role="group" aria-label="Battery">${CALLS.map((call, k) => `<button data-call="${call}" title="${CALL_WORDS[call].hint}">${CALL_WORDS[call].label}${key(k)}</button>`).join('')}</div>
         <div class="orders"><button title="Swap places: let the teammate behind come past">Let past${key(3)}</button><button title="Come in for repairs. Again: take it back"><span class="stop">Box</span>${key(4)}</button><button class="stay" title="The driver wants to come in for repairs. Stay out instead. Again: the driver decides">Stay out${key(STAY)}</button></div>
         <div class="temper" role="group" aria-label="Aggression">${AGGRESSION.map(({ value, label, hint }, k) => `<button data-temper="${value}" title="${esc(hint)}">${label}${key(STAY + 1 + k)}</button>`).join('')}</div>
+        ${series.attackMode ? `<div class="power"><button title="${SERIES.attackMode.hint} Press to take it the next time round, again to leave it to the plan"><span class="left">Attack Mode</span>${key(MODE)}</button></div>` : ''}
         <p class="note" aria-live="polite"></p>`;
       host.append(box);
       box.querySelector<HTMLElement>('.who')!.onclick = () => follow(car);
-      const buttons = [...box.querySelectorAll<HTMLButtonElement>('.energy button, .orders button, .temper button')];
+      const buttons = [...box.querySelectorAll<HTMLButtonElement>('.energy button, .orders button, .temper button, .power button')];
       const now = () => live.simulated;
-      const actions = [...CALLS.map((call: EnergyCall) => () => calls.setEnergy(call, now())), () => calls.toggleSwap(now()), () => calls.setBox('in', now()), () => calls.setBox('stay', now()), ...AGGRESSION.map(({ value }) => () => calls.setAggression(value, now()))];
+      const actions = [...CALLS.map((call: EnergyCall) => () => calls.setEnergy(call, now())), () => calls.toggleSwap(now()), () => calls.setBox('in', now()), () => calls.setBox('stay', now()), ...AGGRESSION.map(({ value }) => () => calls.setAggression(value, now())), () => calls.toggleMode(now())];
       buttons.forEach((button, k) => {
         button.onclick = () => {
           actions[k]!();
@@ -79,7 +83,7 @@ export class PitWall {
           button.blur();
         };
       });
-      const line: Line = { car, calls, use: new BatteryUse(), plan: null, tries: null, drawn: null, box, buttons };
+      const line: Line = { car, calls, use: new BatteryUse(), modes: [], tries: null, drawn: null, box, buttons };
       CALLS.forEach((call, k) => {
         buttons[k]!.onpointerenter = ({ pointerType }) => void (pointerType === 'mouse' && (line.tries = call));
         buttons[k]!.onpointerleave = () => (line.tries = null);
@@ -96,7 +100,7 @@ export class PitWall {
     for (const [i, line] of this.lines.entries()) {
       const k = (KEYS[i] as readonly string[] | undefined)?.indexOf(code) ?? -1;
       if (k < 0) continue;
-      line.buttons[k]!.click();
+      line.buttons[k]?.click();
       return true;
     }
     return false;
@@ -133,6 +137,7 @@ export class PitWall {
       setClass(cell, 'low', pct < 12);
       setClass(cell, 'coast', row.doing.rolling && !row.doing.attacking);
       setClass(cell, 'attack', row.doing.attacking);
+      setClass(cell, 'mode', row.doing.attackMode);
 
       const racing = !over && t > view.startTime;
       setText(part('near'), racing && !row.inPit ? this.neighbours(order, at) : '');
@@ -143,17 +148,24 @@ export class PitWall {
       this.lookAhead(line, row.energy, laps, racing, t);
 
       setText(part('damage'), over ? '' : damageWords(row.damage, flat));
-      setText(part('stop'), (row.hurt || flat) && !over ? `Box ${standsFor(row.damage, flat)} s` : 'Box');
+      const { due, open, last, waits } = this.compulsory(car);
+      const what = this.series.carSwap ? 'Swap car' : 'Charge';
+      setText(part('stop'), open && !over ? what : (row.hurt || flat) && !over ? `Box ${standsFor(row.damage, flat)} s` : 'Box');
+      if (due) calls.stopDue(now);
+      if (this.series.attackMode) this.showMode(line, over, box);
 
       // Staying out is only a question while the driver wants to come in, and the plan has not answered it.
-      const asks = racing && !row.inPit && calls.box !== 'in' && !calls.planStaysOut && this.wantsIn(car);
-      const pressed = [...CALLS.map((call) => calls.energy === call), calls.swapping, calls.box === 'in', calls.box === 'stay', ...AGGRESSION.map(({ value }) => calls.aggression === value)];
+      const wants = racing && !row.inPit && calls.box !== 'in';
+      const repairs = wants && !calls.planStaysOut && this.wantsIn(car);
+      // A compulsory stop can wait too, but not past the last lap for it.
+      const asks = repairs || (wants && due && !last);
+      const pressed = [...CALLS.map((call) => calls.energy === call), calls.swapping, calls.box === 'in', calls.box === 'stay', ...AGGRESSION.map(({ value }) => calls.aggression === value), calls.mode];
       buttons.forEach((button, k) => {
         if (button.getAttribute('aria-pressed') !== String(pressed[k])) button.setAttribute('aria-pressed', String(pressed[k]));
-        button.disabled = over || (k === STAY && !asks);
+        if (k !== MODE) button.disabled = over || (k === STAY && !asks);
       });
       const doing = doingWords(row);
-      setText(part('note'), over ? '' : calls.words(now) || (asks ? (calls.box === 'stay' ? 'Staying out with the damage' : 'Wants to pit for repairs') : '') || (doing === 'Battery' || doing.startsWith('Call:') ? '' : doing));
+      setText(part('note'), over ? '' : (calls.box === 'in' && waits) || calls.words(now) || ((due && wants) || (open && calls.box === 'in' && !row.inPit) ? (calls.box === 'stay' ? 'Staying out a lap longer' : this.series.carSwap ? 'Comes in to change cars' : 'Comes in to charge') : '') || (asks ? (calls.box === 'stay' ? 'Staying out with the damage' : 'Wants to pit for repairs') : '') || (doing === 'Battery' || doing.startsWith('Call:') ? '' : doing));
       setClass(box, 'followed', car === followed);
     }
   }
@@ -182,25 +194,67 @@ export class PitWall {
     const call = line.tries ?? calls.energy;
     if (line.drawn && line.drawn.call === call && Math.abs(t - line.drawn.at) < LOOKS) return;
     line.drawn = { at: t, call };
-    line.plan ??= planLaps(map, ext.plan, total);
+    const stop = stopOf(race, race.cars[car]!);
+    const plan = planLaps(map, ext.plan, total, stop);
+    const all = batteries(stop);
     const now = { work: Math.min(total, workDone(map, laps)), energy, uses: ext.uses, attacked: ext.attacked };
-    const ahead = forecast(map, ext.plan, total, call, now);
+    const ahead = forecast(map, ext.plan, total, call, now, stop);
     // What the present lap has taken so far belongs to its bar.
     const lap = Math.max(0, Math.floor(laps));
     const driven = Array.from({ length: Math.min(lap, total) }, (_, i) => use.lap(i));
     const rest = { ...ahead, laps: ahead.laps.map((left, i) => (i === lap ? left + use.since(lap, energy) : left)) };
-    const bars = raceBars(line.plan, rest, call, driven);
+    const bars = raceBars(plan, rest, call, driven, all);
     const chart = box.querySelector<HTMLElement>('.ahead')!;
-    chart.innerHTML = raceChart(bars, line.plan, map.lap / map.battery);
+    chart.innerHTML = raceChart(bars, plan, map.lap / map.battery, this.marks(line, lap + 1, total));
     chart.setAttribute('aria-label', phaseWords(phases(bars)));
 
     const dry = dryLap(ahead);
     // Battery above what the plan wants by now, as a share of the full battery. The rules count it against what the track makes everyone save.
-    const plan = planWords(ext.spare * map.saving);
+    const against = planWords(ext.spare * tankOf(race, race.cars[car]!, now.work).map.saving);
     if (ext.empty) setText(words, 'The battery is empty');
     else if (line.tries && line.tries !== calls.energy) setText(words, `${CALL_WORDS[call].label}: ${dry ? `empty on lap ${dry}` : 'lasts to the flag'}`);
-    else setText(words, dry ? `${plan}, empty on lap ${dry} like this` : plan);
+    else setText(words, dry ? `${against}, empty on lap ${dry} like this` : against);
     setClass(words, 'short', dry !== null || ext.empty);
+  }
+
+  /** The compulsory stop: is it to be made this lap by the plan, can it be made this lap, and is this the last chance? */
+  private compulsory(car: number): { due: boolean; open: boolean; last: boolean; waits: string } {
+    const race = this.live.race as Race<StreetCar, StreetRace>;
+    const window = race.state.series?.stop;
+    const { lap, ext } = race.cars[car]!;
+    const stop = ext.series?.stop;
+    const open = !!window && !!stop && stop.made === null && lap >= window.from;
+    // Called in too early, it waits for the first lap on which the stop counts. A repair that pays doesn't.
+    const early = !!window && stop?.made === null && lap < window.from && !this.wantsIn(car);
+    return { due: open && lap >= stop.at, open, last: !!window && lap >= window.to, waits: early ? `Comes in on lap ${window.from}` : '' };
+  }
+
+  /** How much Attack Mode is left, or how long this one still lasts. */
+  private showMode(line: Line, over: boolean, box: HTMLElement): void {
+    const race = this.live.race as Race<StreetCar, StreetRace>;
+    const { lap, ext } = race.cars[line.car]!;
+    const mode = ext.series?.mode;
+    if (!mode) return;
+    const { uses } = config.series.attackMode;
+    while (line.modes.length < mode.used) line.modes.push(lap);
+    const button = line.buttons[MODE]!;
+    const on = mode.left > 0;
+    setText(box.querySelector('.left')!, on ? `Attack Mode ${Math.ceil(mode.left)} s` : mode.used < uses ? `Attack Mode, ${uses - mode.used} left` : 'Attack Mode used');
+    setClass(button, 'on', on && !over);
+    button.disabled = over || on || mode.used >= uses;
+  }
+
+  /** What happened or is planned on which lap, beside the battery. `lap`: the present one, from 1. */
+  private marks({ car, modes }: Line, lap: number, total: number): Mark[] {
+    const race = this.live.race as Race<StreetCar, StreetRace>;
+    const { mode } = race.cars[car]!.ext.series ?? {};
+    const stop = stopOf(race, race.cars[car]!);
+    const planned = mode ? mode.plan.slice(mode.used).map((share) => Math.min(total, Math.max(lap, config.series.attackMode.fromLap, Math.floor(share * total) + 1))) : [];
+    return [
+      ...(stop ? [{ lap: stop.at, kind: 'stop' as const, word: 'Box', title: `${this.series.carSwap ? 'Car swap' : 'Charge'} at the end of lap ${stop.at}`, done: stop.made !== null }] : []),
+      ...modes.map((at) => ({ lap: at, kind: 'mode' as const, word: 'AM', title: `Attack Mode on lap ${at}`, done: true })),
+      ...planned.map((at) => ({ lap: at, kind: 'mode' as const, word: 'AM', title: `Attack Mode planned for lap ${at}` })),
+    ];
   }
 
   /** Would its driver come in for repairs? */

@@ -1,16 +1,37 @@
 /** What a team decides before the race, and the words for it. No page, so the tests can read it. */
 import config from '../../config/street.json' with { type: 'json' };
-import { PARTS, type Aggression, type EnergyCall, type EnergyPlan, type Part, type Parts, type StreetCalls } from '../../shared/street.ts';
+import { PARTS, type Aggression, type EnergyCall, type EnergyPlan, type Part, type Parts, type SeriesSwitches, type StreetCalls, type Timing } from '../../shared/street.ts';
 
 export interface CarPlan {
   energy: EnergyPlan;
   aggression: Aggression;
   /** Who decides about a stop for repairs. */
   repairs: 'driver' | 'never';
+  /** When it takes Attack Mode and makes the compulsory stop, in a race that has them. */
+  attackMode: Timing;
+  stop: Timing;
 }
-export const newPlan = (): CarPlan => ({ energy: 'even', aggression: 'balanced', repairs: 'driver' });
+/** @param second the team's second car. With a charge the two share a box, so it comes in a lap later. */
+export const newPlan = (second = false): CarPlan => ({ energy: 'even', aggression: 'balanced', repairs: 'driver', attackMode: 'middle', stop: second ? 'late' : 'middle' });
 /** The part of a plan the rules take with the entry. The rest is ordered as the race begins. */
-export const entryCalls = (plan: CarPlan): StreetCalls => ({ plan: plan.energy, aggression: plan.aggression });
+export const entryCalls = (plan: CarPlan): StreetCalls => ({ plan: plan.energy, aggression: plan.aggression, attackMode: plan.attackMode, stop: plan.stop });
+
+/** The rules a race can switch on, in words. */
+export const SERIES: Record<keyof SeriesSwitches, { label: string; hint: string }> = {
+  attackMode: { label: 'Attack Mode', hint: `A zone off the racing line gives ${config.series.attackMode.power} kW more for ${config.series.attackMode.seconds} seconds. Every car takes it twice.` },
+  pitBoost: { label: 'Pit boost', hint: 'Every car stops once to charge.' },
+  carSwap: { label: 'Car swap', hint: 'Every car changes once to a second car with a full battery.' },
+};
+/** What the address says after `rules=`: "attackMode,pitBoost". A race has only one kind of stop. */
+export function seriesFrom(words: string | null): SeriesSwitches {
+  const on = (words ?? '').split(',');
+  const has = (name: keyof SeriesSwitches) => on.includes(name);
+  return { ...(has('attackMode') && { attackMode: true }), ...(has('pitBoost') ? { pitBoost: true } : has('carSwap') && { carSwap: true }) };
+}
+export const seriesWords = (series: SeriesSwitches): string => (Object.keys(SERIES) as (keyof SeriesSwitches)[]).filter((name) => series[name]).join(',');
+
+/** The laps, from 1, on which a car with this plan means to take Attack Mode. A gap behind can move them by one. */
+export const modeLaps = (timing: Timing, laps: number): number[] => config.series.attackMode.plans[timing].map((share) => Math.max(config.series.attackMode.fromLap, Math.floor(share * laps) + 1));
 
 export interface Choice<T extends string> {
   value: T;
@@ -30,6 +51,11 @@ export const AGGRESSION: Choice<Aggression>[] = [
 export const REPAIRS: Choice<CarPlan['repairs']>[] = [
   { value: 'driver', label: 'Driver decides', hint: 'Comes in when the damage would cost more time than the stop.' },
   { value: 'never', label: 'Stay out', hint: 'Keeps going with broken parts. You can still call the car in.' },
+];
+export const timingChoices = (hints: Record<Timing, string>): Choice<Timing>[] => [
+  { value: 'early', label: 'Early', hint: hints.early },
+  { value: 'middle', label: 'Middle', hint: hints.middle },
+  { value: 'late', label: 'Late', hint: hints.late },
 ];
 export const CALL_WORDS: Record<EnergyCall, Choice<EnergyCall>> = {
   save: { value: 'save', label: 'Save', hint: 'Lifts earlier and stays in the tow, to have more battery later' },

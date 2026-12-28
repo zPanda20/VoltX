@@ -124,9 +124,11 @@ export function doingWords(row: TowerRow): string {
   if (row.timed) return row.timed.lap !== null ? 'Lap time' : TIMED_CARD[row.timed.state];
   if (row.doing.inBox) return 'In the box';
   if (row.inPit) return 'In the pits';
+  if (row.doing.crossing) return 'Going for Attack Mode';
   if (row.doing.leaning) return 'Elbows out';
   if (row.doing.diving) return 'Going to dive';
   if (row.doing.swapping) return 'Letting past';
+  if (row.doing.attackMode) return 'Attack Mode';
   if (row.doing.attacking) return 'Attacking';
   if (row.doing.rolling) return 'Lift and coast';
   if (row.hurt) return row.hurt === 2 ? 'Broken part' : 'Bent part';

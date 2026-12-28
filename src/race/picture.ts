@@ -8,8 +8,9 @@ import { outfit } from '../../liveries/outfit.ts';
 import type { Scene } from '../../tracks/scenery/monaco.ts';
 import type { Chassis } from '../../assets/cars/cars.ts';
 import { loadChassis, loadPieces } from '../../shared/cars.ts';
-import { unpackParts } from '../../shared/street.ts';
+import { unpackParts, type ModeZone } from '../../shared/street.ts';
 import { TRACKS, type TrackId } from '../../shared/tracks.ts';
+import { paintZone } from './zone.ts';
 
 /**
  * What the director looks for besides the engine's own moments: the things only these rules have.
@@ -131,6 +132,11 @@ export class Picture {
     world.afterCamera(stage, frame);
     if (draw) stage.renderer.render(stage.scene, stage.camera);
     return next;
+  }
+
+  /** Paint the Attack Mode zone on the road. */
+  markZone(zone: ModeZone): void {
+    this.stage.scene.add(paintZone(this.world.track, zone));
   }
 
   /** Playback jumped: no gliding there, and no smoke from before. */

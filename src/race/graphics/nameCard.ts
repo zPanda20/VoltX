@@ -52,6 +52,7 @@ export class NameCard {
     setClass(cell, 'low', pct < 12);
     setClass(cell, 'coast', row.doing.rolling && !row.doing.attacking);
     setClass(cell, 'attack', row.doing.attacking);
+    setClass(cell, 'mode', row.doing.attackMode);
     setText(box.querySelector('.battery small')!, doingWords(row));
     const versus = rival && !rival.out && !row.timed ? `${rival.position < row.position ? 'chasing' : 'ahead of'} ${this.entries[rival.car]!.driver.name}, ${Math.round(rival.energy * 100)}%` : '';
     setText(box.querySelector('.versus')!, versus);
