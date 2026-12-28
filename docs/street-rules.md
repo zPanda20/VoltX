@@ -267,7 +267,7 @@ A wet road makes a mistake turn into a spin more often: the engine does that und
 - Give or take 2 s each. The usual sums (`pitLoss`, the standing, less `wonBack`) are 11.5, 9.7 and 14.8 s, and 6.4 s more with the longer stand.
 - What falls after the green costs what it always does, so it only pays near the pits. Nobody is told how long a yellow lasts: a driver reckons with the middle of `lasts`, or `usual` seconds behind a safety car, until the end is announced. `halts` are the seconds that stopping and pulling away take.
 - Behind a safety car a stop costs every place, `place` seconds for each. So it is dear for the leader and nearly free for the last car.
-- The compulsory stop is made a lap early, on any lap of the window, when that saves more than `pit.early` seconds. The call to stay out still holds. A driver whose teammate is in the box, or on the way there, counts the wait for a charge.
+- The compulsory stop is made a lap early, on any lap of the window, when that saves more than `pit.early` seconds. The call to stay out still holds. Every driver who thinks of stopping under a yellow counts what will be left of a teammate's stop on arrival, also for repairs and tires, and compares that with a stop on another lap without a wait. For a change of cars there is room for two.
 - A driver who has just decided to go round again when the yellow is called thinks again, up to half of `lineUpAt` before the pits.
 
 ## Walls
