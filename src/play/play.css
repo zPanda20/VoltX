@@ -18,6 +18,12 @@ body.race { --mine: #e9ff5a; }
 #start select { height: 34px; margin-left: 6px; padding: 0 8px; border: 0; background: var(--panel-2); color: #fff; }
 #start input { width: 17px; height: 17px; vertical-align: -3px; accent-color: var(--volt); }
 #start .rules { flex-basis: 100%; min-height: 1.3em; margin: 0; color: var(--dim); font-size: 0.88rem; }
+#start .scroll { padding-bottom: 16px; }
+#start .watch { display: grid; gap: 3px; width: 100%; padding: 11px 16px 12px; border: 0; background: var(--volt); color: #06121a; text-align: left; cursor: pointer; }
+#start .watch strong { font-size: 1.2rem; }
+#start .watch small { font-size: 0.88rem; line-height: 1.35; }
+#start h3 { margin: 14px 0 0; font-size: 1.1rem; }
+#start .scroll > p { margin: 3px 0 9px; color: var(--dim); font-size: 0.88rem; line-height: 1.35; }
 #start .teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 8px; }
 #start .teams button { position: relative; display: grid; gap: 4px; justify-items: start; padding: 10px 12px 10px 20px; border: 0; background: var(--panel-2); color: #fff; text-align: left; cursor: pointer; }
 #start .teams .bar { position: absolute; left: 0; top: 0; width: 7px; height: 100%; }
