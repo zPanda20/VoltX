@@ -281,6 +281,6 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
 /** A car that is racing on the lap: only then do rolling and attacking mean anything. */
 const racing = (car: Car<StreetCar>): boolean => car.path === 'main' && !car.finished && car.state === 'drive';
 
-/** The `doing` channel: one bit each for rolling into a corner, going for a pass, leaning on a car, standing in the box, told to dive, and told to let its teammate past. */
+/** The `doing` channel: one bit each for rolling into a corner, going for a pass, leaning on a car, standing in the box, diving, and told to let its teammate past. */
 const doing = (car: Car<StreetCar>): number =>
   (racing(car) && car.ext.rolled >= 0.25 ? 1 : 0) + (racing(car) && car.ext.attacks ? 2 : 0) + (car.ext.leaning ? 4 : 0) + (car.path === 'pit' && (car.ext.stop ?? 0) > 0 ? 8 : 0) + (car.ext.dive ? 16 : 0) + (car.ext.swap ? 32 : 0);
