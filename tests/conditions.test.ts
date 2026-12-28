@@ -5,6 +5,7 @@ import config from '../config/street.json' with { type: 'json' };
 import { drawn, forecastRain, neutral, tiresHold, type RainReport, type StreetConditions } from '../rules/street/conditions/index.ts';
 import { drawRain, gripIn } from '../rules/street/conditions/rain.ts';
 import { street, type StreetCar, type StreetRace } from '../rules/street/index.ts';
+import { nextSession, type QualifyingLap } from '../rules/street/qualifying.ts';
 import { standInSetup } from '../src/viewer/standIn.ts';
 import { monaco } from '../tracks/index.ts';
 
@@ -177,4 +178,15 @@ describe('tire wear', () => {
     assert.ok(held(0) === 1 && held(1) === 1 - wear.loses && held(9) === held(wear.most));
     race.dispose();
   });
+});
+
+test('in a weekend only the race has them', () => {
+  const event = { seed: 1, laps: 2, entries: standInSetup(1, 2).entries, conditions: { rain: 'wet' as const } };
+  const laps: QualifyingLap[][] = [];
+  for (let session = nextSession(event, laps)!; session.kind !== 'race'; session = nextSession(event, laps)!) {
+    assert.ok(!('conditions' in session.setup));
+    laps.push(session.entries.map((entry) => ({ entry, time: 90 + entry })));
+  }
+  assert.deepEqual((nextSession(event, laps)!.setup as { conditions?: StreetConditions }).conditions, { rain: 'wet' });
+  assert.ok(!('conditions' in nextSession({ ...event, conditions: undefined }, laps)!.setup));
 });

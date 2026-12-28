@@ -165,6 +165,38 @@ What losing a lean and a driver's mistake do to a car (`rules/street/slides.ts`,
 - One box a team. The second car waits behind the first.
 - A car that brakes too late for its box is repaired where it stops, a few metres on.
 
+## Conditions
+
+Three things a race can be asked for in `setup.conditions` (or `conditions` in an `EventSetup`), each on its own: `yellows`, `rain` and `wear`. They live in `rules/street/conditions/`, their numbers in the block `conditions`. Left out, a race is exactly the one it would be without them, and a test holds that. What they draw comes from streams of their own, so the same seed keeps its grid, its plans and its form. Qualifying is always dry and without yellows. Measure them with `npm run drama -- --yellows --rain showers --wear`.
+
+**Full course yellow.** When a car stops on the track the marshals call one. When a nose or a tail breaks off they do so in `debris` of the cases: with 0.15 seven races in ten had a yellow. A car that stops in the pits needs none.
+
+| Numbers | What they do |
+|---|---|
+| `reacts`, `counts` | Seconds until it is called, and then seconds of warning before it holds |
+| `speed`, `slows` | The speed for everyone (13.9 m/s is Formula E's 50 km/h), and how hard they slow for it (m/s²). They come down during the warning, together. When they only slowed once it held, a queue in a corner was at 50 km/h while the cars behind it were still braking for the corner's own speed, and ran into it |
+| `lasts`, `ends` | How long it holds, and how long before the green it is announced. Another incident makes it longer |
+| `lastLaps` | None is called any more when the leader is in the last lap: a race is won at speed |
+| `greenBase`, `greenSpread` | How long a driver takes to react to the green. Good starters are quicker |
+| `holds`, `gives` | Nobody passes. A car that has come beside or past one that was ahead of it, up to `holds` metres, drives at `gives` of that car's speed until the order is right. Dives and leans under way are over |
+
+Gaps in metres stay about as they are, so a gap in seconds grows and nobody loses a lead. A lap under a yellow takes almost nothing from the battery, so everyone has more for the rest and lifts less. Going to the pits is allowed. Drivers don't reckon with the cheaper stop yet: `pits.ts` gets that with the Series rules. A safety car that bunches the field needs a change in the engine and comes later.
+
+**Rain.** `dry`, `showers`, `wet`, or `any`, which stays dry in `dryShare` of the races and is a shower in `showersShare` of the others. A shower comes and goes, or has just stopped at the start; a wet race never dries. The plan is drawn by share of the leader's race.
+
+| Numbers | What they do |
+|---|---|
+| `soak`, `dries` | The road gets wet in about `soak` seconds and takes `dries` seconds from soaked to dry |
+| `grip`, `steps` | The share of the dry grip for each amount of water, taken in steps. There is one tire for all weather, as in Formula E, so nobody has to stop. With 0.7 on a soaked road (now 0.76) there was far less passing |
+| `wheelspin` | How much likelier a poor start is on a wet road |
+| `maps` | The energy a lap takes is worked out for this many amounts of water, and mixed in between |
+| `lessEnergy` | A race that is wet all the way gets a smaller battery, by this share of what a wet lap saves. Corners are slower in the wet, so braking and pulling away take less. With a full battery nobody has to save, and then nobody passes. With 1 instead of 0.8, 7% of the cars ran dry. A shower takes nothing off: nobody knew |
+| `drift`, `reportEvery` | Teams get a forecast lap by lap. It is right about now, and up to `drift` too early or too late about later |
+
+A wet road makes a mistake turn into a spin more often: the engine does that under 0.8 of the grip.
+
+**Tire wear.** At 1 a set is worn out, which an average driver reaches at the flag, whatever the distance. A worn set takes `loses` of the speed in the corners. An attack wears it `attack` times as fast, saving `save` times, racing side by side or going for a pass `fights` times. A steady driver is easier on it (`consistency`), a wet road too (`wet`), and a slide leaves a `flatSpot`. Fresh tires in the box come with the Series rules.
+
 ## Walls
 
 There is no run-off: the road's edge is the wall, at Monaco because it is there, and at Tempelhof although the walls stand further out in places. Cars rarely touch it. It can change later without touching the rest of the rules.
