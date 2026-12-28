@@ -14,7 +14,7 @@
     "finale": 1.3, "finaleSpare": -0.25, "finaleLift": 0,
     "trainGap": 0.25, "trainRoom": 6.2, "closing": 0.15, "opens": 0.5, "chain": 0.3,
     "passFrom": 500, "passDrop": 28, "passSpare": 0, "spendAll": 0.1, "finaleUnder": 0.015, "yieldFrom": 10, "yieldBeside": 3, "yieldSpare": 0.025, "passLift": 0.3, "attackGap": 50,
-    "rolling": 0.2, "towSaving": 0.7, "towReach": 30, "towFor": 1, "towWide": 3, "form": 0.05, "callKeeps": 0.08, "keepFor": 2, "attackLift": 0.5, "owesLift": 0.6, "owesMost": 0.8, "owesSpare": -0.08, "attackAgain": 0.03, "regen": 0.6,
+    "rolling": 0.2, "towSaving": 0.7, "towReach": 30, "towFor": 1, "towWide": 3, "form": 0.05, "callKeeps": 0.08, "keepFor": 2, "attackLift": 0.5, "attackLast": 0, "attackFresh": 3, "attackFades": 0.5, "attackHeat": 0.1, "owesLift": 0.6, "owesMost": 0.8, "owesSpare": -0.08, "attackAgain": 0.03, "regen": 0.6,
     "zoneDrop": 6, "liftStep": 20, "leastLift": 50, "longestLift": 400, "liftFrom": 35, "liftFull": 55, "liftShare": 0.6, "liftAbove": 0.3, "opening": 12
   },
   "battle": { "alongside": 6, "across": 1.4, "room": 2.6, "tighter": 0.8, "nerve": 0.02, "cornerLeast": 0.85, "cornerMost": 1.15, "beaten": 3.6, "gaining": 0.5, "answerFor": 15, "answerFrom": 16, "pullOut": 0.75, "pullHold": 0.35, "flicks": 0.35 },
