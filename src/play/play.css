@@ -76,7 +76,8 @@ body.playing #map { bottom: 50px; }
 @media (max-width: 1100px), (max-height: 700px) {
   #pit-wall { right: 10px; width: 262px; top: 10px; gap: 6px; }
   #pit-wall .who { height: 30px; }
-  #pit-wall :is(.energy, .orders) button { height: 29px; }
+  #pit-wall :is(.energy, .orders) button { height: 29px; padding: 0 2px; font-size: 0.8rem; }
+  #pit-wall kbd { margin-left: 3px; }
 }
 @media (max-width: 700px) {
   /* Both cars side by side above the controls: thumbs reach them there. */

@@ -4,6 +4,9 @@ import type { EnergyCall } from '../../shared/street.ts';
 
 /** Race seconds a hip check that has been called waits for a car to come alongside. */
 export const LEAN_WAITS = 12;
+const DIVED = { gained: 'The dive got the place', cost: 'The dive went wrong', held: 'The dive gained nothing' };
+/** The same for one that never found its corner. */
+const NEVER_DIVED = { gained: 'Got past without the dive', cost: 'Lost out before it could dive', held: 'No chance came to dive' };
 /** Race seconds a word about what came of a call stays up. */
 const NOTE = 4;
 
@@ -44,26 +47,28 @@ export class CarCalls {
 
   /** The same order again takes it back: then the plan holds, or the driver decides. */
   setBox(value: 'in' | 'stay', now: number): void {
-    const was = this.box;
+    const { box: was, staysOut } = this;
     if (value !== was) this.box = value;
     else if (value === 'in') this.box = this.staysOut ? 'stay' : null;
     else {
       this.box = null;
       this.staysOut = false;
     }
-    this.order('box', this.box === null ? null : this.box === 'in', now, () => (this.box = was));
+    this.order('box', this.box === null ? null : this.box === 'in', now, () => Object.assign(this, { box: was, staysOut }));
   }
 
   /** Go for the car ahead. Once told, it can't be called off. */
   callDive(now: number): void {
     if (this.dive) return;
     this.dive = 'waits';
+    this.noteUntil = -1;
     this.order('dive', null, now, () => (this.dive = null));
   }
 
   /** Let the teammate past, or call that off. */
   toggleSwap(now: number): void {
     this.swapping = !this.swapping;
+    this.noteUntil = -1;
     // Calling it off is only refused when it is over already.
     this.order('swap', this.swapping, now, () => (this.swapping = false));
   }
@@ -74,9 +79,9 @@ export class CarCalls {
     if (event.type === 'pit-out') this.stopped(now);
     else if (event.type === 'dive') this.dive = 'goes';
     else if (event.type === 'dive-over') {
-      const went = this.dive === 'goes';
+      const words = this.dive === 'goes' ? DIVED : NEVER_DIVED;
       this.dive = null;
-      this.say(event.note === 'gained' ? 'The dive got the place' : !went ? 'No chance came to dive' : event.note === 'cost' ? 'The dive went wrong' : 'The dive gained nothing', now);
+      this.say(words[event.note as keyof typeof words], now);
     } else if (event.type === 'swap') this.swapping = true;
     else if (event.type === 'swap-over') {
       this.swapping = false;
@@ -87,6 +92,7 @@ export class CarCalls {
   /** Call the hip check, or call it off while it waits. */
   toggleLean(now: number): void {
     this.leanUntil = this.leaning ? -1 : now + LEAN_WAITS;
+    this.noteUntil = -1;
   }
 
   /** The rules said no to a call. Commands of other cars are passed over. */
@@ -98,7 +104,12 @@ export class CarCalls {
     this.sent.delete(own);
     // Nobody alongside yet: the call stands and is tried again.
     if (command.type === 'lean' && reason === 'nobody is alongside') return;
-    order.undo();
+    // A later order of the kind stands, or falls back to where this one started.
+    const later = [...this.sent].find(([{ type }]) => type === own.type)?.[1];
+    if (later) later.undo = order.undo;
+    else order.undo();
+    // Nothing left to call off: how it ended has been said.
+    if (command.type === 'swap' && !command.value) return;
     this.say(`${reason[0]!.toUpperCase()}${reason.slice(1)}`, now);
   }
 
@@ -127,8 +138,8 @@ export class CarCalls {
 
   /** A word about the last call, or ''. */
   words(now: number): string {
-    if (this.leaning) return 'Waiting for a car alongside';
     if (now <= this.noteUntil) return this.note;
+    if (this.leaning) return 'Waiting for a car alongside';
     if (this.dive) return this.dive === 'goes' ? 'Diving' : 'Looking for a corner to dive';
     return this.swapping ? 'Letting the teammate past' : '';
   }

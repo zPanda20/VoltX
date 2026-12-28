@@ -136,6 +136,66 @@ test('the same order about the pits again takes it back', () => {
   assert.equal(stays.box, null, 'the plan to stay out was dropped with it');
 });
 
+test('a dive that never went in is not called one', () => {
+  const over = (note: string, went: boolean) => {
+    const calls = new CarCalls(3, () => {});
+    calls.callDive(1);
+    if (went) calls.happened({ type: 'dive', t: 5, tick: 300, cars: [3, 4] }, 5);
+    calls.happened({ type: 'dive-over', t: 9, tick: 540, cars: [3, 4], note }, 9);
+    assert.equal(calls.dive, null);
+    return calls.words(9);
+  };
+  assert.deepEqual(['gained', 'cost', 'held'].map((note) => over(note, true)), ['The dive got the place', 'The dive went wrong', 'The dive gained nothing']);
+  assert.deepEqual(['gained', 'cost', 'held'].map((note) => over(note, false)), ['Got past without the dive', 'Lost out before it could dive', 'No chance came to dive']);
+});
+
+test('news about another call shows while a hip check waits', () => {
+  const calls = new CarCalls(3, () => {});
+  calls.toggleLean(1);
+  assert.equal(calls.words(1), 'Waiting for a car alongside');
+  calls.callDive(2);
+  calls.refused({ car: 3, type: 'dive', value: null }, 'nobody is close enough ahead', 2);
+  assert.equal(calls.words(3), 'Nobody is close enough ahead');
+  assert.equal(calls.words(8), 'Waiting for a car alongside');
+});
+
+test('several refused presses in one step leave what the rules hold', () => {
+  const sent: Command[] = [];
+  const refuse = (calls: CarCalls) => {
+    for (const command of sent.splice(0)) calls.refused(structuredClone(command), 'it is in the pits already', 5);
+  };
+  // Told in, and in the pits: Stay out twice.
+  const calls = new CarCalls(3, (command) => sent.push(command));
+  calls.setBox('in', 1);
+  sent.length = 0;
+  calls.update(2);
+  calls.setBox('stay', 5);
+  calls.setBox('stay', 5);
+  refuse(calls);
+  assert.equal(calls.box, 'in');
+  // Box twice without an order.
+  const none = new CarCalls(3, (command) => sent.push(command));
+  none.setBox('in', 5);
+  none.setBox('in', 5);
+  refuse(none);
+  assert.equal(none.box, null);
+  // The plan to stay out survives a refused release.
+  const stays = new CarCalls(3, (command) => sent.push(command), true);
+  sent.length = 0;
+  stays.update(2);
+  stays.setBox('stay', 5);
+  refuse(stays);
+  assert.equal(stays.box, 'stay');
+  stays.stopped(9);
+  assert.equal(stays.box, 'stay');
+  // One refused, a later one taken: the later one stands.
+  const mixed = new CarCalls(3, (command) => sent.push(command));
+  mixed.setBox('in', 5);
+  mixed.setBox('stay', 5);
+  mixed.refused(structuredClone(sent[0]!), 'no', 5);
+  assert.equal(mixed.box, 'stay');
+});
+
 test('a dive shows until the race says it is over, and what came of it', () => {
   const { live, calls, run, ext } = playing(9, 3, false, town);
   calls.callDive(live.simulated);
@@ -218,7 +278,12 @@ test('the words', () => {
 test('damage in words, and the stop as long as the rules make it', () => {
   assert.equal(damageWords(whole()), '');
   const parts = { ...whole(), nose: 1 as const, coverFL: 2 as const, tail: 2 as const };
-  assert.equal(damageWords(parts), 'Front left cover broken, tail broken, nose bent');
+  assert.equal(damageWords(parts), 'Tail and front left cover broken, nose bent');
   assert.equal(damageWords(parts, true).split(',')[0], 'Puncture');
+  const all = { nose: 2, coverFL: 2, coverFR: 2, coverRL: 2, coverRR: 2, tail: 2 } as const;
+  assert.equal(damageWords(all, true), 'Puncture, nose, tail and all covers broken');
+  assert.equal(damageWords({ ...all, coverRL: 1, coverRR: 1 }), 'Nose, tail and front covers broken, rear covers bent');
+  assert.equal(damageWords({ ...whole(), coverFL: 1, coverRR: 1 }), 'Two covers bent');
+  assert.equal(damageWords({ ...whole(), coverFR: 1, coverRR: 1 }), 'Right covers bent');
   for (const puncture of [false, true]) assert.equal(standsFor(parts, puncture), config.pit.stand + repairTime({ ext: { parts }, puncture } as never));
 });

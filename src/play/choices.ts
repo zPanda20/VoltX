@@ -50,11 +50,23 @@ export function planWords(over: number): string {
 }
 
 /** Shorter than the captions' words: the pit wall is narrow. */
-const SHORT: Record<Part, string> = { nose: 'nose', coverFL: 'front left cover', coverFR: 'front right cover', coverRL: 'rear left cover', coverRR: 'rear right cover', tail: 'tail' };
+const COVERS: Partial<Record<Part, string>> = { coverFL: 'front left', coverFR: 'front right', coverRL: 'rear left', coverRR: 'rear right' };
+
+/** Covers in as few words as say which: "front covers", "three covers". */
+function coverWords(covers: readonly Part[]): string {
+  if (covers.length < 2) return covers.map((part) => `${COVERS[part]} cover`).join();
+  if (covers.length > 2) return covers.length === 4 ? 'all covers' : 'three covers';
+  const side = ['front', 'rear', 'left', 'right'].find((word) => covers.every((part) => COVERS[part]!.includes(word)));
+  return `${side ?? 'two'} covers`;
+}
 
 /** What is wrong with the car, the worst first, or ''. `flat`: it has a puncture. */
 export function damageWords(parts: Parts, flat = false): string {
-  const at = (level: number, word: string) => PARTS.filter((part) => parts[part] === level).map((part) => `${SHORT[part]} ${word}`);
+  const at = (level: number, word: string): string[] => {
+    const hurt = PARTS.filter((part) => parts[part] === level);
+    const names = [...hurt.filter((part) => !COVERS[part]), coverWords(hurt.filter((part) => COVERS[part]))].filter(Boolean);
+    return names.length ? [`${names.join(', ').replace(/, (?=[^,]*$)/, ' and ')} ${word}`] : [];
+  };
   const words = [...(flat ? ['puncture'] : []), ...at(2, 'broken'), ...at(1, 'bent')].join(', ');
   return words && `${words[0]!.toUpperCase()}${words.slice(1)}`;
 }
