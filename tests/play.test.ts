@@ -54,6 +54,25 @@ test('a call reaches the car, and the last one counts', () => {
   assert.equal(calls.energy, 'hold');
 });
 
+test('how hard the driver races starts as planned and can be changed during the race', () => {
+  const sent: Command[] = [];
+  const calls = new CarCalls(3, (command) => sent.push(command), false, 'hard');
+  assert.equal(calls.aggression, 'hard');
+  calls.setAggression('hard', 1);
+  assert.equal(sent.length, 0, 'as it is already');
+  calls.setAggression('clean', 1);
+  assert.deepEqual(sent, [{ car: 3, type: 'aggression', value: 'clean' }]);
+  calls.refused({ ...sent[0]! }, 'it is out of the race', 1);
+  assert.equal(calls.aggression, 'hard');
+
+  const { live, calls: own, run } = playing(7);
+  const aggr = () => (live.race as Race<StreetCar, StreetRace>).cars[own.car]!.aggr;
+  const before = aggr();
+  own.setAggression('hard', live.simulated);
+  run(1);
+  assert.ok(aggr() > before && own.aggression === 'hard');
+});
+
 test('a call the rules refuse is taken back and explained', () => {
   const sent: Command[] = [];
   const calls = new CarCalls(3, (command) => sent.push(command));

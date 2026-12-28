@@ -23,9 +23,9 @@ export const ENERGY_PLANS: Choice<EnergyPlan>[] = [
   { value: 'late', label: 'Save first', hint: 'Sits in the tow in the first half, and attacks later.' },
 ];
 export const AGGRESSION: Choice<Aggression>[] = [
-  { value: 'clean', label: 'Clean', hint: 'Tries fewer passes, seldom leans on anyone, and makes fewer mistakes.' },
+  { value: 'clean', label: 'Clean', hint: 'Tries fewer passes, seldom dives or leans on anyone, and makes fewer mistakes.' },
   { value: 'balanced', label: 'Balanced', hint: "The driver's own way of racing." },
-  { value: 'hard', label: 'Elbows out', hint: 'Tries more passes, leans on others, and makes more mistakes.' },
+  { value: 'hard', label: 'Elbows out', hint: 'Tries more passes, dives and leans on others, and makes more mistakes and damage.' },
 ];
 export const REPAIRS: Choice<CarPlan['repairs']>[] = [
   { value: 'driver', label: 'Driver decides', hint: 'Comes in when the damage would cost more time than the stop.' },

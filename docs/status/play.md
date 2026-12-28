@@ -5,17 +5,16 @@ The player's side of a race, in `src/play/`: pick a team, set the plan for its t
 ## Done
 - **First screen** (`screens.ts`): one of the 12 teams or just watching, the track, and whether to see qualifying. The address keeps the choice: `?team=ashcombe`, or `?team=none` to watch. **Teams** in the controls comes back to it.
 - **Plan** before the race, once the grid is known: for each car how it spreads its battery (even, attack first, save first), how hard the driver races (clean, balanced, elbows out) and who decides about repairs. **A chart shows the battery plan** (`chart.ts`, Luke, 2026-12-28, after Parc Fermé's tire strategy): a bar for each lap with what it takes, the stretches of attack, even and save under it, and what is left. Each choice has the same as a thin strip, so the three can be compared.
-- **Pit wall** (`panel.ts`) on the right during the race: place, gaps ahead and behind, the same chart small, battery against the plan, the lap it runs empty on if it would, what is broken, and how long the car would stand in its box for it. Calls: save, stick to plan, attack; let past, box. Keys Q W E R T Y for the first car, A S D F G H for the second. A click on a car's name stays with it.
+- **Pit wall** (`panel.ts`) on the right during the race: place, gaps ahead and behind, the same chart small, battery against the plan, the lap it runs empty on if it would, what is broken, and how long the car would stand in its box for it. Calls: save, stick to plan, attack; let past, box; clean, balanced, elbows out. Keys Q to O for the first car, A to L for the second. A click on a car's name stays with it.
 - **The small chart:** solid bars are laps driven, faint ones what the present call makes of the rest, a white line on each what the plan gives it, red stripes laps without battery. With the mouse on another call it shows that one.
 - **Stay out** is only there while the driver wants to come in for repairs (`wouldStop`), and not when the plan already says never (Luke).
-- **No calls to dive or to lean on a car (Luke):** the player only says how aggressive the driver should be. Neither gets a caption, because both happen all the time. Say "elbows out" or "lean on", never the old hockey word for it.
+- **No calls to dive or to lean on a car (Luke):** the player only says how aggressive the driver should be, in the plan and live on the pit wall. The driver decides the rest. Neither gets a caption, because both happen all the time. Say "elbows out" or "lean on", never the old hockey word for it.
 - **Let past** is the swap: it belongs to the car in front, and pressing it again calls it off.
 - **Box** and **Stay out** pressed again are taken back: the plan holds, or the driver decides.
 - A call that is not made falls back to the plan and the driver. A refused one is taken back and says why.
 - The player's cars are marked in the tower and the results, and the director shows them a little more often.
 
 ## Next
-- The aggression level as a live call, and drivers who dive by themselves, more or less often by it. Needs the race rules.
 - Attack Mode and when to stop: with the Series rules, in milestone 4. Pit charging, tire and car swaps, and Attack Mode belong on the chart: marks at a lap, in the strip under the bars.
 
 ## Good to know

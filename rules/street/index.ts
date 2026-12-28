@@ -11,8 +11,8 @@ import config from '../../config/street.json' with { type: 'json' };
 import { battle, beside, findBattles, inLaneAhead, newBattling, pullOut, type Battling } from './battle.ts';
 import type { TimedRun } from './qualifying.ts';
 import { contact, packParts, partsSlow, slowed, whole, type Parts } from './damage.ts';
-import { canLeanOn, leanings, leanInto, startLeaning, type Leaning } from './lean.ts';
-import { aggressionOf, AGGRESSIONS, callDive, callSwap, comesBy, divedOn, dives, inTruce, lunges, makesWay, swaps, type Dive, type Swap } from './orders.ts';
+import { leanings, leanInto, type Leaning } from './lean.ts';
+import { aggressionOf, AGGRESSIONS, callSwap, comesBy, divedOn, dives, inTruce, lunges, makesWay, swaps, type Dive, type Swap } from './orders.ts';
 import { driveInPit, pitLoss, stops, wantsRepair } from './pits.ts';
 import { scrubbed, slideAlong, slides, type Sliding } from './slides.ts';
 import { attacksOn, driving, inFinale, lifts, mapEnergy, opening, toPassing, CALLS, PLANS, rolling, useEnergy, type EnergyCall, type EnergyMap, type EnergyPlan } from './energy.ts';
@@ -64,7 +64,7 @@ export interface StreetCar {
   calm: number;
   /** The live call about the pits, until its next stop. */
   told: 'box' | 'stay' | null;
-  /** Its team's orders: a dive on the car ahead, and to let the teammate past; and whom it has just let past, until when. */
+  /** The dive it is in, its team's order to let the teammate past, and whom it has just let past, until when. */
   dive: Dive | null;
   swap: Swap | null;
   truce: { car: number; until: number } | null;
@@ -130,7 +130,7 @@ const yields = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): boolean
 export const street: RulesPlugin<StreetCar, StreetRace> = {
   id: 'voltx-street',
   // Change this whenever the same race would come out differently.
-  version: '15',
+  version: '16',
   vehicle,
   surfaces: { asphalt },
   knobs,
@@ -187,7 +187,7 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
     race.event('pit-out', [car.idx], race.positionOf(car.idx) + 1);
   },
   /**
-   * Live calls: `energy` with save, hold or attack; `lean` on the car alongside; `dive` on the car ahead; `swap`: true to let
+   * Live calls: `energy` with save, hold or attack; `aggression` with clean, balanced or hard; `swap`: true to let
    * the teammate past, false to call that off; or `box`: true to come in, false to stay out in spite of the damage, null to let the driver decide.
    */
   command(race, car, { type, value }) {
@@ -199,13 +199,12 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
       car.ext.call = call;
       return true;
     }
-    if (type === 'lean') {
-      const other = canLeanOn(race, car, true);
-      if (!other) return 'nobody is alongside';
-      startLeaning(race, car, other);
+    if (type === 'aggression') {
+      const asked = AGGRESSIONS.find((a) => a === value);
+      if (!asked) return 'clean, balanced or hard';
+      car.aggr = aggressionOf(car.entry.driver.ratings.aggression, asked);
       return true;
     }
-    if (type === 'dive') return callDive(race, car);
     if (type === 'swap') return callSwap(race, car, value);
     if (type === 'box') {
       if (car.path === 'pit') return 'it is in the pits already';
@@ -231,9 +230,8 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
       if (other.state === 'drive' && !other.ext.empty && other.progress - car.progress > config.vehicle.length / 2) car.passSide = 0;
     }
     // A dive is on the brakes later than the corner asks for.
-    // Up the inside it holds that speed round the corner, if it sticks, and the other has to give it room.
+    // Up the inside it holds that speed round the corner, if it sticks. The other gives it room by rolling (below).
     if (lunges(car)) target.v *= (1 + config.dive.later) / Math.min(1, car.ext.battle.corner);
-    else if (divedOn(race, car)) target.v *= 1 - config.dive.gives;
     // What the corner ahead allows. The rules only ever take off the power: nothing below slows a car harder than rolling does.
     const allowed = target.v;
     // The car it queues behind is the next one in its own lane: one in another lane is a car to race.
@@ -282,6 +280,6 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
 /** A car that is racing on the lap: only then do rolling and attacking mean anything. */
 const racing = (car: Car<StreetCar>): boolean => car.path === 'main' && !car.finished && car.state === 'drive';
 
-/** The `doing` channel: one bit each for rolling into a corner, going for a pass, leaning on a car, standing in the box, told to dive, and told to let its teammate past. */
+/** The `doing` channel: one bit each for rolling into a corner, going for a pass, leaning on a car, standing in the box, diving, and told to let its teammate past. */
 const doing = (car: Car<StreetCar>): number =>
   (racing(car) && car.ext.rolled >= 0.25 ? 1 : 0) + (racing(car) && car.ext.attacks ? 2 : 0) + (car.ext.leaning ? 4 : 0) + (car.path === 'pit' && (car.ext.stop ?? 0) > 0 ? 8 : 0) + (car.ext.dive ? 16 : 0) + (car.ext.swap ? 32 : 0);
