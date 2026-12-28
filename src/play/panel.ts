@@ -3,7 +3,7 @@ import { FLAG, sampleCar, type Entry, type Race, type RaceEvent, type Standing }
 import config from '../../config/street.json' with { type: 'json' };
 import { makeOf } from '../../data/makes.ts';
 import type { StreetCar, StreetRace } from '../../rules/street/index.ts';
-import { batteries, CALLS, forecast, planLaps, stopOf, tankOf, workDone, wouldStop, type EnergyCall, type SeriesSwitches } from '../../shared/street.ts';
+import { batteries, CALLS, forecast, planLaps, stopOf, tankOf, workDone, cheapNow, wouldStop, type EnergyCall, type SeriesSwitches } from '../../shared/street.ts';
 import { esc, plate, setClass, setText, teamBar } from '../race/graphics/dom.ts';
 import type { LiveRace } from '../race/live.ts';
 import { forecastWords, weatherAt } from '../race/conditions.ts';
@@ -161,7 +161,7 @@ export class PitWall {
       setText(part('damage'), over ? '' : damageWords(row.damage, flat));
       const { due, open, last, waits } = this.compulsory(car);
       const what = this.series.carSwap ? 'Swap car' : 'Charge';
-      setText(part('stop'), open && !over ? what : (row.hurt || flat) && !over ? `Box ${standsFor(row.damage, flat)} s` : 'Box');
+      setText(part('stop'), open && !over ? what : (row.hurt || flat) && !over ? `Box ${standsFor(row.damage, flat, wear !== undefined)} s` : 'Box');
       if (due) calls.stopDue(now);
       if (this.series.attackMode) this.showMode(line, over, box);
 
@@ -179,7 +179,7 @@ export class PitWall {
         if (k !== MODE) button.disabled = over || (k === STAY && !asks);
       });
       const doing = doingWords(row);
-      setText(part('note'), over ? '' : (calls.box === 'in' && waits) || calls.words(now) || stopping || (asks ? (calls.box === 'stay' ? 'Staying out with the damage' : 'Wants to pit for repairs') : '') || (doing === 'Battery' || doing.startsWith('Call:') ? '' : doing));
+      setText(part('note'), over ? '' : (calls.box === 'in' && waits) || calls.words(now) || stopping || (asks ? (row.hurt || flat ? (calls.box === 'stay' ? 'Staying out with the damage' : 'Wants to pit for repairs') : calls.box === 'stay' ? 'Staying out on old tires' : 'Wants to pit for new tires') : '') || (doing === 'Battery' || doing.startsWith('Call:') ? '' : doing));
       setClass(box, 'followed', car === followed);
     }
   }
@@ -232,7 +232,7 @@ export class PitWall {
     setClass(words, 'short', dry !== null || ext.empty);
   }
 
-  /** The compulsory stop: is it to be made this lap by the plan, can it be made this lap, and is this the last chance? */
+  /** The compulsory stop: is it to be made this lap, by the plan or because a yellow makes it cheap, can it be made this lap, and is this the last chance? */
   private compulsory(car: number): { due: boolean; open: boolean; last: boolean; waits: string } {
     const race = this.live.race as Race<StreetCar, StreetRace>;
     const window = race.state.series?.stop;
@@ -241,7 +241,7 @@ export class PitWall {
     const open = !!window && !!stop && stop.made === null && lap >= window.from;
     // Called in too early, it waits for the first lap on which the stop counts. A repair that pays doesn't.
     const early = !!window && stop?.made === null && lap < window.from && !this.wantsIn(car);
-    return { due: open && lap >= stop.at, open, last: !!window && lap >= window.to, waits: early ? `Comes in on lap ${window.from}` : '' };
+    return { due: open && (lap >= stop.at || cheapNow(race, race.cars[car]!)), open, last: !!window && lap >= window.to, waits: early ? `Comes in on lap ${window.from}` : '' };
   }
 
   /** How much Attack Mode is left, or how long this one still lasts. */

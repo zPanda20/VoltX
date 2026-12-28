@@ -20,7 +20,7 @@ import { callMode, crossing, extraPower, throughZone } from './series/attackMode
 import { series, startSeries, switchesOf, type SeriesCar, type SeriesRace } from './series/index.ts';
 import { intoPits, unserved } from './series/stops.ts';
 import { scrubbed, slideAlong, slides, type Sliding } from './slides.ts';
-import { attacksOn, driving, inFinale, lifts, mapEnergy, opening, toPassing, CALLS, PLANS, rolling, useEnergy, type EnergyCall, type EnergyMap, type EnergyPlan } from './energy.ts';
+import { attacksOn, driving, inFinale, lifts, mapEnergy, opening, toPassing, CALLS, PLANS, rolling, secondsFor, useEnergy, type EnergyCall, type EnergyMap, type EnergyPlan } from './energy.ts';
 
 const { vehicle, asphalt, knobs, paceSpread } = config;
 
@@ -93,6 +93,8 @@ export interface StreetRace {
   series?: SeriesRace;
   /** Yellows and rain, when they are on. */
   conditions?: ConditionsState;
+  /** With yellows: seconds a lap takes on paper. */
+  lapTime?: number;
 }
 
 /** What a driver must have over its plan to go for a pass: little in the finale, when everyone races with what is left. */
@@ -146,7 +148,7 @@ const yields = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): boolean
 export const street: RulesPlugin<StreetCar, StreetRace> = {
   id: 'voltx-street',
   // Change this whenever the same race would come out differently.
-  version: '20',
+  version: '21',
   vehicle,
   surfaces: { asphalt },
   knobs,
@@ -182,6 +184,7 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
     if (!race.state.energy) {
       race.state.energy = mapEnergy(race.cars[0]!.lines.lines.main!, race.setup.laps);
       race.state.pitLoss = pitLoss(race, race.cars[0]!);
+      if (race.state.conditions?.yellow) race.state.lapTime = secondsFor(race.cars[0]!.lines.lines.main!, race.state.energy.zones, 0);
       startSeries(race);
     }
     runConditions(race);
