@@ -98,8 +98,8 @@ export function staysOut(race: R, car: C): void {
   if (stopDue(car) && stop && car.lap >= stop.at) stop.at = Math.min(race.state.series!.stop!.to, car.lap + 1);
 }
 
-/** Share of the battery that a lap takes at the very least. */
-const needsForLap = ({ shares, lap, battery }: EnergyMap, car: C): number => ((shares.at(-1)! * lap) / battery) * car.ext.uses;
+/** Share of the battery that a lap takes at the very least, and `enough` times that: nobody has a clear road for a whole lap. */
+const needsForLap = ({ shares, lap, battery }: EnergyMap, car: C): number => ((shares.at(-1)! * lap) / battery) * car.ext.uses * carSwap.enough;
 
 /** Into the pit lane, for whatever reason: within the window it makes its stop there too. */
 export function intoPits(race: R, car: C): void {
