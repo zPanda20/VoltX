@@ -68,7 +68,7 @@ The code is `rules/street/orders.ts`.
 
 Attack Mode, pit boost and car swaps, in `rules/street/series/`. Each is a switch in the race's setup: `series: { attackMode, pitBoost, carSwap }`. All are off when left out, and then a race is exactly the race without them: no extra draw, no extra state. Pit boost and car swaps together are refused. The numbers are in `series` of the config.
 
-**The leader rolls longer.** With any of the three on, a driver with clean air ahead rolls for up to `leader.rolls` of the road to a corner (`energy.liftShare` without them), unless it has more than `most` to spare. It wants to save there anyway (`ease`), but `liftShare` stopped it, so a leader could drive away while the others fought over the zone. At Tempelhof with Attack Mode it takes the cars within 5 s of the leader at half distance from 4.9 to 6.6 (16 races). Less extra power (30 kW), a shorter boost, or none for the leader did not.
+**The leader holds the field together.** With any of the three on, a driver with clean air ahead goes on saving (`ease`) until it has `leader.spare` over its plan, and rolls for up to `leader.rolls` of the road to a corner. Without them those are `most` (0.1) and `liftShare` (0.6). A leader who eases off is soon 0.1 over its plan; then it drove its own pace while the others fought over the zone, and got away. At Tempelhof with Attack Mode about 4 cars were within 5 s of the leader at half distance. With longer rolling alone it was 5, with both it is 8 (24 races each). Less extra power (30 kW), a shorter boost, or none for the leader did not help.
 
 **Attack Mode**
 
