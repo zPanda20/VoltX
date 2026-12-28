@@ -13,6 +13,7 @@ import { newYellows, watch, type YellowState } from './yellow.ts';
 
 export { drivesUnderYellow, neutral, pitsUnderYellow, stopUnderYellow, underYellow, type Yellow } from './yellow.ts';
 export { forecastRain, RAINS, type RainCall, type RainReport } from './rain.ts';
+export { bentHubs, knockHub, punctureChance, WHEELS, type Wheel } from './punctures.ts';
 export { changeTime, tiresHold } from './wear.ts';
 
 const { rain } = config.conditions;
@@ -25,7 +26,7 @@ export interface StreetConditions {
   safetyCar?: boolean;
   /** `any` leaves it to the seed. */
   rain?: RainCall;
-  /** Tires wear, and hold less in the corners as they do. */
+  /** Tires wear, hold less in the corners as they do, and can puncture. */
   wear?: boolean;
 }
 

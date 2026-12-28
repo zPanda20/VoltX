@@ -1,5 +1,5 @@
 /** The pit wall: both cars of the player's team during the race, with their live calls. */
-import { FLAG, sampleCar, type Entry, type Race, type RaceEvent, type Standing } from 'race-manager-3d-engine';
+import { sampleCar, type Entry, type Race, type RaceEvent, type Standing } from 'race-manager-3d-engine';
 import config from '../../config/street.json' with { type: 'json' };
 import { makeOf } from '../../data/makes.ts';
 import type { StreetCar, StreetRace } from '../../rules/street/index.ts';
@@ -10,7 +10,7 @@ import { forecastWords, weatherAt } from '../race/conditions.ts';
 import { doingWords, type TowerRow } from '../race/rows.ts';
 import { BatteryUse, CarCalls, lastsLonger } from './calls.ts';
 import { dryLap, phases, phaseWords, raceBars, raceChart, type Mark } from './chart.ts';
-import { AGGRESSION, CALL_WORDS, damageWords, decidesAt, modesAhead, planWords, SERIES, standsFor, type CarPlan } from './choices.ts';
+import { AGGRESSION, CALL_WORDS, damageWords, decidesAt, modesAhead, planWords, SERIES, standsFor, tireWords, inDanger, type CarPlan } from './choices.ts';
 import './play.css';
 
 /** Keys for the first and the second car, by their place on the keyboard: save, stick to plan, attack, let past, box, stay out, and how hard to race: clean, balanced, elbows out. The last one is Attack Mode. */
@@ -148,20 +148,20 @@ export class PitWall {
 
       const racing = !over && t > view.startTime;
       setText(part('near'), racing && !row.inPit ? this.neighbours(order, at) : '');
-      const { progress, flags } = sampleCar(view, t, car);
+      const { progress } = sampleCar(view, t, car);
       const laps = progress / this.lapLength;
-      const flat = (flags & FLAG.puncture) > 0;
+      const { flat, hubs } = row;
       line.use.update(row.energy, laps);
       this.lookAhead(line, row.energy, laps, racing, t);
 
       const { wear } = (this.live.race as Race<StreetCar, StreetRace>).cars[car]!.ext;
-      setText(part('tires'), wear === undefined || over ? '' : wear < 1 ? `Tires ${Math.round((1 - wear) * 100)}%` : 'Tires worn out');
-      setClass(part('tires'), 'short', (wear ?? 0) > 0.9);
+      setText(part('tires'), wear === undefined || over ? '' : tireWords(wear));
+      setClass(part('tires'), 'short', inDanger(wear ?? 0));
 
-      setText(part('damage'), over ? '' : damageWords(row.damage, flat));
+      setText(part('damage'), over ? '' : damageWords(row.damage, flat, hubs));
       const { due, open, last, waits } = this.compulsory(car);
       const what = this.series.carSwap ? 'Swap car' : 'Charge';
-      setText(part('stop'), open && !over ? what : (row.hurt || flat) && !over ? `Box ${standsFor(row.damage, flat, wear !== undefined)} s` : 'Box');
+      setText(part('stop'), open && !over ? what : row.hurt && !over ? `Box ${standsFor(row.damage, flat, wear !== undefined, hubs.length)} s` : 'Box');
       if (due) calls.stopDue(now);
       if (this.series.attackMode) this.showMode(line, over, box);
 
@@ -179,7 +179,7 @@ export class PitWall {
         if (k !== MODE) button.disabled = over || (k === STAY && !asks);
       });
       const doing = doingWords(row);
-      setText(part('note'), over ? '' : (calls.box === 'in' && waits) || calls.words(now) || stopping || (asks ? (row.hurt || flat ? (calls.box === 'stay' ? 'Staying out with the damage' : 'Wants to pit for repairs') : calls.box === 'stay' ? 'Staying out on old tires' : 'Wants to pit for new tires') : '') || (doing === 'Battery' || doing.startsWith('Call:') ? '' : doing));
+      setText(part('note'), over ? '' : (calls.box === 'in' && waits) || calls.words(now) || stopping || (asks ? (row.hurt ? (calls.box === 'stay' ? 'Staying out with the damage' : 'Wants to pit for repairs') : calls.box === 'stay' ? 'Staying out on old tires' : 'Wants to pit for new tires') : '') || (doing === 'Battery' || doing.startsWith('Call:') ? '' : doing));
       setClass(box, 'followed', car === followed);
     }
   }

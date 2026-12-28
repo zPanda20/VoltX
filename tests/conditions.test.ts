@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { before, describe, test } from 'node:test';
 import { createRace, createRaceContext, initPhysics, raceChecksum, raceRecord, replayRace, step, Track, type Car, type Race, type RaceContext, type RaceEvent } from 'race-manager-3d-engine';
 import config from '../config/street.json' with { type: 'json' };
-import { drawn, forecastRain, neutral, tiresHold, type RainReport, type StreetConditions } from '../rules/street/conditions/index.ts';
+import { drawn, forecastRain, neutral, punctureChance, tiresHold, type RainReport, type StreetConditions } from '../rules/street/conditions/index.ts';
 import { drawRain, gripIn } from '../rules/street/conditions/rain.ts';
-import { whole } from '../rules/street/damage.ts';
+import { riskPuncture } from '../rules/street/conditions/punctures.ts';
+import { breakPart, repairTime, whole } from '../rules/street/damage.ts';
 import { cheapNow, choice, wouldStop } from '../rules/street/pits.ts';
 import { street, type StreetCar, type StreetRace } from '../rules/street/index.ts';
 import { nextSession, type QualifyingLap } from '../rules/street/qualifying.ts';
@@ -19,7 +20,7 @@ before(async () => {
   ctx = createRaceContext(new Track(monaco), street);
 });
 
-const { yellow, safety, rain, wear } = config.conditions;
+const { yellow, safety, rain, wear, punctures } = config.conditions;
 const start = (seed: number, laps: number, conditions?: StreetConditions, on = ctx): StreetRun =>
   createRace(on, { ...standInSetup(seed, laps), ...(conditions && { conditions }) }, { frames: 'none' });
 /** Drive until `done`, or to the end. `each` sees every step. */
@@ -342,6 +343,71 @@ describe('tire wear', () => {
     assert.equal(tiresHold({ ext: {} } as StreetRun['cars'][0]), 1);
     assert.ok(held(0) === 1 && held(1) === 1 - wear.loses && held(9) === held(wear.most));
     race.dispose();
+  });
+});
+
+describe('punctures', () => {
+  type C = StreetRun['cars'][0];
+  /** The share of sets that go flat over this stretch of their life, in the rules' own steps. */
+  function flats(from: number, to: number, hubs = 0): number {
+    let [flat, sets] = [0, 0];
+    for (let seed = 1; seed <= 60; seed++)
+      for (let idx = 0; idx < 24; idx++) {
+        const car = { idx, puncture: false, path: 'main', ext: { wear: from, risk: 0, hubs, stops: 0 } } as unknown as C;
+        const race = { setup: { seed }, fail: (c: C) => (c.puncture = true) } as unknown as StreetRun;
+        const steps = 100;
+        for (let i = 0; i < steps; i++) {
+          car.ext.wear! += (to - from) / steps;
+          riskPuncture(race, car, (to - from) / steps);
+        }
+        sets++;
+        if (car.puncture) flat++;
+      }
+    return flat / sets;
+  }
+
+  test('they start before a tire is worn out, and grow with the wear and with a bent hub', () => {
+    const [fresh, middle, old, over] = [flats(0, punctures.from), flats(punctures.from, 0.8), flats(0.8, 1), flats(1, 1.2)];
+    assert.ok(fresh > 0, 'bad luck happens on fresh tires too');
+    // As much of the race each time.
+    assert.ok(fresh / 3 < middle && middle < old && old < over, `${fresh / 3}, ${middle}, ${old}, ${over}`);
+    assert.ok(flats(0.6, 1, 1) > 2 * flats(0.6, 1), 'a bent hub');
+  });
+
+  test('what drivers reckon with is what happens', () => {
+    for (const [from, to, hubs] of [[0, 1, 0], [0.5, 1, 0], [0.8, 1.2, 0], [0.3, 1, 2]] as const) {
+      const [sum, real] = [punctureChance(from, hubs, to - from), flats(from, to, hubs)];
+      assert.ok(Math.abs(sum - real) < 0.03, `from ${from} to ${to}, hubs ${hubs}: ${sum} against ${real}`);
+    }
+  });
+
+  test('knocks on a wheel cover bend some hubs, only where tires wear, and a stop puts it all right', () => {
+    const race = start(4, 4, { wear: true });
+    drive(race, (r) => r.t > 30);
+    let events = 0;
+    for (const car of race.cars) {
+      breakPart(race, car, 'nose', 2);
+      assert.ok(!car.ext.hubs, 'not from a knock on the nose');
+      breakPart(race, car, 'coverRR', 2);
+      if (car.ext.hubs) events++;
+    }
+    assert.ok(events > 12 && events < 24, `${events} of 24`);
+    const car = race.cars.find((c) => c.ext.hubs && c.path === 'main' && race.racing(c))!;
+    assert.equal(car.ext.hubs as number, 0b1000);
+    const whole2 = { ...car, ext: { ...car.ext, hubs: 0 as number } } as C;
+    assert.equal(repairTime(car) - repairTime(whole2), config.damage.hub);
+    // A hub makes staying out dearer.
+    assert.ok(choice(race, car).stay > choice(race, whole2).stay);
+    step(race, [{ car: car.idx, type: 'box', value: true }]);
+    drive(race, () => car.ext.stops === 1);
+    assert.ok(car.ext.stops === 1 && !(car.ext.hubs as number) && car.ext.risk! < 0.001 && !car.puncture);
+    race.dispose();
+
+    const without = start(4, 2);
+    step(without);
+    for (const c of without.cars) breakPart(without, c, 'coverRR', 2);
+    assert.ok(without.cars.every((c) => !('hubs' in c.ext) && !('risk' in c.ext)));
+    without.dispose();
   });
 });
 

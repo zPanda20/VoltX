@@ -1,6 +1,6 @@
 /** What a team decides before the race, and the words for it. No page, so the tests can read it. */
 import config from '../../config/street.json' with { type: 'json' };
-import { PARTS, type Aggression, type EnergyCall, type EnergyPlan, type ModeZone, type Part, type Parts, type SeriesSwitches, type StreetCalls, type Timing } from '../../shared/street.ts';
+import { PARTS, type Aggression, type EnergyCall, type EnergyPlan, type ModeZone, type Part, type Parts, type SeriesSwitches, type StreetCalls, type Timing, type Wheel } from '../../shared/street.ts';
 
 export interface CarPlan {
   energy: EnergyPlan;
@@ -122,20 +122,25 @@ function coverWords(covers: readonly Part[]): string {
   return `${side ?? 'two'} covers`;
 }
 
-/** What is wrong with the car, the worst first, or ''. `flat`: it has a puncture. */
-export function damageWords(parts: Parts, flat = false): string {
+/** What is left of the tires, and from when on they can puncture. */
+export const tireWords = (wear: number): string => (wear >= 1 ? 'Tires worn out' : `Tires ${Math.round((1 - wear) * 100)}%`) + (inDanger(wear) ? ', puncture risk' : '');
+/** Old enough that the danger of a puncture grows. */
+export const inDanger = (wear: number): boolean => wear > config.conditions.punctures.from;
+
+/** What is wrong with the car, the worst first, or ''. `flat`: it has a puncture. `hubs`: the wheels whose hub is bent. */
+export function damageWords(parts: Parts, flat = false, hubs: readonly Wheel[] = []): string {
   const at = (level: number, word: string): string[] => {
     const hurt = PARTS.filter((part) => parts[part] === level);
     const names = [...hurt.filter((part) => !COVERS[part]), coverWords(hurt.filter((part) => COVERS[part]))].filter(Boolean);
     return names.length ? [`${names.join(', ').replace(/, (?=[^,]*$)/, ' and ')} ${word}`] : [];
   };
-  const words = [...(flat ? ['puncture'] : []), ...at(2, 'broken'), ...at(1, 'bent')].join(', ');
+  const words = [...(flat ? ['puncture'] : []), ...at(2, 'broken'), ...(hubs.length ? [hubs.length > 1 ? `${hubs.length} wheel hubs bent` : `${COVERS[`cover${hubs[0]!}`]} wheel hub bent`] : []), ...at(1, 'bent')].join(', ');
   return words && `${words[0]!.toUpperCase()}${words.slice(1)}`;
 }
 
-/** Seconds the car would stand in its box: what the rules count for the parts and a puncture, and at least a change of tires where they wear (`wears`). */
-export function standsFor(parts: Parts, flat = false, wears = false): number {
-  const { repair, tire } = config.damage;
-  const repairs = PARTS.reduce((sum, part) => sum + (parts[part] ? repair[part === 'nose' || part === 'tail' ? part : 'cover'][parts[part] - 1]! : 0), flat ? tire : 0);
+/** Seconds the car would stand in its box: what the rules count for the parts, a puncture and bent hubs, and at least a change of tires where they wear (`wears`). */
+export function standsFor(parts: Parts, flat = false, wears = false, hubs = 0): number {
+  const { repair, tire, hub } = config.damage;
+  const repairs = PARTS.reduce((sum, part) => sum + (parts[part] ? repair[part === 'nose' || part === 'tail' ? part : 'cover'][parts[part] - 1]! : 0), (flat ? tire : 0) + hub * hubs);
   return config.pit.stand + Math.max(repairs, wears ? config.conditions.wear.change : 0);
 }

@@ -4,12 +4,13 @@
  */
 import { defaultContact, type Car, type ContactInfo, type Race } from 'race-manager-3d-engine';
 import config from '../../config/street.json' with { type: 'json' };
+import { bentHubs, knockHub, type Wheel } from './conditions/index.ts';
 import type { StreetCar, StreetRace } from './index.ts';
 import { isLeaning, seenFrom } from './lean.ts';
 
 const { vehicle, damage: numbers } = config;
 /** The engine's own number for a car with a puncture (healthFactor). */
-const PUNCTURE = 0.16;
+export const PUNCTURE = 0.16;
 
 /** In the order of the bits in the `damage` channel. Every chassis has these parts; what they look like is its own. */
 export const PARTS = ['nose', 'coverFL', 'coverFR', 'coverRL', 'coverRR', 'tail'] as const;
@@ -31,18 +32,22 @@ export const partsSlow = (parts: Parts): number => PARTS.reduce((sum, part) => s
 /** The same with a puncture, which the engine takes off the speed by itself. */
 export const slowed = (car: C): number => 1 - (1 - partsSlow(car.ext.parts)) * (car.puncture ? 1 - PUNCTURE : 1);
 
-/** Seconds in the box to put it all right, with a new tire for a puncture. */
+/** Seconds in the box to put it all right, with a new tire for a puncture and new hubs for bent ones. */
 export const repairTime = (car: C): number =>
-  PARTS.reduce((sum, part) => sum + (car.ext.parts[part] ? numbers.repair[kindOf(part)][car.ext.parts[part] - 1]! : 0), car.puncture ? numbers.tire : 0);
+  PARTS.reduce((sum, part) => sum + (car.ext.parts[part] ? numbers.repair[kindOf(part)][car.ext.parts[part] - 1]! : 0), (car.puncture ? numbers.tire : 0) + numbers.hub * bentHubs(car.ext.hubs ?? 0).length);
 
 export const brokenness = (car: C): number => PARTS.reduce((sum, part) => sum + car.ext.parts[part], 0);
 
 const BITS = [1, 4, 16, 64, 256, 1024];
-/** Two bits per part, the first part lowest. A frame's numbers hold this exactly. */
-export const packParts = (parts: Parts): number => PARTS.reduce((sum, part, i) => sum + parts[part] * BITS[i]!, 0);
+/** Where the bent hubs begin, above the parts. */
+export const HUBS = 4096;
+/** Two bits per part, the first part lowest, then one for each bent hub. A frame's numbers hold this exactly. */
+export const packParts = (parts: Parts, hubs = 0): number => PARTS.reduce((sum, part, i) => sum + parts[part] * BITS[i]!, hubs * HUBS);
 
 export function breakPart(race: R, car: C, part: Part, by: Level): void {
   const level = Math.min(2, car.ext.parts[part] + by) as Level;
+  // The wheel is right behind its cover, also when that has gone already.
+  if (part.startsWith('cover')) knockHub(race, car, part.slice(5) as Wheel, level);
   if (level === car.ext.parts[part]) return;
   car.ext.parts[part] = level;
   race.event('damage', [car.idx], level, part);

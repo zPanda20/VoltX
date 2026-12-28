@@ -63,6 +63,9 @@ export function captionFor(event: RaceEvent, drivers: readonly DriverDef[], laps
     case 'damage':
       // A bent part shows on the car and in the tower. Only one that comes off gets words.
       return event.value === 2 ? one(6, 'alert', 'Damage', `${name(0)} loses the ${partWords(event.note ?? '')}`) : null;
+    // Nothing on the car shows it, and it may cost a tire.
+    case 'hub':
+      return one(6, 'alert', 'Damage', `${name(0)} bends a wheel hub`);
     // The yellow itself stands under the header for as long as it is out.
     case 'yellow':
       return event.note === 'debris' ? one(9, 'warn', 'Yellow flag', `Debris from ${name(0)}`) : one(9, 'warn', 'Yellow flag', `${name(0)} has stopped`);

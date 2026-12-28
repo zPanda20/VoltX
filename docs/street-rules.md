@@ -175,7 +175,7 @@ What losing a lean and a driver's mistake do to a car (`rules/street/slides.ts`,
 
 - Rubbing side by side costs a little time and breaks nothing. A hard hit bends a part or breaks it off: from `bends`, `breaks` and `retires` m/s of force. The car that runs into the other takes the full force, the other `victim` of it, and wheel covers only `side` of it.
 - Six parts: `nose`, `coverFL`, `coverFR`, `coverRL`, `coverRR`, `tail`. Each is whole, bent or broken off, and slows the car (`slows`) until it is repaired. `tail` is the whole back: wing, fins or bridge, whatever the chassis has.
-- For the picture, the channel `damage` holds two bits a part in that order, the nose lowest. The event `damage` names the part and its new level.
+- For the picture, the channel `damage` holds two bits a part in that order, the nose lowest, and above them one bit for each bent wheel hub. The event `damage` names the part and its new level.
 
 | | Bent: speed lost, repair | Broken off: speed lost, repair |
 |---|---|---|
@@ -183,6 +183,7 @@ What losing a lean and a driver's mistake do to a car (`rules/street/slides.ts`,
 | Wheel cover | 0.8%, 2 s | 2.5%, 4 s |
 | Tail | 1.5%, 5 s | 6.5%, 10 s |
 | Puncture | | 16%, 3 s (`tire`) |
+| Wheel hub (only with tire wear on) | nothing, 4 s (`hub`), and a likelier puncture | |
 
 ## Repairs in the pits
 
@@ -239,6 +240,22 @@ A wet road makes a mistake turn into a spin more often: the engine does that und
 **Tire wear.** At 1 a set is worn out, which an average driver reaches at the flag, whatever the distance. A worn set takes `loses` of the speed in the corners. An attack wears it `attack` times as fast, saving `save` times, racing side by side or going for a pass `fights` times. A steady driver is easier on it (`consistency`), a wet road too (`wet`), and a slide leaves a `flatSpot`.
 
 **Fresh tires.** Every stop puts on a new set: for repairs, for a charge, or with the second car. It takes `change` seconds at least, and the car is mended or charged meanwhile, so a charge takes no longer for it. Drivers count the tires in when they decide about a stop (`choice` in `pits.ts`): both sets wear alike from there on, so the old ones stay behind by what they are worn now. On its own that is up to a second and a half a lap, hardly ever worth a stop while the others race (at eight laps; the longer the race, the more a new set brings).
+
+**Punctures.** With tire wear on, tires can go flat (Luke: the danger starts before a tire is worn out, some of it is bad luck, and a bent wheel hub adds to it). It is in `punctures.ts`. The numbers are Claude's.
+
+| Numbers | What they do |
+|---|---|
+| `luck` | The danger over a whole race on tires that stay fresh |
+| `from`, `worn` | From this wear on, danger is added, and it grows with the square of the wear: at 1 it is `worn` over a whole race, at 1.3 three times that |
+| `hub` | Each bent hub adds this many times the danger |
+| `bends` | The chance that a knock which bends a wheel cover, or breaks it off, bends the hub behind it too |
+
+- An average set, worn out at the flag, has a chance of 7% to go flat, one driven hard that gets to 1.3 has 21%. With a bent hub from half distance on, an average set has 32%.
+- Like the wear it goes by share of the race, so a race has about as many over 8 laps as over 20. Over 20 laps the danger starts to grow about lap 12.
+- The luck of a set is drawn when it goes on (`drawn`, by car and stop). The same driving always ends the same, and nothing is drawn from `race.rng`.
+- A puncture is the engine's: 16% of the speed, repaired in the box. The engine's own, from hits and at random, are still there, also with tire wear off.
+- A bent hub costs no speed and takes `damage.hub` seconds in the box. It is made only with tire wear on: without it a hub would do nothing.
+- When drivers decide about a stop they count what a bent hub adds to the danger, times what a puncture costs (`punctureCosts` in `pits.ts`). The danger of worn tires is left to them as a risk. When they counted it too, more of them stopped, and at 20 laps one car fewer was within 5 s of the leader at half distance (Seoul, 96 races: 5.8 to 4.8).
 
 **Stops under a yellow.** `stopUnderYellow` in `yellow.ts` says what a stop costs a driver who comes to the pits now. Raced in 71 pairs at Monaco, Tempelhof and Bern: the same race with and without a stop, by a car that was 300 to 450 m from the pits when the marshals called.
 

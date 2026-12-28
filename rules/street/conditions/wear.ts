@@ -6,6 +6,7 @@ import { TICK, type Car, type Race } from 'race-manager-3d-engine';
 import config from '../../../config/street.json' with { type: 'json' };
 import { beside } from '../battle.ts';
 import type { StreetCar, StreetRace } from '../index.ts';
+import { riskPuncture } from './punctures.ts';
 
 const { wear: numbers } = config.conditions;
 
@@ -22,9 +23,11 @@ export function wearTires(race: R, car: C): void {
   const fights = e.attacks || beside(car) ? numbers.fights : 1;
   // A driver with 75 for consistency is the average one.
   const hands = 1 + (numbers.consistency * (75 - car.entry.driver.ratings.consistency)) / 100;
-  e.wear += ((car.v * TICK) / (race.lapLength * race.setup.laps)) * call * fights * hands * (1 - numbers.wet * water);
+  const share = (car.v * TICK) / (race.lapLength * race.setup.laps);
+  e.wear += share * call * fights * hands * (1 - numbers.wet * water);
   // The moment a slide begins.
   if (e.slide && race.t - e.slide.since < TICK / 2) e.wear += numbers.flatSpot;
+  riskPuncture(race, car, share);
 }
 
 /** With tire wear on, every stop puts on new ones: the seconds that takes, while others mend the car or charge it. */
