@@ -118,6 +118,7 @@ body.playing #map { bottom: 50px; }
   #pit-wall p { padding: 0 6px; font-size: 0.74rem; }
   #pit-wall :is(.energy, .orders) { padding: 4px 4px 0; gap: 2px; }
   #pit-wall :is(.energy, .orders) button { height: 38px; padding: 0 1px; font-size: 0.74rem; white-space: normal; line-height: 1.05; }
+  #plan .chart .strip i { font-size: 0.68rem; letter-spacing: -0.02em; }
   body.race.playing { --clear: 372px; --most: 8; }
   body.playing #card { display: none; }
   /* Two lines, always: the panel must not jump as the words grow. */
