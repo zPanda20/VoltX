@@ -1,0 +1,154 @@
+/**
+ * Full course yellow. When a car stops on the track, or a big part comes off, the marshals call one: a few seconds of
+ * warning in which the whole field comes down to the same low speed, and then nobody may pass. Everyone keeps their distance to the
+ * others, so nobody loses what they have built up. When the track is clear it goes green, and who wakes up first has a chance.
+ *
+ * Events: `yellow` (called; value: the seconds until it holds, note: `stopped` or `debris`), `yellow-ends` (value: the seconds until green)
+ * and `green`.
+ */
+import { TICK, type Car, type DriveTarget, type Race } from 'race-manager-3d-engine';
+import config from '../../../config/street.json' with { type: 'json' };
+import type { StreetCar, StreetRace } from '../index.ts';
+import { drawn } from './index.ts';
+
+const { yellow: numbers } = config.conditions;
+
+/** One yellow, by race time. */
+export interface Yellow {
+  /** When the marshals call it, from when it holds, and when it goes green. */
+  calledAt: number;
+  from: number;
+  until: number;
+  /** The car it is for, and why. */
+  car: number;
+  why: 'stopped' | 'debris';
+  /** What has been said so far. */
+  told: 'nothing' | 'called' | 'ends' | 'green';
+  /** The order in which the cars stay, first to last: from the moment it holds. A car that goes to the pits leaves it. */
+  order: number[] | null;
+}
+
+export interface YellowState {
+  /** Cars that have stopped, and the big parts lost by each car: what the marshals have dealt with. */
+  seen: number[];
+  broken: number[];
+  /** Numbers drawn so far. */
+  draws: number;
+  now: Yellow | null;
+}
+
+type R = Race<StreetCar, StreetRace>;
+type C = Car<StreetCar>;
+
+export const newYellows = (): YellowState => ({ seen: [], broken: [], draws: 0, now: null });
+
+/** The yellow that is out or has been called, or null. */
+export const underYellow = (race: R): Yellow | null => {
+  const now = race.state.conditions?.yellow?.now;
+  return now && now.told !== 'nothing' && now.told !== 'green' ? now : null;
+};
+
+/** Is racing off: slow, and no passing? Attack Mode, too, asks here. */
+export const neutral = (race: R): boolean => {
+  const now = underYellow(race);
+  return now !== null && race.t >= now.from && race.t < now.until;
+};
+
+/** Parts that lie on the road once they are off. */
+const lost = ({ ext: { parts } }: C): number => (parts.nose === 2 ? 1 : 0) + (parts.tail === 2 ? 1 : 0);
+
+/** Once a step: is there something on the road, and how far is the yellow for it? */
+export function watch(race: R, state: YellowState): void {
+  const draw = (): number => drawn(race.setup.seed, 2, state.draws++);
+  for (const car of race.cars) {
+    const parts = lost(car);
+    // Repaired in the pits it goes down again.
+    const fell = parts > (state.broken[car.idx] ?? 0);
+    state.broken[car.idx] = parts;
+    if (car.state === 'retired' && !state.seen.includes(car.idx)) {
+      state.seen.push(car.idx);
+      if (car.path === 'main') call(race, state, car, 'stopped', draw);
+    } else if (fell && race.racing(car) && car.path === 'main' && draw() < numbers.debris) call(race, state, car, 'debris', draw);
+  }
+  const { now } = state;
+  if (!now) return;
+  if (now.told === 'nothing' && race.t >= now.calledAt) {
+    // The leader may have got to the last laps in the meantime.
+    if (late(race)) return void (state.now = null);
+    now.told = 'called';
+    race.event('yellow', [now.car], now.from - race.t, now.why);
+  }
+  if (now.told === 'called' && race.t >= now.until - numbers.ends) {
+    now.told = 'ends';
+    race.event('yellow-ends', [], now.until - race.t);
+  }
+  if (now.told === 'ends' && race.t >= now.until) {
+    now.told = 'green';
+    race.event('green', []);
+  }
+  if (now.told === 'green' && race.t >= now.until + 1) state.now = null;
+  if (!neutral(race)) return;
+  now.order ??= race.order.filter((idx) => race.racing(race.cars[idx]!) && race.cars[idx]!.path === 'main');
+  now.order = now.order.filter((idx) => race.cars[idx]!.path === 'main' && race.racing(race.cars[idx]!));
+  for (const { ext } of race.cars) {
+    // Nobody starts leaning on another car, and nobody has a place to win back from before.
+    ext.calm = Math.max(ext.calm, race.t + 1);
+    ext.battle.answerUntil = 0;
+  }
+}
+
+/** So near the end that the marshals leave it at waved flags: a race should be won at speed. */
+const late = (race: R): boolean => race.cars.some((car) => car.finished || car.progress > (race.setup.laps - numbers.lastLaps) * race.lapLength);
+
+function call(race: R, state: YellowState, car: C, why: Yellow['why'], draw: () => number): void {
+  const between = ([from, to]: number[]): number => from! + (to! - from!) * draw();
+  if (late(race) || race.t < race.startTime) return;
+  const calledAt = race.t + between(numbers.reacts);
+  const until = calledAt + numbers.counts + between(numbers.lasts);
+  // One more to clear while the first is still out: it takes longer. Once it is ending, it is a new one.
+  if (state.now && (state.now.told === 'nothing' || state.now.told === 'called')) state.now.until = Math.max(state.now.until, until);
+  else state.now = { calledAt: Math.max(calledAt, state.now ? state.now.until + 2 : 0), from: 0, until, car: car.idx, why, told: 'nothing', order: null };
+  const { now } = state;
+  if (now.told === 'nothing') {
+    now.from = now.calledAt + numbers.counts;
+    now.until = Math.max(now.until, now.from + numbers.lasts[0]!);
+  }
+}
+
+/** Seconds after green until this driver goes: better for good starters. */
+const wakes = (race: R, car: C, now: Yellow): number =>
+  numbers.greenBase + numbers.greenSpread * (1 - car.entry.driver.ratings.starts / 100 + 0.6 * drawn(race.setup.seed, 3 + car.idx, Math.round(now.until * 60)));
+
+/**
+ * In `drive`: true when the car drives under the yellow, slow and in its place. It follows its line, and still
+ * goes round a car that stands in the way or crawls.
+ */
+export function drivesUnderYellow(race: R, car: C, target: DriveTarget): boolean {
+  const now = race.state.conditions?.yellow?.now;
+  if (!now || now.told === 'nothing') return false;
+  if (race.t < now.from) {
+    // During the warning everyone comes down together, to be at the low speed when it holds.
+    target.v = Math.min(target.v, numbers.speed + numbers.slows * (now.from - race.t));
+    return false;
+  }
+  if (race.t >= now.until + wakes(race, car, now)) return false;
+  const e = car.ext;
+  e.rolls = false;
+  e.attacks = false;
+  target.v = Math.min(target.v, Math.max(numbers.speed, car.v - numbers.slows * TICK));
+  if (e.empty) target.v = Math.min(target.v, 8);
+  if (!neutral(race)) return true;
+  if (car.passSide && !crawls(race.cars[car.passTarget])) car.passSide = 0;
+  const place = now.order?.indexOf(car.idx) ?? -1;
+  for (let i = 0; i < place; i++) {
+    const other = race.cars[now.order![i]!]!;
+    const ahead = other.progress - car.progress;
+    if (crawls(other) || ahead > config.vehicle.length + 1 || ahead < -numbers.holds) continue;
+    // Beside or past a car that was ahead: let it go first.
+    target.v = Math.min(target.v, other.v * numbers.gives);
+  }
+  return true;
+}
+
+/** A car that others may go round, yellow or not. */
+export const crawls = (car: C | undefined): boolean => !car || car.state !== 'drive' || car.ext.empty;

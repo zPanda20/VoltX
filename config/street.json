@@ -36,6 +36,14 @@
     "repair": { "nose": [4, 8], "cover": [2, 4], "tail": [5, 10] }, "tire": 3
   },
   "pit": { "speed": 16.7, "stand": 2, "wonBack": 0.2, "decideAt": 250, "lineUpAt": 120 },
+  "conditions": {
+    "yellow": { "speed": 13.9, "slows": 10, "reacts": [3, 7], "counts": 4, "lasts": [30, 45], "ends": 4, "lastLaps": 1, "debris": 0.08, "greenBase": 0.1, "greenSpread": 0.5, "holds": 60, "gives": 0.85 },
+    "rain": {
+      "dryShare": 0.55, "showersShare": 0.65, "soak": 50, "dries": 200, "steps": 20, "drift": 0.25, "reportEvery": 3, "maps": 3, "lessEnergy": 0.8, "wheelspin": 1.5,
+      "grip": [[0, 1], [0.1, 0.96], [0.4, 0.87], [1, 0.76]]
+    },
+    "wear": { "loses": 0.03, "attack": 1.35, "save": 0.8, "fights": 1.3, "consistency": 0.3, "wet": 0.5, "flatSpot": 0.05, "most": 1.5 }
+  },
   "race": { "laps": 8 },
   "qualifying": { "groups": 4, "shootout": 6, "outLaps": 1, "gap": 6, "shootoutGap": 12, "lineAt": 2, "lineGap": 7, "lineWithin": 90, "green": 2, "runUp": 800, "push": 1.2, "mistakeRate": 0.006 },
   "knobs": {
