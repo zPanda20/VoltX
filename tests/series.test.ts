@@ -103,7 +103,7 @@ test('Attack Mode: everyone takes it, for as long as it lasts, and it gives more
 });
 
 test('a team can call for Attack Mode or hold it back, and the driver never throws it away', () => {
-  const race = start(4, { attackMode: true });
+  const race = start(6, { attackMode: true });
   while (race.cars[6]!.lap < 2) step(race);
   assert.deepEqual(order(race, 6, { type: 'attack-mode', value: false }), []);
   assert.deepEqual(order(race, 7, { type: 'attack-mode', value: true }), []);

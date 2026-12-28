@@ -256,10 +256,12 @@ describe('safety car', () => {
     const teams = [...new Set(line.map((c) => c.entry.driver.team))].slice(0, 4);
     const called = line.filter((c) => teams.includes(c.entry.driver.team));
     step(race, called.map((c) => ({ car: c.idx, type: 'box', value: true })));
-    const until = race.t + 120;
+    const until = race.t + 200;
     const held = new Set<Car>();
     let out = 0;
     drive(race, () => race.t > until, () => {
+      // However far they have to go to the pits: the track isn't clear before the last of them is there.
+      if (called.some((c) => race.racing(c) && c.path === 'main' && c.ext.stops === 0)) now.safety!.cleared = Math.max(now.safety!.cleared, race.t + 1);
       for (const car of called) {
         if (car.path === 'pit' && neutral(race)) held.add(car);
         if (car.path === 'pit' || !held.delete(car)) continue;

@@ -278,24 +278,27 @@ interface Called {
   early: number;
   emptyAt: number;
   passes: number;
+  /** In the battery `keepFor` laps before the flag: from there a saver spends what it has saved. */
+  kept: number;
 }
 const called = new Map<string, Called>();
 function raceWithCalls(seed: number, laps: number, calls: [number, string][]): Called {
   const race: StreetRun = createRace(ctx, standInSetup(seed, laps), { frames: 'none' });
   const todo = [...calls];
   const car = race.cars[TOLD]!;
-  let [early, emptyAt, passes] = [-1, 0, 0];
+  let [early, emptyAt, passes, kept] = [-1, 0, 0, -1];
   while (!race.finished && race.tick < 60 * 1800) {
     const due = todo.length > 0 && race.t >= race.startTime && car.progress >= (todo[0]![0] - 1) * race.lapLength;
     const { rejected } = step(race, due ? [{ car: TOLD, type: 'energy', value: todo.shift()![1] }] : []);
     assert.deepEqual(rejected, []);
     if (early < 0 && car.progress >= (laps / 2) * race.lapLength) early = race.positionOf(TOLD);
+    if (kept < 0 && car.progress >= (laps - config.energy.keepFor) * race.lapLength) kept = car.ext.energy;
     if (car.ext.empty && emptyAt === 0) emptyAt = car.progress / race.lapLength;
     // Steps in which it is out to pass a car that is racing, before the finale.
     const ahead = race.cars[car.ext.behind];
     if (car.ext.attacks && car.passSide === 0 && ahead?.state === 'drive' && !ahead.ext.empty && car.progress < (laps - config.energy.finale) * race.lapLength) passes++;
   }
-  return { race, early, emptyAt, passes };
+  return { race, early, emptyAt, passes, kept };
 }
 
 test('a team chooses the plan, and no call is the same as hold', () => {
@@ -317,7 +320,8 @@ test('a team chooses the plan, and no call is the same as hold', () => {
 test('save keeps energy and stays in the tow; attack gains places fast and empties the battery', () => {
   const LONG = CALLED;
   let [heldPasses, savedPasses, heldEarly, attackedEarly, empty] = [0, 0, 0, 0, 0];
-  let [savedLeft, attackedLeft, heldLeft] = [0, 0, 0];
+  const saved: number[] = [];
+  const spent: number[] = [];
   for (const seed of SEEDS) {
     const hold = withCalls(seed, LONG, []);
     const save = withCalls(seed, LONG, [[1, 'save']]);
@@ -326,16 +330,16 @@ test('save keeps energy and stays in the tow; attack gains places fast and empti
     heldPasses += hold.passes;
     heldEarly += hold.early;
     attackedEarly += attack.early;
-    // A car that broke down keeps what it had.
-    if ([hold, save, attack].every(({ race }) => race.cars[TOLD]!.state === 'drive')) {
-      heldLeft += hold.race.cars[TOLD]!.ext.energy;
-      savedLeft += save.race.cars[TOLD]!.ext.energy;
-      attackedLeft += attack.race.cars[TOLD]!.ext.energy;
-    }
+    // A car that broke down keeps what it had, and one that came in lost its tow.
+    const whole = ({ race }: Called) => race.cars[TOLD]!.state === 'drive' && race.cars[TOLD]!.ext.stops === 0;
+    if (whole(hold) && whole(save)) saved.push(save.kept - hold.kept);
+    if (whole(hold) && whole(attack)) spent.push(hold.kept - attack.kept);
     if (attack.emptyAt > 0) empty++;
     assert.ok(attack.emptyAt === 0 || attack.emptyAt > LONG / 2, `attacking all race lasts past half distance, not ${attack.emptyAt} laps`);
   }
-  assert.ok(savedLeft > heldLeft + 0.04 && attackedLeft < heldLeft, `left: save ${savedLeft}, hold ${heldLeft}, attack ${attackedLeft}`);
+  const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
+  assert.ok(saved.length >= 2 && spent.length >= 2, 'races to compare');
+  assert.ok(sum(saved) > 0.04 && sum(spent) > 0, `more in the battery than holding: ${saved}, less when attacking: ${spent}`);
   assert.ok(attackedEarly < heldEarly, `places at half distance: attack ${attackedEarly}, hold ${heldEarly}`);
   assert.ok(empty >= SEEDS.length / 2, `attacking all race emptied the battery in ${empty} of ${SEEDS.length} races`);
   // Saving all race costs 0.8 to 2.6 places on average (100 races a layout, docs/street-rules.md), but one car's finish swings by
