@@ -189,10 +189,12 @@ Gaps in metres stay about as they are, so a gap in seconds grows and nobody lose
 | `ahead` | It joins this far ahead of the leader (m), from a marshals' post. From the pits it could take the leader most of a slow lap to reach it |
 | `speed`, `gap` | How fast it drives, and how far behind it the leader stays. It waits for a leader who has fallen back in a slow corner |
 | `catches`, `slows`, `queue` | The others close up at no more than `catches` m/s, brake gently (m/s²) and keep `queue` metres. At 32 behind a safety car doing 20, stragglers were still 100 to 500 m back after 110 s; 42 and 16 do it in 45 to 90 |
-| `closedUp`, `longest` | It goes in once the track is clear and no gap is over `closedUp` metres, or after `longest` seconds |
+| `closedUp`, `longest` | It goes in once the track is clear and no gap is over `closedUp` metres, or after `longest` seconds. Never before the track is clear |
 | `ends`, `leaves` | Its lamps go out this many seconds before the green, and it drives away |
 
-It isn't a car of the engine's, only a place and a speed in the race's state, so the engine needed no change. The field queues with the same rules as under a yellow: no passing, and pit cars wait for whoever was ahead of them.
+It isn't a car of the engine's, only a place and a speed in the race's state, so the engine needed no change. The field queues with the same rules as under a yellow: no passing.
+
+The end of the pit lane is shut from when it leads the field until the last car of the line has gone by, also when it goes green meanwhile. So a stop puts a car at the back of the line, on every track. Without that a leader who stopped at Tempelhof, where the pit lane is a short cut, came out ahead of the safety car and lost nothing.
 
 **Rain.** `dry`, `showers`, `wet`, or `any`, which stays dry in `dryShare` of the races and is a shower in `showersShare` of the others. A shower comes and goes, or has just stopped at the start; a wet race never dries. The plan is drawn by share of the leader's race.
 

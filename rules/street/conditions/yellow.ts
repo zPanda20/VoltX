@@ -10,7 +10,7 @@ import { TICK, type Car, type DriveTarget, type Race } from 'race-manager-3d-eng
 import config from '../../../config/street.json' with { type: 'json' };
 import type { StreetCar, StreetRace } from '../index.ts';
 import { asked, drawn } from './index.ts';
-import { behindSafetyCar, comesOut, leadsField, OPEN, type SafetyCar } from './safetyCar.ts';
+import { behindSafetyCar, comesOut, leadsField, mustWait, OPEN, type SafetyCar } from './safetyCar.ts';
 
 const { yellow: numbers } = config.conditions;
 
@@ -42,6 +42,8 @@ export interface YellowState {
   now: Yellow | null;
   /** One called for since the last went green: it gets its turn when that one is over. */
   next: Yellow | null;
+  /** The cars that were in the pit lane while a safety car led the field: they come out behind the line. There once one has. */
+  shut?: number[];
 }
 
 type R = Race<StreetCar, StreetRace>;
@@ -77,6 +79,7 @@ export function watch(race: R, state: YellowState): void {
       if (car.path === 'main') call(race, state, car, 'stopped', draw);
     } else if (fell && race.racing(car) && car.path === 'main' && draw() < numbers.debris) call(race, state, car, 'debris', draw);
   }
+  if (state.shut) state.shut = state.shut.filter((idx) => race.cars[idx]!.path === 'pit' && race.racing(race.cars[idx]!));
   const { now } = state;
   if (!now) return;
   if (now.told === 'nothing' && race.t >= now.calledAt) {
@@ -102,6 +105,10 @@ export function watch(race: R, state: YellowState): void {
   if (!neutral(race)) return;
   now.order ??= race.order.filter((idx) => race.racing(race.cars[idx]!) && race.cars[idx]!.path === 'main');
   now.order = now.order.filter((idx) => race.cars[idx]!.path === 'main' && race.racing(race.cars[idx]!));
+  if (now.safety) {
+    const shut = (state.shut ??= []);
+    for (const car of race.cars) if (car.path === 'pit' && race.racing(car) && car.s < exitOf(race) && !shut.includes(car.idx)) shut.push(car.idx);
+  }
   // Back from the pits a car joins the line where it comes out.
   for (const car of race.cars) {
     if (car.path !== 'main' || !race.racing(car)) {
@@ -188,8 +195,21 @@ export function drivesUnderYellow(race: R, car: C, target: DriveTarget): boolean
   return true;
 }
 
+/** Where cars wait in the pit lane when its end is shut: just before the speed limit ends. */
+const exitOf = (race: R): number => (race.track.def.data as { pitLimit: { to: number } }).pitLimit.to - 3;
+
 /** In `drive`, for a car in the pit lane: no faster than those on the lap, also on its way out, or a stop would win places. */
 export function pitsUnderYellow(race: R, car: C, target: DriveTarget): void {
+  const exit = exitOf(race);
+  if (race.state.conditions?.yellow?.shut?.includes(car.idx) && car.s < exit + 1) {
+    const waits = mustWait(race, car);
+    // Standing there, or behind one that does, isn't a jam.
+    if (car.ext.stop !== null && car.ext.stop <= 0) car.parked = waits && car.v < 0.2;
+    if (waits) {
+      target.v = Math.min(target.v, car.s > exit - 0.3 ? 0 : Math.max(1.5, race.brakingSpeed(car, exit - car.s)));
+      return;
+    }
+  }
   const now = underYellow(race);
   if (!now) return;
   // Behind a safety car the others hurry to catch up.

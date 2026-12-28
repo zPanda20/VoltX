@@ -47,9 +47,27 @@ export function leadsField(race: R, now: Yellow, safety: SafetyCar): void {
     const wants = Math.min(numbers.speed, Math.max(0, numbers.speed + 2 - gap * 0.15));
     safety.v += Math.max(-4 * TICK, Math.min(4 * TICK, wants - safety.v));
     const together = queue.every((car, i) => i === 0 || queue[i - 1]!.progress - car.progress < numbers.closedUp) && gap < numbers.closedUp;
-    if (now.until === OPEN && ((together && race.t >= safety.cleared) || race.t >= now.from + numbers.longest)) now.until = race.t + numbers.ends;
+    // However long the gaps take to close, never before the track is clear.
+    if (now.until === OPEN && race.t >= safety.cleared && (together || race.t >= now.from + numbers.longest)) now.until = race.t + numbers.ends;
   }
   safety.at += safety.v * TICK;
+}
+
+/**
+ * Is the end of the pit lane shut for this car? It is from when the safety car leads the field until the last car of the
+ * line has gone by, also when it goes green meanwhile. Otherwise a stop would cost nothing where the lane is a short cut.
+ */
+export function mustWait(race: R, car: C): boolean {
+  const near = config.vehicle.length + 1;
+  // Where it will be when it joins the lap, however long the way there is.
+  const lane = race.track.branch('pit')!;
+  const joins = car.progress + (1 - car.s / lane.path.length) * lane.bypassed;
+  return race.cars.some((other) => {
+    if (other === car || other.path !== 'main' || !race.racing(other) || other.state !== 'drive' || other.ext.empty) return false;
+    const behind = joins - other.progress;
+    // A car half a lap back isn't coming by: it has been lapped.
+    return behind > -near && behind < race.lapLength / 2;
+  });
 }
 
 /** In `drive`, for a car on the lap: catch up with whoever is ahead, then follow. */

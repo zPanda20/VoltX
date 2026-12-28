@@ -206,6 +206,54 @@ describe('safety car', () => {
     assert.equal(kinds.size, 2);
   });
 
+  /** A race in which a safety car has just come out for a stopped car. */
+  function led(seed: number, on = ctx) {
+    for (let k = seed; ; k += 100) {
+      const race = start(k, 8, { yellows: true, safetyCar: true }, on);
+      drive(race, (r) => r.t > 200 && !r.state.conditions!.yellow!.now);
+      race.fail(someone(race, 15), 'retired');
+      drive(race, () => neutral(race));
+      if (race.state.conditions!.yellow!.now!.safety) return race;
+      race.dispose();
+    }
+  }
+
+  test('a stop is not free: whoever was in the pits comes out behind the line, also when it is green by then', () => {
+    // At Tempelhof the pit lane is a short cut: without this the leader comes out ahead of the safety car.
+    const short = createRaceContext(new Track(tempelhof), street);
+    const seen = new Set<string>();
+    for (const [seed, place] of [[1, 0], [2, 8], [3, 0], [4, 8]] as const) {
+      const race = led(seed, short);
+      const { yellow: state } = race.state.conditions!;
+      const wait = race.t + 3;
+      drive(race, () => race.t > wait);
+      const car = race.cars[state!.now!.order![place]!]!;
+      step(race, [{ car: car.idx, type: 'box', value: true }]);
+      drive(race, () => car.path === 'pit');
+      if (!neutral(race)) {
+        race.dispose();
+        continue;
+      }
+      const line = state!.now!.order!.map((i) => race.cars[i]!).filter((c) => c !== car);
+      drive(race, () => car.path === 'main');
+      seen.add(neutral(race) ? 'yellow' : 'green');
+      assert.equal(car.ext.stops, 1);
+      for (const c of line) if (race.racing(c) && c.path === 'main' && !c.ext.empty) assert.ok(c.progress > car.progress, `seed ${seed}: from place ${place + 1} it comes out ahead of car ${c.idx}`);
+      drive(race, () => !car.parked && car.v > safety.speed / 2);
+      race.dispose();
+    }
+    assert.ok(seen.size > 0, 'nobody got to the pits in time');
+  });
+
+  test('it never goes in before the track is clear, however long it has been out', () => {
+    const race = led(1);
+    const now = race.state.conditions!.yellow!.now!;
+    now.safety!.cleared = now.from + safety.longest + 15;
+    drive(race, () => now.told === 'ends');
+    assert.ok(race.t >= now.safety!.cleared, `goes in ${now.safety!.cleared - race.t} s early`);
+    race.dispose();
+  });
+
   test('the same race again, and as a replay', () => {
     // In this race one car stops by itself after ten minutes.
     const plain = drive(start(22, 8, { yellows: true, safetyCar: true }));
