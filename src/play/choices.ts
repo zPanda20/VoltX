@@ -133,8 +133,9 @@ export function damageWords(parts: Parts, flat = false): string {
   return words && `${words[0]!.toUpperCase()}${words.slice(1)}`;
 }
 
-/** Seconds the car would stand in its box: what the rules count for the parts and a new tire. */
-export function standsFor(parts: Parts, flat = false): number {
+/** Seconds the car would stand in its box: what the rules count for the parts and a puncture, and at least a change of tires where they wear (`wears`). */
+export function standsFor(parts: Parts, flat = false, wears = false): number {
   const { repair, tire } = config.damage;
-  return PARTS.reduce((sum, part) => sum + (parts[part] ? repair[part === 'nose' || part === 'tail' ? part : 'cover'][parts[part] - 1]! : 0), config.pit.stand + (flat ? tire : 0));
+  const repairs = PARTS.reduce((sum, part) => sum + (parts[part] ? repair[part === 'nose' || part === 'tail' ? part : 'cover'][parts[part] - 1]! : 0), flat ? tire : 0);
+  return config.pit.stand + Math.max(repairs, wears ? config.conditions.wear.change : 0);
 }

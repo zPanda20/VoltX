@@ -294,6 +294,9 @@ test('damage in words, and the stop as long as the rules make it', () => {
   assert.equal(damageWords({ ...whole(), coverFL: 1, coverRR: 1 }), 'Two covers bent');
   assert.equal(damageWords({ ...whole(), coverFR: 1, coverRR: 1 }), 'Right covers bent');
   for (const puncture of [false, true]) assert.equal(standsFor(parts, puncture), config.pit.stand + repairTime({ ext: { parts }, puncture } as never));
+  // Where tires wear every stop puts on new ones.
+  assert.equal(standsFor(whole(), false, true), config.pit.stand + config.conditions.wear.change);
+  assert.equal(standsFor(parts, false, true), standsFor(parts));
 });
 
 test('the address carries the rules that are on, and only one kind of stop', () => {

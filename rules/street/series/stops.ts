@@ -74,8 +74,8 @@ export const stopDue = (car: C): boolean => car.ext.series?.stop != null && car.
 /** Laps from here to the end of the first one on which it can make its stop: what is broken can wait for that. Null when no stop is due. */
 export const untilStop = (race: R, car: C): number | null => (stopDue(car) ? Math.max(0, race.state.series!.stop!.from - car.progress / race.lapLength) : null);
 
-/** The pit entry comes up. Does it come in for its compulsory stop? `slower`: what is broken costs it this share of its speed. */
-export function wantsStop(race: R, car: C, told: 'box' | 'stay' | null, slower: number): boolean {
+/** The pit entry comes up. Does it come in for its compulsory stop? `slower`: what is broken costs it this share of its speed. `cheap`: is a stop far cheaper now than later? */
+export function wantsStop(race: R, car: C, told: 'box' | 'stay' | null, slower: number, cheap: () => boolean): boolean {
   if (!stopDue(car)) return false;
   const { from, to, kind } = race.state.series!.stop!;
   const stop = car.ext.series!.stop!;
@@ -84,6 +84,7 @@ export function wantsStop(race: R, car: C, told: 'box' | 'stay' | null, slower: 
   // The last chance, or a battery that won't last another lap: whatever the team has said.
   if (lap >= to || (kind === 'swap' && car.ext.energy < needsForLap(race, car))) return true;
   if (told) return told === 'box';
+  if (cheap()) return true;
   const mate = race.cars.some((c) => c !== car && c.entry.driver.team === car.entry.driver.team && (c.path === 'pit' || (race.racing(c) && c.ext.series!.stop!.at === lap && c.branchDecided.pit === c.lap && c.lap === car.lap)));
   // A teammate in the box: once round again. For a change of cars both can stand there.
   return (slower >= numbers.hurt || lap >= stop.at) && !(mate && kind === 'boost');
@@ -120,10 +121,10 @@ export const swapsCar = (race: R, car: C): boolean => serves(car) && race.state.
 
 /** Seconds the car stands, when `repairs` is what mending it takes with the stop's own few seconds. */
 export function stands(race: R, car: C, repairs: number): number {
-  if (!serves(car)) return repairs;
-  if (race.state.series!.stop!.kind === 'swap') return carSwap.stand;
-  return Math.max(repairs, chargeTime(race));
+  return serves(car) ? compulsory(race, repairs) : repairs;
 }
+/** The same for the compulsory stop, made or still to come. */
+export const compulsory = (race: R, repairs: number): number => (race.state.series!.stop!.kind === 'swap' ? carSwap.stand : Math.max(repairs, chargeTime(race)));
 
 /** A charge gives `gain` of the race's battery, at the charger's power. So it takes as long for its race as a real one for a full race. */
 export const chargeTime = (race: R): number => {
@@ -137,11 +138,7 @@ export function served(race: R, car: C, work: number): void {
   const e = car.ext;
   const { kind } = race.state.series!.stop!;
   e.energy = refilled(kind, e.energy, race.setup.laps - work, race.setup.laps);
-  if (kind === 'swap') {
-    Object.assign(e, { attacked: 0, owes: false });
-    // Another car, other tires.
-    if (e.wear !== undefined) e.wear = 0;
-  }
+  if (kind === 'swap') Object.assign(e, { attacked: 0, owes: false });
   e.empty = false;
   Object.assign(e.series!.stop!, { made: work, serves: false });
   race.event(kind === 'swap' ? 'car-swap' : 'pit-boost', [car.idx], e.series!.stop!.at);

@@ -27,5 +27,8 @@ export function wearTires(race: R, car: C): void {
   if (e.slide && race.t - e.slide.since < TICK / 2) e.wear += numbers.flatSpot;
 }
 
+/** With tire wear on, every stop puts on new ones: the seconds that takes, while others mend the car or charge it. */
+export const changeTime = ({ ext }: C): number => (ext.wear === undefined ? 0 : numbers.change);
+
 /** The share of its speed in the corners that a car has left on these tires. */
 export const tiresHold = ({ ext: { wear = 0 } }: C): number => 1 - numbers.loses * Math.min(numbers.most, wear);
