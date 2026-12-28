@@ -175,12 +175,12 @@ Three things a race can be asked for in `setup.conditions` (or `conditions` in a
 |---|---|
 | `reacts`, `counts` | Seconds until it is called, and then seconds of warning before it holds |
 | `speed`, `slows` | The speed for everyone (13.9 m/s is Formula E's 50 km/h), and how hard they slow for it (m/s²). They come down during the warning, together. When they only slowed once it held, a queue in a corner was at 50 km/h while the cars behind it were still braking for the corner's own speed, and ran into it |
-| `lasts`, `ends` | How long it holds, and how long before the green it is announced. Another incident makes it longer |
+| `lasts`, `ends` | How long it holds, and how long before the green it is announced. Another incident makes it longer, also when the green was already announced |
 | `lastLaps` | None is called any more when the leader is in the last lap: a race is won at speed |
 | `greenBase`, `greenSpread` | How long a driver takes to react to the green. Good starters are quicker |
 | `holds`, `gives` | Nobody passes. A car that has come beside or past one that was ahead of it, up to `holds` metres, drives at `gives` of that car's speed until the order is right. Dives and leans under way are over |
 
-Gaps in metres stay about as they are, so a gap in seconds grows and nobody loses a lead. A lap under a yellow takes almost nothing from the battery, so everyone has more for the rest and lifts less. Going to the pits is allowed. Drivers don't reckon with the cheaper stop yet: `pits.ts` gets that with the Series rules. A safety car that bunches the field needs a change in the engine and comes later.
+Gaps in metres stay about as they are, so a gap in seconds grows and nobody loses a lead. A lap under a yellow takes almost nothing from the battery, so everyone has more for the rest and lifts less. Going to the pits is allowed, but in the pit lane and on the way out a car is no faster than the others, or a stop would win it places. On a track where the pit lane is the shorter way, like Tempelhof, it also waits for the cars that were ahead of it (at `waits` of their speed). It joins the line where it comes out. A stop still costs less time than while the others race. Drivers don't reckon with that yet: `pits.ts` gets it with the Series rules. A safety car that bunches the field needs a change in the engine and comes later.
 
 **Rain.** `dry`, `showers`, `wet`, or `any`, which stays dry in `dryShare` of the races and is a shower in `showersShare` of the others. A shower comes and goes, or has just stopped at the start; a wet race never dries. The plan is drawn by share of the leader's race.
 

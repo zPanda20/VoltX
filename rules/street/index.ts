@@ -10,7 +10,7 @@
 import { drawStart, TICK, type Car, type Race, type RulesPlugin } from 'race-manager-3d-engine';
 import config from '../../config/street.json' with { type: 'json' };
 import { battle, beside, findBattles, inLaneAhead, newBattling, pullOut, type Battling } from './battle.ts';
-import { conditionsFor, drivesUnderYellow, neutral, runConditions, slippery, tiresHold, type ConditionsState } from './conditions/index.ts';
+import { conditionsFor, drivesUnderYellow, neutral, pitsUnderYellow, runConditions, slippery, tiresHold, type ConditionsState } from './conditions/index.ts';
 import type { TimedRun } from './qualifying.ts';
 import { contact, packParts, partsSlow, slowed, whole, type Parts } from './damage.ts';
 import { leanings, leanInto, type Leaning } from './lean.ts';
@@ -225,7 +225,10 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
   },
   drive(race, car, target) {
     if (car.finished) return;
-    if (car.path === 'pit') return driveInPit(race, car, target);
+    if (car.path === 'pit') {
+      driveInPit(race, car, target);
+      return pitsUnderYellow(race, car, target);
+    }
     target.v *= (1 - partsSlow(car.ext.parts)) * scrubbed(race, car) * tiresHold(car);
     if (drivesUnderYellow(race, car, target)) return slideAlong(race, car, target);
     leanInto(car, target);
