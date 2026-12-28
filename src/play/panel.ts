@@ -5,6 +5,7 @@ import type { StreetCar, StreetRace } from '../../rules/street/index.ts';
 import { CALLS, forecast, planLaps, workDone, wouldStop, type EnergyCall } from '../../shared/street.ts';
 import { esc, plate, setClass, setText, teamBar } from '../race/graphics/dom.ts';
 import type { LiveRace } from '../race/live.ts';
+import { forecastWords, weatherAt } from '../race/conditions.ts';
 import { doingWords, type TowerRow } from '../race/rows.ts';
 import { BatteryUse, CarCalls } from './calls.ts';
 import { dryLap, phases, phaseWords, raceBars, raceChart } from './chart.ts';
@@ -37,6 +38,7 @@ interface Line {
 
 export class PitWall {
   private readonly lines: Line[];
+  private readonly forecast: HTMLElement;
   /** Events told to the calls already. Late ones land among earlier ones, so a count would miss some. */
   private readonly told = new Set<RaceEvent>();
 
@@ -54,7 +56,8 @@ export class PitWall {
     private readonly lapLength: number,
     follow: (car: number) => void,
   ) {
-    host.innerHTML = '';
+    host.innerHTML = '<p class="forecast"></p>';
+    this.forecast = host.querySelector('.forecast')!;
     this.lines = cars.map((car, i) => {
       const { driver } = entries[car]!;
       const { colors } = makeOf(driver.team);
@@ -62,7 +65,7 @@ export class PitWall {
       const box = document.createElement('section');
       const key = (k: number) => `<kbd>${KEYS[i]?.[k]?.slice(3) ?? ''}</kbd>`;
       box.innerHTML = `<button class="who" title="Stay with this car"><span class="place"></span>${teamBar(colors)}${plate(driver.number, colors)}<strong>${esc(driver.name)}</strong><span class="cell"><i></i></span><b class="pct"></b></button>
-        <p class="near"></p><div class="ahead" role="img"></div><p class="battery"></p><p class="damage"></p>
+        <p class="near"></p><div class="ahead" role="img"></div><p class="battery"></p><p class="tires"></p><p class="damage"></p>
         <div class="energy" role="group" aria-label="Battery">${CALLS.map((call, k) => `<button data-call="${call}" title="${CALL_WORDS[call].hint}">${CALL_WORDS[call].label}${key(k)}</button>`).join('')}</div>
         <div class="orders"><button title="Swap places: let the teammate behind come past">Let past${key(3)}</button><button title="Come in for repairs. Again: take it back"><span class="stop">Box</span>${key(4)}</button><button class="stay" title="The driver wants to come in for repairs. Stay out instead. Again: the driver decides">Stay out${key(STAY)}</button></div>
         <div class="temper" role="group" aria-label="Aggression">${AGGRESSION.map(({ value, label, hint }, k) => `<button data-temper="${value}" title="${esc(hint)}">${label}${key(STAY + 1 + k)}</button>`).join('')}</div>
@@ -119,6 +122,8 @@ export class PitWall {
   update(rows: readonly TowerRow[], order: readonly Standing[], t: number, followed: number | null): void {
     const view = this.live.buffer;
     const now = this.live.simulated;
+    const sky = weatherAt(view.events, t);
+    setText(this.forecast, sky ? forecastWords(sky) : '');
     for (const line of this.lines) {
       const { car, calls, box, buttons } = line;
       const at = rows.findIndex((row) => row.car === car);
@@ -141,6 +146,10 @@ export class PitWall {
       const flat = (flags & FLAG.puncture) > 0;
       line.use.update(row.energy, laps);
       this.lookAhead(line, row.energy, laps, racing, t);
+
+      const { wear } = (this.live.race as Race<StreetCar, StreetRace>).cars[car]!.ext;
+      setText(part('tires'), wear === undefined || over ? '' : wear < 1 ? `Tires ${Math.round((1 - wear) * 100)}%` : 'Tires worn out');
+      setClass(part('tires'), 'short', (wear ?? 0) > 0.9);
 
       setText(part('damage'), over ? '' : damageWords(row.damage, flat));
       setText(part('stop'), (row.hurt || flat) && !over ? `Box ${standsFor(row.damage, flat)} s` : 'Box');

@@ -2,7 +2,7 @@
 import type { DriverDef, RaceEvent } from 'race-manager-3d-engine';
 import type { Part } from '../../shared/street.ts';
 
-export type Tone = 'info' | 'good' | 'alert' | 'energy';
+export type Tone = 'info' | 'good' | 'alert' | 'warn' | 'energy';
 export interface Caption {
   /** When several are due at once, the highest shows. */
   rank: number;
@@ -63,6 +63,11 @@ export function captionFor(event: RaceEvent, drivers: readonly DriverDef[], laps
     case 'damage':
       // A bent part shows on the car and in the tower. Only one that comes off gets words.
       return event.value === 2 ? one(6, 'alert', 'Damage', `${name(0)} loses the ${partWords(event.note ?? '')}`) : null;
+    // The yellow itself stands under the header for as long as it is out.
+    case 'yellow':
+      return event.note === 'debris' ? one(9, 'warn', 'Yellow flag', `Debris from ${name(0)}`) : one(9, 'warn', 'Yellow flag', `${name(0)} has stopped`);
+    case 'green':
+      return { rank: 9, tone: 'good', label: 'Green flag', text: '', cars: [] };
     case 'jump-start':
       return one(6, 'alert', 'Jump start', `${name(0)}, +${event.value ?? 0} s`);
     case 'penalty':

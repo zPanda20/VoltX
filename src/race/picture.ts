@@ -10,6 +10,8 @@ import type { Chassis } from '../../assets/cars/cars.ts';
 import { loadChassis, loadPieces } from '../../shared/cars.ts';
 import { unpackParts } from '../../shared/street.ts';
 import { TRACKS, type TrackId } from '../../shared/tracks.ts';
+import { DAMP_FROM, weatherAt } from './conditions.ts';
+import { Weather } from './weather.ts';
 
 /**
  * What the director looks for besides the engine's own moments: the things only these rules have.
@@ -40,6 +42,17 @@ export const STREET_DIRECTOR: DirectorConfig = {
   },
 };
 
+/** The cars that have been taken away by time `t`: those that had stopped before a yellow ended. */
+function clearedAt(view: TimelineView, t: number): Set<number> {
+  const green = Math.max(-1, ...view.events.filter((e) => e.type === 'yellow-ends' && e.t <= t).map((e) => e.t));
+  return new Set(green < 0 ? [] : view.events.filter((e) => e.type === 'failure' && e.note === 'retired' && e.t < green).flatMap((e) => e.cars));
+}
+
+/** The water from which the engine's full spray is up. It is made for fields half this size: more of it and nothing can be seen. */
+const SPRAY_FROM = 0.85;
+/** How bright smoke and spray are under a grey sky. */
+const GREY_LIGHT = 0.72;
+
 /** Seconds the cameras move on in a frame in which the race didn't. */
 const STILL = 1 / 240;
 
@@ -53,6 +66,9 @@ export class Picture {
   private readonly templates = new Map<Chassis, CarTemplate>();
   private readonly pieces = new Map<Chassis, CarParts | null>();
   private damage: (DamageView | null)[] = [];
+  private cars: RaceCar[] = [];
+  /** Has there been a word about the weather in this session? A wet race is wet from its first frame. */
+  private heard = false;
   private rig!: CameraRig;
   private director!: LiveDirector;
 
@@ -65,12 +81,14 @@ export class Picture {
     this.stage.scene.add(this.world.group);
     this.stage.scene.add(this.effects.object);
     this.field = new CarField(this.stage.scene, this.effects, track);
+    this.weather = new Weather(this.stage, this.world.group);
     this.spots = TRACKS[id].spots(this.world);
     this.resolution = new AdaptiveResolution(this.stage.renderer);
   }
   private readonly world: Scene;
   private readonly stage: Stage;
   private readonly effects = new Effects();
+  private readonly weather: Weather;
 
   /**
    * The cars of a session, and a director for it. The cars of the session before are thrown away.
@@ -93,6 +111,9 @@ export class Picture {
       }),
     );
     this.field.setCars(cars);
+    this.cars = cars;
+    this.weather.snap(0, 0);
+    this.heard = false;
     this.damage = cars.map((car, i) => {
       const parts = this.pieces.get(chassisOf(i));
       return parts ? new DamageView(car, parts) : null;
@@ -120,7 +141,15 @@ export class Picture {
     const cut = next !== this.shot;
     if (cut) rig.cutTo(next.cam, next.spot);
     this.shot = next;
+    const sky = weatherAt(view.events, t);
+    if (sky && !this.heard) this.weather.snap(sky.rain, sky.water);
+    this.heard = sky !== null;
+    this.field.wetness = !sky || sky.water < DAMP_FROM ? 'dry' : sky.water < SPRAY_FROM ? 'damp' : 'wet';
+    this.effects.light = 1 - (1 - GREY_LIGHT) * Math.min(1, (sky?.water ?? 0) * 2);
     this.field.update(view, t, passed);
+    // Marshals clear the road under a yellow: what stood there is gone when it goes green.
+    const cleared = clearedAt(view, t);
+    this.cars.forEach((car, i) => (car.object.visible = !cleared.has(i)));
     this.damage.forEach((shown, i) => shown?.show(unpackParts(sampleChannel(view, t, i, 'damage'))));
     const frame = { car: sampleCar(view, t, next.car), flying: next.cam === 'heli', cut, seconds: passed };
     world.beforeCamera(stage, frame);
@@ -129,6 +158,7 @@ export class Picture {
     // while the card and the tower name the director's car.
     rig.update(view, t, next.car, Math.max(passed, STILL));
     world.afterCamera(stage, frame);
+    this.weather.update(sky?.rain ?? 0, sky?.water ?? 0, passed, cut);
     if (draw) stage.renderer.render(stage.scene, stage.camera);
     return next;
   }
@@ -136,6 +166,8 @@ export class Picture {
   /** Playback jumped: no gliding there, and no smoke from before. */
   jumped(view: TimelineView, t: number): void {
     this.rig.snap();
+    const sky = weatherAt(view.events, t);
+    this.weather.snap(sky?.rain ?? 0, sky?.water ?? 0);
     this.field.preroll(view, t);
   }
 
