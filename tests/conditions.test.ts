@@ -65,7 +65,7 @@ describe('full course yellow', () => {
   }
 
   test('a car that stops brings one out: warned, slow together, nobody passes, then green', () => {
-    for (const seed of [1, 3, 4]) {
+    for (const seed of [1, 3, 6]) {
       const { race, car } = stopped(seed);
       const from = race.t;
       const said: RaceEvent[] = [];

@@ -24,7 +24,8 @@ export const forLaps = (laps: number): number => Math.min(1, numbers.tunedFor / 
 /** How a driver spreads the energy over the race. */
 export const PLANS = ['even', 'early', 'late'] as const;
 export type EnergyPlan = (typeof PLANS)[number];
-const LEAN: Record<EnergyPlan, number> = { even: 0, early: 1, late: -1 };
+/** Which way a plan leans, and how far. Saving first pays at the flag, where the field is close, so a saver saves less than an early attacker spends. */
+const LEAN: Record<EnergyPlan, number> = { even: 0, early: 1, late: -numbers.lateLean };
 
 /** A team's live call. Hold is the plan; save keeps more in the battery than the plan wants, attack spends it. */
 export const CALLS = ['save', 'hold', 'attack'] as const;
