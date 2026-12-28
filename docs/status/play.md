@@ -15,13 +15,13 @@ The player's side of a race, in `src/play/`: pick a team, set the plan for its t
 - The player's cars are marked in the tower and the results, and the director shows them a little more often.
 
 - **Series rules:** the first screen switches Attack Mode on and picks the kind of pit stop (only for repairs, pit boost, car swap). The address keeps it: `?rules=attackMode,carSwap`. All off is the default.
-- **Their plans** are choices beside the battery: early, middle or late for Attack Mode and for the stop, each with its laps. The chart marks them under their laps (purple for Attack Mode), and the bars and what is left follow the stop. The second car's charge is planned a lap later than the first's, because the two share a box.
+- **Their plans** are choices beside the battery: early, middle or late for Attack Mode and for the stop, each with its laps. The chart marks them under their laps (purple for Attack Mode), and the bars and what is left follow the stop. The second car's charge is planned a lap before the first's, because the two share a box.
 - **On the pit wall:** a purple button calls Attack Mode for the next time round (P and `;`), and shows how many are left or the seconds that still run. Box says Swap car or Charge while the compulsory stop can be made. Stay out comes up on the lap of the stop too, except on the last one for it. The small chart has the marks, outlined when planned and solid when done.
 - A plan to stay out with damage doesn't mean the compulsory stop: `CarCalls.stopDue` takes that order back for the lap of the stop.
 - **In the picture:** the zone is painted on the road (`src/race/zone.ts`) and is a purple dot on the map. A car in Attack Mode has a purple battery in the tower. No captions for it: it happens nearly 50 times a race.
 
 ## Next
-- Rain, tires and yellow flags, with the Conditions lane.
+- Luke tests races with the series rules and the conditions on. Fresh tires in the box and cheaper stops under a yellow come from the Conditions lane.
 
 ## Good to know
 - With a team the picture runs 0.4 s behind the race instead of 1.5 (`DELAY_PLAYING` in `src/race/main.ts`), so that a call is seen to work at once. The director then sees less far ahead.
