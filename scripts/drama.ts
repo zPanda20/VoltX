@@ -95,6 +95,10 @@ interface RaceNumbers {
   left: number;
   /** Leans, and how they ended. */
   leans: number;
+  /** Dives that went in, and those that got the place or cost something. */
+  dives: number;
+  diveGained: number;
+  diveCost: number;
   gained: number;
   /** Tries in which the bodies met, and how many of those gained the place. */
   touched: number;
@@ -177,7 +181,7 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
   let secondLap = Infinity;
   const start = { beside: -1, moved: 0 };
   const besides: number[] = [];
-  const count = { overtakes: 0, leads: 0, lateOvertakes: 0, lateLeads: 0, easy: 0, early: 0, side: 0, other: 0, spins: 0, out: 0, retired: 0, empty: 0, leans: 0, gained: 0, cost: 0, touched: 0, touchGained: 0, broken: 0, stops: 0 };
+  const count = { overtakes: 0, leads: 0, lateOvertakes: 0, lateLeads: 0, easy: 0, early: 0, side: 0, other: 0, spins: 0, out: 0, retired: 0, empty: 0, leans: 0, dives: 0, diveGained: 0, diveCost: 0, gained: 0, cost: 0, touched: 0, touchGained: 0, broken: 0, stops: 0 };
   // Twenty minutes is far longer than it takes.
   while (!race.finished && race.tick < TICKS * 60 * 20) {
     for (const car of race.cars) {
@@ -208,6 +212,9 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
         count.leads++;
         if (finale(race)) count.lateLeads++;
       }
+      if (e.type === 'dive') count.dives++;
+      if (e.type === 'dive-over' && e.note === 'gained') count.diveGained++;
+      if (e.type === 'dive-over' && e.note === 'cost') count.diveCost++;
       if (e.type === 'lean-over') {
         count.leans++;
         if (e.note === 'gained') count.gained++;
@@ -319,7 +326,7 @@ function report(races: RaceNumbers[], compared: RaceNumbers[], flat: number) {
   // pack, Luke chose about 110 s, and then said 120 to 160 s is fine if the racing is better for it. Other tracks have no target.
   const fullRace = (config.energy.raceKm * 1000) / new Track(track).paths.main!.length;
   const lost = (median(races.flatMap((r) => r.clean)) - flat) * fullRace;
-  const avg = (key: 'overtakes' | 'leads' | 'close' | 'side' | 'other' | 'spins' | 'out' | 'retired' | 'lift' | 'lifted' | 'minutes' | 'left' | 'empty' | 'lateOvertakes' | 'lateLeads' | 'easy' | 'early' | 'field' | 'liftAll' | 'leans' | 'broken' | 'stops' | 'thrift' | 'besideStart' | 'moved' | 'beside') => mean(races.map((r) => r[key]));
+  const avg = (key: 'overtakes' | 'leads' | 'close' | 'side' | 'other' | 'spins' | 'out' | 'retired' | 'lift' | 'lifted' | 'minutes' | 'left' | 'empty' | 'lateOvertakes' | 'lateLeads' | 'easy' | 'early' | 'field' | 'liftAll' | 'leans' | 'dives' | 'diveGained' | 'diveCost' | 'broken' | 'stops' | 'thrift' | 'besideStart' | 'moved' | 'beside') => mean(races.map((r) => r[key]));
   const part = (key: 'gained' | 'cost' | 'touched', list = races) => (100 * list.reduce((sum, r) => sum + r[key], 0)) / Math.max(1, list.reduce((sum, r) => sum + r.leans, 0));
   const plans = PLANS.map((plan) => [plan, share(races.map((r) => r.plan === plan))] as const);
   const most = Math.max(...plans.map(([, won]) => won));
@@ -353,7 +360,8 @@ function report(races: RaceNumbers[], compared: RaceNumbers[], flat: number) {
     ['A lean costs the car that tried', '10% or more', `${part('cost').toFixed(0)}%`, part('cost') >= 10],
     ['The same without the push: a place lost within 5 s, to anyone', '', `${part('cost', compared).toFixed(0)}%`, null],
     ['Leans', '', avg('leans').toFixed(1), null],
-    ['Of these, the cars touched', '', `${part('touched').toFixed(0)}%`, null],
+    ['Dives', '', `${avg('dives').toFixed(1)}: ${avg('diveGained').toFixed(1)} got the place, ${avg('diveCost').toFixed(1)} cost one or a part`, null],
+    ['Of the leans, the cars touched', '', `${part('touched').toFixed(0)}%`, null],
     ['Of those, gained the place', '', `${((100 * races.reduce((sum, r) => sum + r.touchGained, 0)) / Math.max(1, races.reduce((sum, r) => sum + r.touched, 0))).toFixed(0)}%`, null],
     ['Parts bent or broken', '', avg('broken').toFixed(1), null],
     ['Stops for repairs', '', avg('stops').toFixed(2), null],

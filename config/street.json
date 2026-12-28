@@ -23,7 +23,7 @@
     "works": 0.65, "backfires": 0.3, "wall": 0.3, "knock": 0.9, "loss": 0.12
   },
   "aggression": { "clean": -25, "hard": 25, "least": 15, "most": 100 },
-  "dive": { "from": 45, "lost": 60, "waits": 60, "pullsOut": 120, "near": 20, "reach": 12, "brakes": 20, "sticks": 0.75, "nerve": 0.3, "far": 0.3, "later": 0.15, "gives": 0.1, "loss": 0.2, "hits": 0.8, "touch": 0.4, "judged": 120 },
+  "dive": { "perSecond": 0.08, "lost": 30, "waits": 8, "pullsOut": 120, "near": 20, "reach": 12, "brakes": 20, "sticks": 0.75, "nerve": 0.3, "far": 0.3, "later": 0.15, "gives": 0.1, "loss": 0.2, "hits": 0.8, "touch": 0.4, "judged": 120 },
   "swap": { "within": 5, "least": 20, "rolls": 12, "slower": 0.97, "clear": 3, "truce": 60 },
   "slides": {
     "soft": 1.7, "hard": 2.95, "twitch": 0.08, "bigFrom": 0.5, "bigTo": 0.8, "atWall": 0.12, "metres": 2.5, "metresHard": 4.5, "quick": 0.3, "slowsAfter": 0.2,

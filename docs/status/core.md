@@ -20,6 +20,7 @@
 - Real Formula E pace and battery (Luke, 2026-12-27; `docs/street-rules.md`, Energy): a motor in kilowatts, 350 in qualifying and 300 in the race, air drag, regeneration up to 600 kW, and a battery that is the real one's share for the race distance. A clean qualifying lap at Monaco is about 1:29.5. Luke chose how much the race saves: clean race laps about 4 s off flat out, 120 to 160 s over 30 laps. `npm run drama` has a row for it and takes `--set block.name=value`. Open: at 30 laps on Monaco about 10% of the cars ran dry (19 of 192 in the reviewer's 8 races), because `reserve`, `finale` and `keepFor` don't grow with the race; look at it before longer races can be picked.
 
 - Milestone 3, the calls and orders (rules version 15, `docs/street-rules.md`): the attack call costs less, and a driver pays for an attack once told to hold or save, so attacking first no longer runs a car dry; attacking all race empties the battery at 6.1 to 6.5 laps. New: a team's aggression (`calls.aggression`), and the commands `dive` and `swap`; `box` takes null to give the decision back. A race without calls is the same race as on version 14. `npx tsx scripts/calls.ts` measures what calls are worth.
+- Rules version 16 (Luke, 2026-12-28): drivers dive on their own, by their aggression; the commands `dive` and `lean` are gone, and `aggression` works during the race.
 
 ## Next
 - A car that breaks something in the last laps only loses speed.
