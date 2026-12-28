@@ -232,7 +232,7 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
     // A dive is on the brakes later than the corner asks for.
     // Up the inside it holds that speed round the corner, if it sticks, and the other has to give it room.
     if (lunges(car)) target.v *= (1 + config.dive.later) / Math.min(1, car.ext.battle.corner);
-    else if (divedOn(race, car)) target.v *= 1 - config.dive.gives;
+    else if (divedOn(race, car)) target.v = Math.max(target.v * (1 - config.dive.gives), Math.min(target.v, rolling(car)));
     // What the corner ahead allows. The rules only ever take off the power: nothing below slows a car harder than rolling does.
     const allowed = target.v;
     // The car it queues behind is the next one in its own lane: one in another lane is a car to race.

@@ -3,7 +3,7 @@ import { before, test } from 'node:test';
 import { createRace, createRaceContext, initPhysics, raceChecksum, raceRecord, raceResults, replayRace, step, Track, type Car, type Race, type RaceContext, type RulesPlugin } from 'race-manager-3d-engine';
 import config from '../config/street.json' with { type: 'json' };
 import { partsSlow } from '../rules/street/damage.ts';
-import { driving, pull, rolling, toPassing } from '../rules/street/energy.ts';
+import { driving, PLANS, pull, rolling, toPassing } from '../rules/street/energy.ts';
 import { street, type StreetCar, type StreetRace } from '../rules/street/index.ts';
 import { qualify } from '../rules/street/qualifying.ts';
 import { GRID, standInSetup } from '../src/viewer/standIn.ts';
@@ -114,9 +114,16 @@ test('a car in a tow rolls on for longer', () => {
 });
 
 test('drivers spend by their plan', () => {
-  // Over a good many races: in a few, the cars' form on the day counts as much as their plan.
+  // Every car gets each of the plans in turn on the same day: its form that day counts as much as the plan, so it has to cancel out.
   // Halfway is when the leader gets there: car 0 may have retired, and then the race would run to the flag.
-  const cars = Array.from({ length: 18 }, (_, i) => i + 1).flatMap((seed) => drive(start(seed), (race) => Math.max(...race.cars.map((c) => c.progress)) > race.lapLength * LAPS * 0.5).cars.filter((c) => c.state === 'drive'));
+  const cars = [1, 2, 3, 4, 5, 6].flatMap((seed) =>
+    PLANS.flatMap((_, turn) => {
+      const setup = standInSetup(seed, LAPS);
+      setup.entries.forEach((entry, i) => (entry.calls = { plan: PLANS[(i + turn) % PLANS.length]! }));
+      const race: StreetRun = createRace(ctx, setup, { frames: 'none' });
+      return drive(race, () => Math.max(...race.cars.map((c) => c.progress)) > race.lapLength * LAPS * 0.5).cars.filter((c) => c.state === 'drive');
+    }),
+  );
   const left = (plan: string) => {
     const these = cars.filter((c) => c.ext.plan === plan);
     return these.reduce((sum, c) => sum + c.ext.energy, 0) / these.length;
@@ -160,6 +167,7 @@ test('before the finale a pass takes a heavy braking zone and energy to spare', 
 test('the rules never slow a car harder than rolling does', () => {
   let looked = 0;
   let knocked = 0;
+  const dived = new Set<object>();
   // Asked at every car and step of a race: the speed the engine wants for the corner, and what the rules make of it.
   const watched: RulesPlugin<StreetCar, StreetRace> = {
     ...street,
@@ -174,9 +182,10 @@ test('the rules never slow a car harder than rolling does', () => {
         assert.ok(slide.loss <= config.lean.loss * 1.3, `car ${car.idx} brakes by ${slide.loss} after a hit`);
         return void knocked++;
       }
-      // Its own mistake costs a share of what the corner allows.
+      // Its own mistake costs a share of what the corner allows. So does a dive that doesn't come off, which costs more.
+      if (slide && car.ext.dive?.sticks === false) dived.add(slide);
       const scrubs = slide && !slide.hit ? 1 - slide.loss : 1;
-      assert.ok(scrubs >= 1 - config.knobs.mistakeSpeedLoss, `car ${car.idx} loses ${slide?.loss} of its speed by a mistake`);
+      assert.ok(scrubs >= 1 - (slide && dived.has(slide) ? config.dive.loss : config.knobs.mistakeSpeedLoss), `car ${car.idx} loses ${slide?.loss} of its speed by a mistake`);
       // Beside another car, the inside of a bend is the tighter way round: that is the corner's doing.
       const { cornerLeast, cornerMost } = config.battle;
       assert.ok(cornerLeast >= 0.85 && cornerMost <= 1.15 && car.ext.battle.corner >= cornerLeast && car.ext.battle.corner <= cornerMost, `car ${car.idx} takes the bend at ${car.ext.battle.corner} of its speed`);

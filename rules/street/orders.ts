@@ -71,7 +71,8 @@ function mayDive(race: R, car: C): void {
   if (!other || !onRoad(other) || mates(car, other) || inTruce(race, car, other) || other.progress - car.progress > numbers.near) return;
   const { brake } = heavy(race, car);
   if (brake > numbers.pullsOut || brake < numbers.brakes) return;
-  if (race.rng() >= numbers.perSecond * (car.aggr / 75) ** numbers.keen * TICK) return;
+  const keen = car.aggr / 75;
+  if (race.rng() >= numbers.perSecond * keen * keen * TICK) return;
   car.ext.dive = { car: other.idx, since: race.t, place: race.positionOf(car.idx), broken: brokenness(car), sticks: null, hits: false, corner: 0 };
 }
 
