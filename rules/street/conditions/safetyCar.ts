@@ -66,7 +66,7 @@ export function behindSafetyCar(race: R, car: C, target: DriveTarget, now: Yello
   if (ahead) {
     const room = ahead.at - car.progress - (leads ? numbers.gap : config.vehicle.length + numbers.queue);
     // As fast as still lets it slow down gently to the speed of the one ahead.
-    v = Math.min(numbers.catches, room > 0 ? Math.sqrt(ahead.v ** 2 + 2 * numbers.slows * room) : ahead.v * 0.9);
+    v = Math.min(numbers.catches, room > 0 ? Math.sqrt(ahead.v * ahead.v + 2 * numbers.slows * room) : ahead.v * 0.9);
   }
   // Coming down from racing speed it brakes no harder than in the warning.
   target.v = Math.min(target.v, Math.max(v, car.v - config.conditions.yellow.slows * TICK));
