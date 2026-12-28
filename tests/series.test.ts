@@ -102,6 +102,19 @@ test('Attack Mode: everyone takes it, for as long as it lasts, and it gives more
   assert.ok(taken.reduce((a, b) => a + b) >= 24 * numbers.attackMode.uses * 0.8, `${taken.join(' ')}`);
 });
 
+test('a car beside it does not push anyone past the zone, and on a short lap everyone still gets all of it', () => {
+  // Punta del Este is where most were pushed past it: 34 in two races. In Hong Kong the zone is just after the line and a lap is hardly longer than the power lasts.
+  for (const id of ['punta-del-este', 'hong-kong'] as const) {
+    const there = createRaceContext(new Track(PARC[id].def), street);
+    const race: StreetRun = createRace(there, { ...standInSetup(1, 8), series: { attackMode: true } } as RaceSetup, { frames: 'none' });
+    const said = finish(race);
+    const missed = said.filter(({ type }) => type === 'attack-mode-missed').length;
+    assert.ok(missed <= 3, `${id}: ${missed} missed it`);
+    const short = race.cars.filter(({ state, ext }) => state !== 'retired' && ext.series!.mode!.used < numbers.attackMode.uses).length;
+    assert.ok(short <= 2, `${id}: ${short} cars came home with some left`);
+  }
+});
+
 test('a team can call for Attack Mode or hold it back, and the driver never throws it away', () => {
   const race = start(4, { attackMode: true });
   while (race.cars[6]!.lap < 2) step(race);
@@ -172,13 +185,16 @@ test('a call to come in counts for the compulsory stop: too early it waits, and 
 });
 
 test('nobody takes Attack Mode on the way into the pits', () => {
-  const race = start(7, { attackMode: true, pitBoost: true }, {}, 8);
-  const wasted = new Set<number>();
-  const said = finish(race, () => {
-    for (const { idx, path, ext } of race.cars) if (path === 'pit' && ext.series!.mode!.left > 0) wasted.add(idx);
-  });
-  assert.ok(said.filter(({ type }) => type === 'attack-mode').length > 30);
-  assert.ok(wasted.size <= 2, `${wasted.size} cars came in with it on`);
+  // In Paris the zone is just after the line: a driver makes up its mind on the lap before, past the way into the pits.
+  for (const there of [ctx, createRaceContext(new Track(PARC.paris.def), street)]) {
+    const race: StreetRun = createRace(there, { ...standInSetup(7, 8), series: { attackMode: true, pitBoost: true } } as RaceSetup, { frames: 'none' });
+    const wasted = new Set<number>();
+    const said = finish(race, () => {
+      for (const { idx, path, ext } of race.cars) if (path === 'pit' && ext.series!.mode!.left > 0) wasted.add(idx);
+    });
+    assert.ok(said.filter(({ type }) => type === 'attack-mode').length > 30);
+    assert.ok(wasted.size <= 2, `${wasted.size} cars came in with it on`);
+  }
 });
 
 test('the forecast knows the stop: a plan that is held gets home, and the battery is fuller after it', () => {
