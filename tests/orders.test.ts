@@ -86,7 +86,7 @@ test('drivers dive on their own, more so with their elbows out, and every dive e
           assert.equal(doing(race, idx).diving, ext.dive !== null);
           if (!ext.dive || running.has(idx)) continue;
           running.set(idx, { at: race.t, in: false });
-          assert.ok(lap >= 1 && !ext.swap);
+          assert.ok(lap >= 2 && !ext.swap, 'not on the first lap');
           assert.notEqual(race.cars[ext.dive.car]!.entry.driver.team, race.cars[idx]!.entry.driver.team, 'never on the teammate');
         }
       }

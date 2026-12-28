@@ -67,7 +67,8 @@ const mates = (a: C, b: C): boolean => a !== b && a.entry.driver.team === b.entr
  * one with its elbows out often. A team says how hard its driver races, never when to dive (Luke).
  */
 function mayDive(race: R, car: C): void {
-  if (neutral(race) || !onRoad(car) || !car.ext.attacks || car.ext.empty || car.ext.call === 'save' || car.ext.swap || car.ext.series?.mode?.goes || car.lap < 1) return;
+  // `lap` is 0 up to the line and 1 on the first lap.
+  if (neutral(race) || !onRoad(car) || !car.ext.attacks || car.ext.empty || car.ext.call === 'save' || car.ext.swap || car.ext.series?.mode?.goes || car.lap < 2) return;
   const other = race.cars[car.ext.behind];
   if (!other || !onRoad(other) || mates(car, other) || inTruce(race, car, other) || other.progress - car.progress > numbers.near) return;
   const { brake } = heavy(race, car);

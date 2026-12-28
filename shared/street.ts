@@ -156,11 +156,11 @@ export interface StreetResult {
 
 /**
  * For the plan and the pit wall: what a battery will do to the flag under a call, the laps a car has done counted in work, and
- * whether its driver wants to come in for repairs. They only read a race.
+ * whether its driver wants to come in for repairs or new tires (`wouldStop`), or for its compulsory stop a lap early under a yellow (`cheapNow`). They only read a race.
  */
 export { forecast, planLaps, planOf, type BatteryNow, type Forecast } from '../rules/street/forecast.ts';
 export { workDone, type EnergyMap } from '../rules/street/energy.ts';
-export { wouldStop } from '../rules/street/pits.ts';
+export { cheapNow, wouldStop } from '../rules/street/pits.ts';
 
 /**
  * Qualifying and the order of a weekend's sessions. `nextSession` says what to show next; play its `setup` with

@@ -88,6 +88,10 @@ export function watch(race: R, state: YellowState): void {
     now.told = 'called';
     race.event('yellow', [now.car], now.from - race.t, now.why);
     if (now.safety) race.event('safety-car', [now.car], now.from - race.t);
+    // A stop is cheap now: whoever has just gone past the point where it is decided thinks again.
+    const { track } = race;
+    const way = track.branch('pit');
+    for (const car of race.cars) if (way && car.path === 'main' && car.branch !== 'pit' && way.out.mainS - car.s > config.pit.lineUpAt / 2) delete car.branchDecided.pit;
   }
   if (now.safety && (now.told === 'called' || now.told === 'ends') && race.t >= now.from) leadsField(race, now, now.safety);
   if (now.told === 'called' && race.t >= now.until - (now.safety ? config.conditions.safety.ends : numbers.ends)) {
@@ -197,6 +201,46 @@ export function drivesUnderYellow(race: R, car: C, target: DriveTarget): boolean
 
 /** Where cars wait in the pit lane when its end is shut: just before the speed limit ends. */
 const exitOf = (race: R): number => (race.track.def.data as { pitLimit: { to: number } }).pitLimit.to - 3;
+
+/**
+ * What a stop costs a driver who comes to the pits now, under a yellow or behind a safety car, in seconds of racing. `usual`: what it costs
+ * while the others race, `stands`: how long the car is in its box, `box`: how far down the lane that is (m). Null when there is no yellow.
+ *
+ * Nobody is told how long it will last, so a driver reckons with the usual time until the end is announced.
+ */
+export function stopUnderYellow(race: R, car: C, usual: number, stands: number, box: number): number | null {
+  const now = underYellow(race);
+  const lane = race.track.branch('pit');
+  if (!now || !lane) return null;
+  const lasts = now.told === 'ends' ? now.until - race.t : Math.max(numbers.ends, now.from - race.t + (now.safety ? config.conditions.safety.usual : (numbers.lasts[0]! + numbers.lasts[1]!) / 2));
+  const togo = (((lane.out.mainS - car.s) % race.lapLength) + race.lapLength) % race.lapLength;
+  const speed = now.safety ? config.conditions.safety.speed : numbers.speed;
+  // What is left of it when the car turns in, and the seconds before the box and from there to the end of the speed limit.
+  const left = lasts - togo / speed;
+  const [before, after] = [box / speed, Math.max(1, exitOf(race) - box) / speed];
+  const under = (from: number, takes: number): number => Math.max(0, Math.min(1, (left - from) / takes));
+  if (!now.safety) {
+    // The others do few metres meanwhile, and each is worth less than a second. What falls after the green costs what it always does.
+    const pace = race.lapLength / race.state.lapTime!;
+    const through = Math.max(0, lane.path.length - lane.bypassed) / 2;
+    const { pitLoss } = race.state;
+    // From when, how long, metres lost under it, and its part of the usual cost.
+    const parts = [
+      [0, before, through, pitLoss / 2],
+      [before, stands, speed * (stands + numbers.halts), stands],
+      [before + stands, after, through, pitLoss / 2],
+    ] as const;
+    return parts.reduce((sum, [from, takes, metres, part]) => {
+      const share = under(from, takes);
+      return sum + (share * metres) / pace + ((1 - share) * usual * part) / (pitLoss + stands);
+    }, 0);
+  }
+  if (left <= 0) return usual;
+  // The end of the lane is shut until the line has gone by: it costs every place, whatever is done in the box.
+  const order = now.order ?? race.order.filter((idx) => race.racing(race.cars[idx]!) && race.cars[idx]!.path === 'main');
+  const behind = Math.max(0, order.length - 1 - order.indexOf(car.idx));
+  return Math.min(usual, behind * config.conditions.safety.place + (1 - under(before, stands)) * stands);
+}
 
 /** In `drive`, for a car in the pit lane: no faster than those on the lap, also on its way out, or a stop would win places. */
 export function pitsUnderYellow(race: R, car: C, target: DriveTarget): void {

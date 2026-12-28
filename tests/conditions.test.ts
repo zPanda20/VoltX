@@ -4,6 +4,8 @@ import { createRace, createRaceContext, initPhysics, raceChecksum, raceRecord, r
 import config from '../config/street.json' with { type: 'json' };
 import { drawn, forecastRain, neutral, tiresHold, type RainReport, type StreetConditions } from '../rules/street/conditions/index.ts';
 import { drawRain, gripIn } from '../rules/street/conditions/rain.ts';
+import { whole } from '../rules/street/damage.ts';
+import { choice, wouldStop } from '../rules/street/pits.ts';
 import { street, type StreetCar, type StreetRace } from '../rules/street/index.ts';
 import { nextSession, type QualifyingLap } from '../rules/street/qualifying.ts';
 import { addressOf, conditionsIn, flagAt, flagWords, forecastWords, weatherAt, weatherWords } from '../src/race/conditions.ts';
@@ -56,13 +58,14 @@ describe('full course yellow', () => {
   function stopped(seed: number, laps = 5, on = ctx) {
     const race = start(seed, laps, { yellows: true }, on);
     drive(race, (r) => r.t > 60);
+    assert.equal(race.state.conditions!.yellow!.now, null, 'this seed has a yellow of its own');
     const car = someone(race, 15);
     race.fail(car, 'retired');
     return { race, car };
   }
 
   test('a car that stops brings one out: warned, slow together, nobody passes, then green', () => {
-    for (const seed of [1, 2, 3]) {
+    for (const seed of [1, 3, 4]) {
       const { race, car } = stopped(seed);
       const from = race.t;
       const said: RaceEvent[] = [];
@@ -229,7 +232,9 @@ describe('safety car', () => {
       drive(race, () => race.t > wait);
       const car = race.cars[state!.now!.order![place]!]!;
       step(race, [{ car: car.idx, type: 'box', value: true }]);
-      drive(race, () => car.path === 'pit');
+      // However far it has to go to the pits: the track isn't clear before it is there.
+      const { safety: out } = state!.now!;
+      drive(race, () => car.path === 'pit', () => void (out!.cleared = Math.max(out!.cleared, race.t + 1)));
       assert.ok(neutral(race));
       const line = state!.now!.order!.map((i) => race.cars[i]!).filter((c) => c !== car);
       drive(race, () => car.path === 'main');
@@ -336,6 +341,72 @@ describe('tire wear', () => {
     const held = (worn: number) => tiresHold({ ext: { wear: worn } } as StreetRun['cars'][0]);
     assert.equal(tiresHold({ ext: {} } as StreetRun['cars'][0]), 1);
     assert.ok(held(0) === 1 && held(1) === 1 - wear.loses && held(9) === held(wear.most));
+    race.dispose();
+  });
+});
+
+describe('stops', () => {
+  /** A race in which this car is `before` metres from the pit entry on lap `lap`, and a yellow is called when asked. */
+  function near(place: number, before: number, lap = 3, conditions: StreetConditions = { yellows: true, safetyCar: true }) {
+    const race = start(4, 8, conditions);
+    const way = race.track.branch('pit')!.out.mainS;
+    let car: StreetRun['cars'][0];
+    drive(race, (r) => {
+      car = r.cars[r.order[place]!]!;
+      return car.lap === lap && car.path === 'main' && car.state === 'drive' && car.s > way - before && car.s < way;
+    });
+    const { yellow: state } = race.state.conditions!;
+    const call = (safetyCar = false) => {
+      const calm = race.t + yellow.lasts[0]! + yellow.counts;
+      state!.now = { calledAt: race.t, from: race.t + yellow.counts, until: safetyCar ? 1e9 : calm, car: 0, why: 'stopped', told: 'nothing', order: null, inPits: {}, ...(safetyCar && { safety: { at: null, v: 0, cleared: calm } }) };
+      step(race);
+    };
+    return { race, car: car!, call };
+  }
+
+  test('a stop is cheaper under a yellow, unless the green comes first, and behind a safety car it costs the leader most', () => {
+    const { race, car, call } = near(0, 200);
+    const last = race.cars[race.order.findLast((i) => race.cars[i]!.path === 'main' && race.racing(race.cars[i]!))!]!;
+    const usual = choice(race, car).stop;
+    assert.equal(choice(race, last).stop, usual);
+    call();
+    const cheap = choice(race, car).stop;
+    assert.ok(cheap > 0 && cheap < usual * 0.7, `${cheap} s against ${usual}`);
+    // Half a lap from the pits it will be green again.
+    assert.ok(choice(race, { ...car, s: car.s - race.lapLength / 2 }).stop > usual * 0.95);
+    call(true);
+    const [first, back] = [choice(race, car).stop, choice(race, { ...car, idx: last.idx }).stop];
+    assert.ok(first > back + 5 && first <= usual, `${first} s for the leader, ${back} for the last`);
+    race.dispose();
+  });
+
+  test('damage that is not worth a stop is worth one under a yellow, also for a driver who has just decided to go round again', () => {
+    for (const comes of [true, false]) {
+      const { race, car, call } = near(12, 180);
+      car.ext.parts = { ...whole(), nose: 1, tail: 1 };
+      assert.equal(car.branchDecided.pit, car.lap, 'it has decided');
+      assert.ok(!wouldStop(race, car));
+      if (comes) call();
+      const { lap } = car;
+      drive(race, () => car.path === 'pit' || car.lap > lap);
+      assert.equal(car.path, comes ? 'pit' : 'main');
+      race.dispose();
+    }
+  });
+
+  test('every stop puts on new tires while the car is mended, and drivers count them in', () => {
+    const { race, car } = near(12, 400, 3, { yellows: true, wear: true });
+    const { wear: worn, parts } = car.ext;
+    assert.ok(worn! > 0.2);
+    const stay = choice(race, car).stay;
+    car.ext.wear = 0;
+    assert.ok(choice(race, car).stay < stay - 0.3);
+    Object.assign(car.ext, { wear: worn, parts: { ...parts, nose: 0, tail: 0 } });
+    step(race, [{ car: car.idx, type: 'box', value: true }]);
+    drive(race, () => car.ext.stop !== null);
+    assert.ok(car.ext.stop! > config.pit.stand + wear.change - 0.1);
+    drive(race, () => car.ext.stops === 1);
+    assert.ok(car.ext.wear < 0.01);
     race.dispose();
   });
 });
