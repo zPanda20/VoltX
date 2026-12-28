@@ -53,8 +53,8 @@ export const stopDue = (car: C): boolean => car.ext.series?.stop != null && car.
 /** Laps from here to the end of the first one on which it can make its stop: what is broken can wait for that. Null when no stop is due. */
 export const untilStop = (race: R, car: C): number | null => (stopDue(car) ? Math.max(0, race.state.series!.stop!.from - car.progress / race.lapLength) : null);
 
-/** The pit entry comes up. Does it come in for its compulsory stop? `broken`: something is worth repairing. */
-export function wantsStop(race: R, car: C, told: 'box' | 'stay' | null, broken: boolean): boolean {
+/** The pit entry comes up. Does it come in for its compulsory stop? `slower`: what is broken costs it this share of its speed. */
+export function wantsStop(race: R, car: C, told: 'box' | 'stay' | null, slower: number): boolean {
   if (!stopDue(car)) return false;
   const { from, to, kind } = race.state.series!.stop!;
   const stop = car.ext.series!.stop!;
@@ -65,7 +65,7 @@ export function wantsStop(race: R, car: C, told: 'box' | 'stay' | null, broken: 
   if (told) return told === 'box';
   const mate = race.cars.some((c) => c !== car && c.entry.driver.team === car.entry.driver.team && (c.path === 'pit' || (race.racing(c) && c.ext.series!.stop!.at === lap && c.branchDecided.pit === c.lap && c.lap === car.lap)));
   // A teammate in the box: once round again. For a change of cars both can stand there.
-  return (broken || lap >= stop.at) && !(mate && kind === 'boost');
+  return (slower >= numbers.hurt || lap >= stop.at) && !(mate && kind === 'boost');
 }
 
 /** It stays out this time round: the battery has to last a lap longer than it thought. */
@@ -83,6 +83,9 @@ export function intoPits(race: R, car: C): void {
   if (stopDue(car) && car.lap >= race.state.series!.stop!.from) Object.assign(car.ext.series!.stop!, { at: car.lap, serves: true });
 }
 const serves = (car: C): boolean => car.ext.series?.stop?.serves === true;
+
+/** Is it in to change to its second car? */
+export const swapsCar = (race: R, car: C): boolean => serves(car) && race.state.series!.stop!.kind === 'swap';
 
 /** Seconds the car stands, when `repairs` is what mending it takes with the stop's own few seconds. */
 export function stands(race: R, car: C, repairs: number): number {

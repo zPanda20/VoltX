@@ -10,7 +10,7 @@
   "paceSpread": 0.015,
   "energy": {
     "usable": 38.5, "raceKm": 100, "thirst": 0.665, "paper": 1.04, "leastSaving": 0.03, "racePower": 300, "qualifyingPower": 350, "dragArea": 1.1, "regenPower": 600, "reserve": 0.015, "keep": 0.4, "planLean": 0.12,
-    "ease": 0.4, "chase": 0.5, "chaseUnder": 0.4, "losing": 40, "chaseTo": 120, "most": 0.1,
+    "ease": 0.4, "chase": 0.5, "chaseUnder": 0.4, "losing": 40, "chaseTo": 300, "most": 0.1,
     "finale": 1.3, "finaleSpare": -0.25, "finaleLift": 0,
     "trainGap": 0.25, "trainRoom": 6.2, "closing": 0.15, "opens": 0.5, "chain": 0.3,
     "passFrom": 500, "passDrop": 28, "passSpare": 0, "spendAll": 0.1, "finaleUnder": 0.015, "yieldFrom": 10, "yieldBeside": 3, "yieldSpare": 0.025, "passLift": 0.3, "attackGap": 50,
@@ -37,10 +37,10 @@
   },
   "pit": { "speed": 16.7, "stand": 2, "wonBack": 0.2, "decideAt": 250, "lineUpAt": 120 },
   "series": {
-    "attackMode": { "power": 50, "seconds": 60, "uses": 2, "fromLap": 2, "plans": { "early": [0.12, 0.38], "middle": [0.28, 0.55], "late": [0.45, 0.72] }, "spread": 0.12, "waits": 1, "gapBehind": 0.8, "slowest": 20, "offLine": 4.5, "clearOfPits": 60, "clearBefore": 70, "before": 8, "after": 16, "movesOver": 120, "decides": 200, "wide": 1, "loses": 0.2, "dares": 0.15 },
-    "stop": { "opens": 0.3, "closes": 0.7, "middle": 0.6, "penalty": 30 },
-    "pitBoost": { "gain": 0.1, "kilowatts": 600 },
-    "carSwap": { "battery": 0.62, "stand": 10 }
+    "attackMode": { "power": 50, "seconds": 60, "uses": 2, "fromLap": 2, "plans": { "early": [0.12, 0.38], "middle": [0.28, 0.55], "late": [0.45, 0.72] }, "spread": 0.12, "waits": 1, "gapBehind": 0.8, "slowest": 20, "offLine": 4.5, "clearOfPits": 60, "clearBefore": 85, "before": 8, "after": 16, "movesOver": 120, "decides": 200, "wide": 1, "loses": 0.2, "dares": 0.15 },
+    "stop": { "opens": 0.3, "closes": 0.7, "middle": 0.8, "hurt": 0.05, "penalty": 30 },
+    "pitBoost": { "battery": 0.95, "gain": 0.1, "kilowatts": 600 },
+    "carSwap": { "battery": 0.55, "stand": 10 }
   },
   "race": { "laps": 8 },
   "qualifying": { "groups": 4, "shootout": 6, "outLaps": 1, "gap": 6, "shootoutGap": 12, "lineAt": 2, "lineGap": 7, "lineWithin": 90, "green": 2, "runUp": 800, "push": 1.2, "mistakeRate": 0.006 },

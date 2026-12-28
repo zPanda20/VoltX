@@ -75,6 +75,8 @@ interface RaceNumbers {
   easy: number;
   /** Cars within 5 s of the leader at three-quarter distance, the leader not counted. */
   close: number;
+  /** The same at three quarters. */
+  closeLate: number;
   /** Contacts the engine or the rules report as side to side. */
   side: number;
   /** All other contacts: nose to tail. */
@@ -178,6 +180,8 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
   const race: Race<StreetCar, StreetRace> = createRace(ctx, setupOf(seed), { frames: 'none' });
   const mark = race.lapLength * LAPS * 0.5;
   const at: number[] = [];
+  /** The same as `at` at three quarters: by then everyone has made a compulsory stop. */
+  const late: number[] = [];
   const speed = race.cars.map(() => 0);
   /** What each car has rolled since it was last on power. One look on power is a wobble, two are not. */
   const fresh = () => ({ metres: 0, lost: 0, braking: false, power: 0 });
@@ -278,6 +282,7 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
     if (race.tick % LOOK === 0 && race.t >= secondLap) besides.push(fighting());
     race.cars.forEach((c, i) => {
       if (at[i] === undefined && c.progress >= mark && race.racing(c)) at[i] = race.t;
+      if (late[i] === undefined && c.progress >= mark * 1.5 && race.racing(c)) late[i] = race.t;
       // Looked at ten times a second: from one step to the next the speed wobbles a little.
       if (race.tick % LOOK) return;
       if (c.state === 'spin' || c.ext.slide) troubleAt[i] = race.t;
@@ -305,7 +310,10 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
       } else if (++run.power > 1) coast[i] = fresh();
     });
   }
-  const first = Math.min(...at.filter((t) => t !== undefined));
+  const close = (times: number[]) => {
+    const passed = times.filter((t) => t !== undefined);
+    return passed.filter((t) => t <= Math.min(...passed) + 5).length - 1;
+  };
   const winner = raceResults(race)[0]!;
   return {
     seed,
@@ -318,7 +326,8 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
     besideStart: start.beside,
     moved: start.moved,
     beside: mean(besides),
-    close: at.filter((t) => t !== undefined && t <= first + 5).length - 1,
+    close: close(at),
+    closeLate: close(late),
     poleWins: winner.car === 0,
     backWins: winner.car >= race.cars.length / 2,
     thrift: 1 + race.cars.filter((c) => c.ext.uses < race.cars[winner.car]!.ext.uses).length,
@@ -362,7 +371,7 @@ function report(races: RaceNumbers[], compared: RaceNumbers[], flat: number) {
   // pack, Luke chose about 110 s, and then said 120 to 160 s is fine if the racing is better for it. Other tracks have no target.
   const fullRace = (config.energy.raceKm * 1000) / new Track(track).paths.main!.length;
   const lost = (median(races.flatMap((r) => r.clean)) - flat) * fullRace;
-  const avg = (key: 'overtakes' | 'leads' | 'close' | 'side' | 'other' | 'spins' | 'out' | 'retired' | 'lift' | 'lifted' | 'minutes' | 'left' | 'empty' | 'lateOvertakes' | 'lateLeads' | 'easy' | 'early' | 'field' | 'liftAll' | 'leans' | 'dives' | 'diveGained' | 'diveCost' | 'broken' | 'stops' | 'thrift' | 'besideStart' | 'moved' | 'beside') => mean(races.map((r) => r[key]));
+  const avg = (key: 'overtakes' | 'leads' | 'close' | 'closeLate' | 'side' | 'other' | 'spins' | 'out' | 'retired' | 'lift' | 'lifted' | 'minutes' | 'left' | 'empty' | 'lateOvertakes' | 'lateLeads' | 'easy' | 'early' | 'field' | 'liftAll' | 'leans' | 'dives' | 'diveGained' | 'diveCost' | 'broken' | 'stops' | 'thrift' | 'besideStart' | 'moved' | 'beside') => mean(races.map((r) => r[key]));
   const part = (key: 'gained' | 'cost' | 'touched', list = races) => (100 * list.reduce((sum, r) => sum + r[key], 0)) / Math.max(1, list.reduce((sum, r) => sum + r.leans, 0));
   const plans = PLANS.map((plan) => [plan, share(races.map((r) => r.plan === plan))] as const);
   const most = Math.max(...plans.map(([, won]) => won));
@@ -370,6 +379,7 @@ function report(races: RaceNumbers[], compared: RaceNumbers[], flat: number) {
     ['Overtakes after lap 1', '60 or more', avg('overtakes').toFixed(1), avg('overtakes') >= 60],
     ['Lead changes', '5 or more', avg('leads').toFixed(1), avg('leads') >= 5],
     ['Cars within 5 s of the leader at half distance', '6 or more', avg('close').toFixed(1), avg('close') >= 6],
+    ['The same at three quarters', '', avg('closeLate').toFixed(1), null],
     ['Side-to-side contacts', '10 to 40', avg('side').toFixed(1), avg('side') >= 10 && avg('side') <= 40],
     ['Cars put out by contact', '2 or fewer', avg('out').toFixed(2), avg('out') <= 2],
     ["Winner's energy left", 'under 3%', `${(100 * avg('left')).toFixed(1)}%`, avg('left') < 0.03],

@@ -396,7 +396,8 @@ export const lifts = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>, li
  * is to make up in every lap that is left, the longer.
  */
 function mostRolled(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): number {
-  if (!car.ext.owes || attacksOn(car)) return numbers.liftShare;
+  // So it is when a long stretch before or after a compulsory stop leaves it short.
+  if (!(car.ext.owes || car.ext.series?.stop) || attacksOn(car)) return numbers.liftShare;
   const lapsLeft = Math.max(0.5, race.setup.laps - car.progress / race.lapLength);
   return Math.min(numbers.owesMost, numbers.liftShare + (numbers.owesLift * Math.max(0, -car.ext.spare)) / lapsLeft);
 }

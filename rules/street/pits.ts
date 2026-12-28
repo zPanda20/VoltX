@@ -6,7 +6,7 @@ import { TICK, type Car, type DriveTarget, type Race, type RacingLine } from 'ra
 import config from '../../config/street.json' with { type: 'json' };
 import { repairTime, slowed, whole } from './damage.ts';
 import { losesALap, pull, racingOn, secondsFor, workDone } from './energy.ts';
-import { served, stands, staysOut, untilStop, wantsStop } from './series/stops.ts';
+import { served, stands, staysOut, swapsCar, untilStop, wantsStop } from './series/stops.ts';
 import type { StreetCar, StreetRace } from './index.ts';
 
 const { vehicle, asphalt, pit: numbers } = config;
@@ -85,7 +85,7 @@ export function choice(race: R, car: C): { stay: number; stop: number } {
 /** A stop pays if what is broken would cost more until the flag. */
 export function wantsRepair(race: R, car: C): boolean {
   const { told } = car.ext;
-  const comes = wantsStop(race, car, told, slowed(car) > 0) || told === 'box' || (told !== 'stay' && wouldStop(race, car));
+  const comes = wantsStop(race, car, told, slowed(car)) || told === 'box' || (told !== 'stay' && wouldStop(race, car));
   if (!comes) staysOut(race, car);
   return comes;
 }
@@ -121,7 +121,8 @@ export function stops(race: R): void {
     if (e.stop === null && car.v < 0.2 && car.s > box - vehicle.length - 2) {
       // Standing still behind a teammate isn't a jam either.
       car.parked = true;
-      if (car.s < box - 1.5) {
+      // For a change of cars the place behind the teammate will do.
+      if (car.s < box - 1.5 && !swapsCar(race, car)) {
         const free = !race.cars.some((c) => c !== car && c.path === 'pit' && c.parked && c.s > car.s && c.s < box + 2);
         if (free) car.parked = false;
         continue;

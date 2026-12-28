@@ -54,8 +54,8 @@ export function startSeries(race: Race<StreetCar, StreetRace>): void {
     zone: attackMode ? findZone(race) : null,
     stop: canStop ? { kind, ...stopWindow(race.setup.laps) } : null,
   };
-  // From here on the battery is that of one car.
-  if (canStop && kind === 'swap') race.state.energy!.battery *= config.series.carSwap.battery;
+  // From here on the battery is the one a car starts with.
+  if (canStop) race.state.energy!.battery *= config.series[pitBoost ? 'pitBoost' : 'carSwap'].battery;
   for (const car of race.cars) car.ext.series = { mode: null, stop: null };
   if (race.state.series.zone) planModes(race);
   if (canStop) planStops(race);
