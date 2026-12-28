@@ -85,11 +85,11 @@ export function forecast(map: EnergyMap, plan: EnergyPlan, laps: number, call: E
     attacking = call === 'attack' && (work < laps - numbers.finale || spare > (attacking ? 0 : numbers.attackAgain * forLaps(laps)));
     const ahead = Math.max(0.03, Math.min(1, to - done));
     // Whoever is behind its plan after an attack is back to the plan first.
-    const kept = (call === 'attack' ? 0 : callKeeps(call)) * tank.saving * Math.max(0, Math.min(1, ((to - done - ahead) * forLaps(laps)) / numbers.keepFor));
+    const kept = (call === 'attack' ? 0 : callKeeps(call, laps)) * tank.saving * Math.max(0, Math.min(1, (to - done - ahead) / numbers.keepFor));
     const wants = ((left - kept - planned(plan, Math.min(1, (done + ahead) / to), to, tank)) * tank.battery) / (ahead * tank.lap * now.uses);
     const lift = liftFor(map, wants) * (attacking ? attackLift(attacked) : 1);
     const used = ((shareWith(map, lift) * map.lap * TOWED) / map.battery) * now.uses * (1 + (attacking ? numbers.attackHeat * tired(attacked) : 0)) * step;
-    if (attacking || kept >= callKeeps('save') * tank.saving) called[lap] = true;
+    if (attacking || kept >= callKeeps('save', laps) * tank.saving) called[lap] = true;
     if (used >= energy) {
       uses[lap]! += energy;
       return { laps: uses, dry: work + (step * energy) / used, called };

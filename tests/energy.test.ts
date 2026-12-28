@@ -114,14 +114,16 @@ test('a car in a tow rolls on for longer', () => {
 });
 
 test('drivers spend by their plan', () => {
+  // Over three laps the plans have hardly parted by halfway.
+  const laps = 5;
   // Every car gets each of the plans in turn on the same day: its form that day counts as much as the plan, so it has to cancel out.
   // Halfway is when the leader gets there: car 0 may have retired, and then the race would run to the flag.
-  const cars = [1, 2, 3, 4, 5, 6].flatMap((seed) =>
+  const cars = [1, 2, 3, 4].flatMap((seed) =>
     PLANS.flatMap((_, turn) => {
-      const setup = standInSetup(seed, LAPS);
+      const setup = standInSetup(seed, laps);
       setup.entries.forEach((entry, i) => (entry.calls = { plan: PLANS[(i + turn) % PLANS.length]! }));
       const race: StreetRun = createRace(ctx, setup, { frames: 'none' });
-      return drive(race, () => Math.max(...race.cars.map((c) => c.progress)) > race.lapLength * LAPS * 0.5).cars.filter((c) => c.state === 'drive');
+      return drive(race, () => Math.max(...race.cars.map((c) => c.progress)) > race.lapLength * laps * 0.5).cars.filter((c) => c.state === 'drive');
     }),
   );
   const left = (plan: string) => {

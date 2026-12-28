@@ -23,6 +23,13 @@ const option = (name: string, usual: string): string => {
   const at = process.argv.indexOf(name);
   return at < 0 ? usual : process.argv[at + 1]!;
 };
+// Try other numbers without editing the file, as in drama.ts: --set dive.hits=0.4
+for (const pair of option('--set', '').split(',').filter(Boolean)) {
+  const [key, value] = pair.split('=');
+  const names = key!.split('.');
+  const block = names.slice(0, -1).reduce((at, name) => at[name] as Record<string, unknown>, config as Record<string, unknown>);
+  block[names.at(-1)!] = Number(value);
+}
 const track = option('--track', 'monaco');
 if (!Object.hasOwn(TRACKS, track)) throw new Error(`no track ${track}: pick one of ${Object.keys(TRACKS).join(', ')}`);
 const races = Number(option('--races', '40'));

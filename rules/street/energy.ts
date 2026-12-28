@@ -31,7 +31,7 @@ export const CALLS = ['save', 'hold', 'attack'] as const;
 export type EnergyCall = (typeof CALLS)[number];
 const KEEPS: Record<EnergyCall, number> = { save: 1, hold: 0, attack: -1 };
 /** Battery a call wants above the plan, as a share of what the race makes everyone save: below the plan for attack. */
-export const callKeeps = (call: EnergyCall): number => KEEPS[call] * numbers.callKeeps;
+export const callKeeps = (call: EnergyCall, laps: number): number => KEEPS[call] * numbers.callKeeps * forLaps(laps);
 
 /** A place where cars brake hard: from where flat out, to the slowest point, and the speed there. */
 export interface Zone {
@@ -274,9 +274,10 @@ export function liftFor({ shares }: EnergyMap, share: number): number {
  * flat out costs `flat` times an average one; a lap of the finale is planned at `keep` of the way from an average lap to that. The plans differ in how they get to the finale.
  */
 export function planned(plan: EnergyPlan, done: number, laps: number, { flat, saving, finale = numbers.finale }: EnergyMap): number {
+  const reserve = numbers.reserve * forLaps(laps);
   const start = finale === 0 ? 1 : Math.max(0.1, 1 - finale / laps);
-  const keep = finale === 0 ? numbers.reserve : Math.min(0.9, (1 + numbers.keep * (flat - 1)) * (1 - start));
-  if (done >= start && start < 1) return numbers.reserve + ((keep - numbers.reserve) * (1 - done)) / (1 - start);
+  const keep = finale === 0 ? reserve : Math.min(0.9, (1 + numbers.keep * (flat - 1)) * (1 - start));
+  if (done >= start && start < 1) return reserve + ((keep - reserve) * (1 - done)) / (1 - start);
   const part = done / start;
   return 1 - (1 - keep) * part - LEAN[plan] * numbers.planLean * forLaps(laps) * saving * 4 * part * (1 - part);
 }
@@ -320,8 +321,8 @@ export function useEnergy(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>
   // Whoever has attacked has to make up for it before anything else.
   if (e.spare >= 0) e.owes = false;
   else if (e.call === 'attack') e.owes = true;
-  // A call moves what the driver lifts for, less and less over the last `keepFor` laps (more in a longer race) and a lap: nothing is worth saving past the flag.
-  const kept = (e.owes ? 0 : callKeeps(e.call)) * tank.saving * Math.max(0, Math.min(1, ((laps - work - ahead) * forLaps(race.setup.laps)) / numbers.keepFor));
+  // A call moves what the driver lifts for, less and less over the last `keepFor` laps and a lap: nothing is worth saving past the flag.
+  const kept = (e.owes ? 0 : callKeeps(e.call, race.setup.laps)) * tank.saving * Math.max(0, Math.min(1, (laps - work - ahead) / numbers.keepFor));
   const share = ((left - kept - planned(e.plan, Math.min(1, (work + ahead) / laps), laps, tank)) * tank.battery) / (ahead * tank.lap);
   // A driver knows how thirsty the car is today.
   const lift = liftFor(map, (share * mood(race, car, race.setup.laps - done, e.spare)) / e.uses);
