@@ -37,7 +37,7 @@
   },
   "pit": { "speed": 16.7, "stand": 2, "wonBack": 0.2, "early": 4, "decideAt": 250, "lineUpAt": 120 },
   "series": {
-    "attackMode": { "power": 50, "battery": 0.99, "leaderSpare": 0.2, "seconds": 60, "uses": 2, "fromLap": 2, "plans": { "early": [0.12, 0.38], "middle": [0.28, 0.55], "late": [0.45, 0.72] }, "spread": 0.12, "waits": 1, "gapBehind": 0.8, "slowest": 20, "offLine": 4.5, "clearOfPits": 60, "clearBefore": 85, "before": 8, "after": 16, "movesOver": 120, "decides": 200, "wide": 1, "loses": 0.2, "dares": 0.15 },
+    "attackMode": { "power": 50, "battery": 0.99, "leaderSpare": 0.2, "seconds": 60, "uses": 2, "fromLap": 2, "plans": { "early": [0.12, 0.38], "middle": [0.28, 0.55], "late": [0.45, 0.72] }, "spread": 0.12, "waits": 1, "gapBehind": 0.8, "slowest": 20, "offLine": 4.5, "clearOfPits": 60, "clearBefore": 85, "before": 8, "after": 16, "movesOver": 120, "decides": 200, "room": 0.5, "dropsBack": 3, "renews": 10, "wide": 1, "loses": 0.2, "dares": 0.15 },
     "leader": { "rolls": 0.75 },
     "stop": { "opens": 0.6, "closes": 0.75, "middle": 0.9, "hurt": 0.05, "penalty": 30 },
     "pitBoost": { "battery": 0.9, "gain": 0.1, "kilowatts": 600 },
