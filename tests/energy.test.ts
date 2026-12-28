@@ -329,6 +329,15 @@ test('attacking on saved energy in the finale does not flicker', () => {
   }
 });
 
+test('attacking all race empties the battery well before the flag', () => {
+  const early = SEEDS.filter((seed) => {
+    const { emptyAt } = withCalls(seed, config.race.laps, [[1, 'attack']]);
+    return emptyAt > 5 && emptyAt < config.race.laps - 1;
+  });
+  // A car that breaks down gets out of it.
+  assert.ok(early.length >= SEEDS.length - 1, `${early.length} of ${SEEDS.length}`);
+});
+
 test('three laps of attack gain places, and a driver can pay for them and get home', () => {
   let [held, attacked, dry] = [0, 0, 0];
   for (const seed of SEEDS) {
