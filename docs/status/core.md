@@ -22,7 +22,7 @@
 - Milestone 3, the calls and orders (rules version 15, `docs/street-rules.md`): the attack call costs less, and a driver pays for an attack once told to hold or save, so attacking first no longer runs a car dry; attacking all race empties the battery at 6.1 to 6.5 laps. New: a team's aggression (`calls.aggression`), and the commands `dive` and `swap`; `box` takes null to give the decision back. A race without calls is the same race as on version 14. `npx tsx scripts/calls.ts` measures what calls are worth.
 - Rules version 16 (Luke, 2026-12-28): drivers dive on their own, by their aggression; the commands `dive` and `lean` are gone, and `aggression` works during the race.
 
-- Races of 20 laps (Luke, 2026-12-28, rules version 22): what counts near the flag is laps' worth (`forLaps` in `energy.ts`), less damage and fewer leans for each lap, and the plan chart tells smaller differences apart. `npm run drama -- --quick` leaves out the reruns without the push; `scripts/calls.ts` takes `--laps` and `--set`.
+- Races of 20 laps (Luke, 2026-12-28, rules version 23): what counts near the flag is laps' worth (`forLaps` in `energy.ts`), less damage and fewer leans for each lap, and the plan chart tells smaller differences apart. `npm run drama -- --quick` leaves out the reruns without the push; `scripts/calls.ts` takes `--laps` and `--set`.
 
 ## Next
 - A car that breaks something in the last laps only loses speed.

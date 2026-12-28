@@ -48,7 +48,7 @@ What the calls are worth over eight laps, on rules version 15: 40 races for each
 | Attack all race | 22.1 | 21.6 | 21.5 | 21.1 |
 
 
-**Over 20 laps** (version 22, Monaco, 24 races, 72 cars a row, give or take 0.8):
+**Over 20 laps** (version 23, Monaco, 24 races, 72 cars a row, give or take 0.8):
 
 | Calls | Place | Ran dry |
 |---|---|---|
