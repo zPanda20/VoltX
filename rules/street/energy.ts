@@ -334,11 +334,14 @@ function mood(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>, lapsLeft: 
   const ahead = race.cars[car.ext.behind];
   const gap = ahead ? ahead.progress - car.progress : Infinity;
   car.ext.leading = gap === Infinity;
-  if (car.ext.leading) return spare > numbers.most ? 1 : 1 - numbers.ease;
+  if (car.ext.leading) return spare > leaderKeeps(car) ? 1 : 1 - numbers.ease;
   // After a compulsory stop the next car can be half a lap away: nobody spends the battery on that.
   if (car.ext.series?.stop && gap > numbers.chaseTo) return 1;
   return gap > numbers.losing && spare > -numbers.chaseUnder ? 1 + numbers.chase : 1;
 }
+
+/** Battery above the plan with which a leader stops easing off. More with Attack Mode: while the others fight over the zone it would get away. */
+const leaderKeeps = (car: Car<StreetCar>): number => (car.ext.series?.mode ? config.series.attackMode.leaderSpare : numbers.most);
 
 /** The next car up the road, or -1. */
 function nextAhead(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): number {
@@ -400,8 +403,8 @@ export const lifts = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>, li
  * is to make up in every lap that is left, the longer.
  */
 function mostRolled(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): number {
-  // Nobody wants to lead a race that these rules pull apart: with clean air ahead a driver rolls long, and the field closes up.
-  if (car.ext.series && car.ext.leading && car.ext.spare <= numbers.most) return config.series.leader.rolls;
+  // Nobody wants to lead a race that these rules pull apart: with clean air ahead a driver rolls long and lets the field close up.
+  if (car.ext.series && car.ext.leading && car.ext.spare <= leaderKeeps(car)) return config.series.leader.rolls;
   // So it is when a long stretch before or after a compulsory stop leaves it short.
   if (!(car.ext.owes || car.ext.series?.stop) || attacksOn(car)) return numbers.liftShare;
   const lapsLeft = Math.max(0.5, lapsOfBattery(race, car));

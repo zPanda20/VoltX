@@ -5,7 +5,7 @@
  *
  * ?track=bern&seed=7&laps=8 picks the event. ?from=race runs qualifying without showing it.
  * ?rules=attackMode,pitBoost switches the series' rules on (carSwap is the third).
- * ?yellows=1, ?rain=showers (or wet, any) and ?wear=1 switch these on for the race.
+ * ?yellows=1 (or safety, for a safety car as well), ?rain=showers (or wet, any) and ?wear=1 switch these on for the race.
  * ?team=ashcombe runs that team (src/play/), ?team=none only watches. Without it the first screen asks.
  * Space pauses, 1, 2 and 4 set the speed, Escape gives the picture back to the director.
  */
@@ -308,7 +308,7 @@ async function start(loading: HTMLElement, note: HTMLElement) {
           // A slow machine falls behind the race rather than ahead of what is simulated.
           time = Math.max(time, Math.min(target, live.finished ? view.endTime : view.newest - delay / 6));
         }
-        const shot = picture.frame(view, time, time - before, real, picked, draw);
+        const shot = picture.frame(view, time, time - before, real, picked, draw, timed ? null : live.safetyCarAt(time));
         const ended = live.finished && time >= view.endTime - 1e-6;
         let rows;
         if (timed) {

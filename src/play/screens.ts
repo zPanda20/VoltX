@@ -12,6 +12,7 @@ import './play.css';
 const SHAPES: Record<Chassis, string> = { arrow: 'Arrow chassis', bruiser: 'Bruiser chassis', delta: 'Delta chassis' };
 
 const WEATHER: [RainCall, string][] = [['dry', 'Dry'], ['showers', 'Showers'], ['wet', 'Wet all race'], ['any', 'Leave it to chance']];
+const YELLOWS = [['none', 'None'], ['yellows', 'Full course yellow'], ['safety', 'Full course yellow or safety car']] as const;
 
 export interface Start {
   /** A team's id, or null to watch. */
@@ -37,7 +38,7 @@ export function showStart(host: HTMLElement, entries: readonly Entry[], tracks: 
     <div class="options"><label title="${SERIES.attackMode.hint}"><input type="checkbox" id="start-mode"${series.attackMode ? ' checked' : ''}> Attack Mode</label>
       <label>Pit stop <select id="start-stop"><option value="">Only for repairs</option>${(['pitBoost', 'carSwap'] as const).map((kind) => `<option value="${kind}"${series[kind] ? ' selected' : ''}>${SERIES[kind].label}</option>`).join('')}</select></label>
       <p class="rules"></p></div>
-    <div class="options"><label>Weather <select id="start-rain"></select></label><label><input type="checkbox" id="start-yellows"> Full course yellows</label><label><input type="checkbox" id="start-wear"> Tire wear</label></div>
+    <div class="options"><label>Weather <select id="start-rain"></select></label><label>Yellows <select id="start-yellows"></select></label><label><input type="checkbox" id="start-wear"> Tire wear</label></div>
     <div class="scroll"><div class="teams">${teams.join('')}</div></div>
     <footer><button class="watch">Just watch the race</button></footer></div>`;
   const menu = box.querySelector<HTMLSelectElement>('#start-track')!;
@@ -52,10 +53,12 @@ export function showStart(host: HTMLElement, entries: readonly Entry[], tracks: 
   explain();
   const rain = box.querySelector<HTMLSelectElement>('#start-rain')!;
   rain.append(...WEATHER.map(([value, label]) => new Option(label, value, value === 'dry', value === (conditions.rain ?? 'dry'))));
-  const [yellows, wear] = ['yellows', 'wear'].map((name) => box.querySelector<HTMLInputElement>(`#start-${name}`)!) as [HTMLInputElement, HTMLInputElement];
-  yellows.checked = conditions.yellows ?? false;
+  const yellows = box.querySelector<HTMLSelectElement>('#start-yellows')!;
+  const asked = conditions.safetyCar ? 'safety' : conditions.yellows ? 'yellows' : 'none';
+  yellows.append(...YELLOWS.map(([value, label]) => new Option(label, value, value === 'none', value === asked)));
+  const wear = box.querySelector<HTMLInputElement>('#start-wear')!;
   wear.checked = conditions.wear ?? false;
-  const start = (team: string | null) => onStart({ team, track: menu.value, qualifying: qualifying.checked, series: chosen(), conditions: { rain: rain.value as RainCall, yellows: yellows.checked, wear: wear.checked } });
+  const start = (team: string | null) => onStart({ team, track: menu.value, qualifying: qualifying.checked, series: chosen(), conditions: { rain: rain.value as RainCall, yellows: yellows.value !== 'none', safetyCar: yellows.value === 'safety', wear: wear.checked } });
   for (const button of box.querySelectorAll<HTMLElement>('[data-team]')) button.onclick = () => start(button.dataset.team!);
   box.querySelector<HTMLElement>('.watch')!.onclick = () => start(null);
 }

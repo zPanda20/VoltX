@@ -68,13 +68,13 @@ The code is `rules/street/orders.ts`.
 
 Attack Mode, pit boost and car swaps, in `rules/street/series/`. Each is a switch in the race's setup: `series: { attackMode, pitBoost, carSwap }`. All are off when left out, and then a race is exactly the race without them: no extra draw, no extra state. Pit boost and car swaps together are refused. The numbers are in `series` of the config.
 
-**The leader rolls longer.** With any of the three on, a driver with clean air ahead rolls for up to `leader.rolls` of the road to a corner (`energy.liftShare` without them), unless it has more than `most` to spare. It wants to save there anyway (`ease`), but `liftShare` stopped it, so a leader could drive away while the others fought over the zone. At Tempelhof with Attack Mode it takes the cars within 5 s of the leader at half distance from 4.9 to 6.6 (16 races). Less extra power (30 kW), a shorter boost, or none for the leader did not.
+**The leader holds the field together.** With any of the three on, a driver with clean air ahead, who wants to save anyway (`ease`), rolls for up to `leader.rolls` of the road to a corner; without them it is `liftShare` (0.6). With Attack Mode it also goes on saving until it has `leaderSpare` over its plan, in place of `most` (0.1): it was soon 0.1 over, then drove its own pace while the others fought over the zone, and got away. At Tempelhof with Attack Mode that took the cars within 5 s of the leader at half distance from about 4 to 7 or 8. Less extra power (30 kW), a shorter boost, or none for the leader did not help. A closer pack saves more in the tow and lifts less, so the batteries (`battery`) are smaller than they were: they bring the lift at Monaco back to 30 m.
 
 **Attack Mode**
 
 - **The zone** lies on the outside of a slow corner, `offLine` m off the racing line, from `before` m ahead of the apex to `after` m past it. The rules pick the corner: slower than `slowest`, wide enough, not beside the pit lane, with no other corner in the `clearBefore` m ahead of it (a car needs that room to move over), and of those the one with the longest run to the next braking zone, where the power is worth most. A track can name its own place with `attackZone` in its data (metres along the lap). `race.state.series.zone` says where it is.
 - A car that goes for it decides `decides` m ahead, moves over from `movesOver` m, gives up passing and defending until it is through, and takes the corner `loses` slower. It has to be within `wide` m of the zone's middle, or it has missed it (`attack-mode-missed`), mostly because another car was in the way.
-- It then has `power` kW more for `seconds`. The driver goes for passes as if told to attack, down to `dares` under its plan, but not when told to save. The extra power comes out of the same battery, which is `battery` times the usual size for it: without that 6% of the cars ran dry at Monaco, and everyone lifted 5 m longer.
+- It then has `power` kW more for `seconds`. The driver goes for passes as if told to attack, down to `dares` under its plan, but not when told to save. The extra power comes out of the same battery, which is `battery` times the usual size.
 - Everyone takes it `uses` times, from lap `fromLap` on. When is a plan (`calls.attackMode`: early, middle or late; drawn when left out). Once its time has come a driver waits up to `waits` laps for a gap behind of `gapBehind` seconds.
 - **Live:** the command `attack-mode` with true takes it the next time round, false holds it back, null leaves it to the driver. The driver never throws it away: on the last laps that will do it goes whatever it was told, and the lap of a compulsory stop is not one of those. A driver who comes into the pits at the end of this lap waits a lap, unless told or at its last chance: the pit lane would take half of it. On the way over nobody dives. Under a full course yellow, from the warning on, nobody goes for it; power that is on already runs out.
 - 50 kW is Formula E's real step. 75 and 100 kW gave little more passing at Monaco.
@@ -205,7 +205,21 @@ Three things a race can be asked for in `setup.conditions` (or `conditions` in a
 | `greenBase`, `greenSpread` | How long a driver takes to react to the green. Good starters are quicker |
 | `holds`, `gives` | Nobody passes. A car that has come beside or past one that was ahead of it, up to `holds` metres, drives at `gives` of that car's speed until the order is right. Dives and leans under way are over |
 
-Gaps in metres stay about as they are, so a gap in seconds grows and nobody loses a lead. A lap under a yellow takes almost nothing from the battery, so everyone has more for the rest and lifts less. Going to the pits is allowed, but in the pit lane and on the way out a car is no faster than the others, or a stop would win it places. On a track where the pit lane is the shorter way, like Tempelhof, it also waits for the cars that were ahead of it (at `waits` of their speed). It joins the line where it comes out. A stop still costs less time than while the others race. Drivers don't reckon with that yet: `pits.ts` gets it with the Series rules. A safety car that bunches the field needs a change in the engine and comes later.
+Gaps in metres stay about as they are, so a gap in seconds grows and nobody loses a lead. A lap under a yellow takes almost nothing from the battery, so everyone has more for the rest and lifts less. Going to the pits is allowed, but in the pit lane and on the way out a car is no faster than the others, or a stop would win it places. On a track where the pit lane is the shorter way, like Tempelhof, it also waits for the cars that were ahead of it (at `waits` of their speed). It joins the line where it comes out. A stop still costs less time than while the others race. Drivers don't reckon with that yet: `pits.ts` gets it with the Series rules.
+
+**Safety car.** With `safetyCar` as well as `yellows`, one comes out for `share` of the cars that stop, as long as the leader has more than `lastLaps` laps to go. It takes away every lead. The warning is that of a yellow.
+
+| Numbers | What they do |
+|---|---|
+| `ahead` | It joins this far ahead of the leader (m), from a marshals' post. From the pits it could take the leader most of a slow lap to reach it |
+| `speed`, `gap` | How fast it drives, and how far behind it the leader stays. It waits for a leader who has fallen back in a slow corner |
+| `catches`, `slows`, `queue` | The others close up at no more than `catches` m/s, brake gently (m/s²) and keep `queue` metres. At 32 behind a safety car doing 20, stragglers were still 100 to 500 m back after 110 s; 42 and 16 do it in 45 to 90 |
+| `closedUp`, `longest` | It goes in once the track is clear and no gap is over `closedUp` metres, or after `longest` seconds. Never before the track is clear |
+| `ends`, `leaves` | Its lamps go out this many seconds before the green, and it drives away |
+
+It isn't a car of the engine's, only a place and a speed in the race's state, so the engine needed no change. The field queues with the same rules as under a yellow: no passing.
+
+The end of the pit lane is shut from when it leads the field until the last car of the line has gone by, also when it goes green meanwhile. So a stop puts a car at the back of the line, on every track. Without that a leader who stopped at Tempelhof, where the pit lane is a short cut, came out ahead of the safety car and lost nothing.
 
 **Rain.** `dry`, `showers`, `wet`, or `any`, which stays dry in `dryShare` of the races and is a shower in `showersShare` of the others. A shower comes and goes, or has just stopped at the start; a wet race never dries. The plan is drawn by share of the leader's race.
 

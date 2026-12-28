@@ -10,7 +10,8 @@ import type { Chassis } from '../../assets/cars/cars.ts';
 import { loadChassis, loadPieces } from '../../shared/cars.ts';
 import { unpackParts, type ModeZone } from '../../shared/street.ts';
 import { TRACKS, type TrackId } from '../../shared/tracks.ts';
-import { DAMP_FROM, weatherAt } from './conditions.ts';
+import { DAMP_FROM, flagAt, weatherAt } from './conditions.ts';
+import { SafetyCarView } from './safetyCar.ts';
 import { Weather } from './weather.ts';
 import { paintZone } from './zone.ts';
 
@@ -82,6 +83,8 @@ export class Picture {
     this.stage.scene.add(this.world.group);
     this.stage.scene.add(this.effects.object);
     this.field = new CarField(this.stage.scene, this.effects, track);
+    this.safetyCar = new SafetyCarView(track);
+    this.stage.scene.add(this.safetyCar.object);
     this.weather = new Weather(this.stage, this.world.group);
     this.spots = TRACKS[id].spots(this.world);
     this.resolution = new AdaptiveResolution(this.stage.renderer);
@@ -90,6 +93,7 @@ export class Picture {
   private readonly stage: Stage;
   private readonly effects = new Effects();
   private readonly weather: Weather;
+  private readonly safetyCar: SafetyCarView;
 
   /**
    * The cars of a session, and a director for it. The cars of the session before are thrown away.
@@ -132,9 +136,10 @@ export class Picture {
    * @param passed race seconds since the last frame
    * @param real seconds the viewer waited for this one
    * @param only stay with this car
+   * @param safetyCar where it is, in metres into the race, or null
    * @param draw false to move everything on without drawing, on the way to a frame that is
    */
-  frame(view: TimelineView, t: number, passed: number, real: number, only: number | null = null, draw = true): Shot {
+  frame(view: TimelineView, t: number, passed: number, real: number, only: number | null = null, draw = true, safetyCar: number | null = null): Shot {
     const { stage, world, rig } = this;
     this.resolution.frame(real * 1000);
     stage.resize();
@@ -148,6 +153,7 @@ export class Picture {
     this.field.wetness = !sky || sky.water < DAMP_FROM ? 'dry' : sky.water < SPRAY_FROM ? 'damp' : 'wet';
     this.effects.light = 1 - (1 - GREY_LIGHT) * Math.min(1, (sky?.water ?? 0) * 2);
     this.field.update(view, t, passed);
+    this.safetyCar.update(safetyCar, flagAt(view.events, t)?.phase !== 'ending', t);
     // Marshals clear the road under a yellow: what stood there is gone when it goes green.
     const cleared = clearedAt(view, t);
     this.cars.forEach((car, i) => (car.object.visible = !cleared.has(i)));
