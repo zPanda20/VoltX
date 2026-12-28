@@ -29,7 +29,7 @@ import { PARC } from '../tracks/parc.ts';
 
 const TRACKS = { monaco, bern, tempelhof, 'tempelhof-clockwise': tempelhofClockwise, ...Object.fromEntries(Object.entries(PARC).map(([id, { def }]) => [id, def])) };
 
-/** Luke chose 8 laps (2026-12-26): about 13.6 minutes at Monaco. */
+/** Luke chose 20 laps (2026-12-28): about 32 minutes at Monaco. */
 const LAPS = option<number>('--laps', config.race.laps);
 const TICKS = 60;
 /** Seconds after which a race is given up (s): three minutes a lap is far longer than it takes. */
@@ -473,7 +473,7 @@ function report(races: RaceNumbers[], compared: RaceNumbers[], flats: number[]) 
           ['Cars home without their stop', '', mean(races.map((r) => r.unserved)).toFixed(2), null],
         ] as [string, string, string, null][])
       : []),
-    ['Race time', '8 to 10 min', `${avg('minutes').toFixed(1)} min`, null],
+    ['Race time', '', `${avg('minutes').toFixed(1)} min`, null],
     ...(conditions.yellows ? ([['Full course yellows', '', `${avg('yellows').toFixed(2)}, ${avg('slow').toFixed(0)} s a race; ${share(races.map((r) => r.yellows > 0)).toFixed(0)}% of races have one`, null]] as [string, string, string, null][]) : []),
     ...(conditions.rain ? ([['Water on the road, 0 to 1', '', avg('water').toFixed(2), null]] as [string, string, string, null][]) : []),
     ...(conditions.wear ? ([["Tire wear at the flag: the winner's, and the most in the field", '', `${avg('worn').toFixed(2)}, ${avg('mostWorn').toFixed(2)}`, null]] as [string, string, string, null][]) : []),
