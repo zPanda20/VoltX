@@ -258,7 +258,13 @@ export class PitWall {
     const race = this.live.race as Race<StreetCar, StreetRace>;
     const { mode } = race.cars[car]!.ext.series ?? {};
     const stop = stopOf(race, race.cars[car]!);
-    const planned = mode ? mode.plan.slice(mode.used).map((share) => Math.min(total, Math.max(lap, config.series.attackMode.fromLap, Math.floor(share * total) + 1))) : [];
+    // One a lap at most, and none on the lap of the stop.
+    const planned: number[] = [];
+    for (const share of mode?.plan.slice(mode.used) ?? []) {
+      let at = Math.max(lap, config.series.attackMode.fromLap, Math.floor(share * total) + 1, (planned.at(-1) ?? 0) + 1);
+      if (stop?.made === null && at === stop.at) at++;
+      planned.push(Math.min(total, at));
+    }
     return [
       ...(stop ? [{ lap: stop.at, kind: 'stop' as const, word: 'Box', title: `${this.series.carSwap ? 'Car swap' : 'Charge'} at the end of lap ${stop.at}`, done: stop.made !== null }] : []),
       ...modes.map((at) => ({ lap: at, kind: 'mode' as const, word: 'AM', title: `Attack Mode on lap ${at}`, done: true })),
