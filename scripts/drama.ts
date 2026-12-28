@@ -8,6 +8,7 @@
  *   npm run drama -- --from 1001   other seeds than 1 to 200
  *   npm run drama -- --set energy.thirst=0.6   try another number
  *   npm run drama -- --series attackMode    with a series rule on: attackMode, pitBoost or carSwap, or two as attackMode+pitBoost
+ *   npm run drama -- --safety        yellows with a safety car for some of them
  *   npm run drama -- --yellows --rain wet --wear   with these conditions on: rain is dry, showers, wet or any
  *
  * Only Luke changes a target. How each number is counted is said beside it.
@@ -60,7 +61,7 @@ const track = TRACKS[asked as keyof typeof TRACKS];
 
 const rain = option<string>('--rain', 'dry') as RainCall;
 if (!RAINS.includes(rain)) throw new Error(`no rain ${rain}: pick one of ${RAINS.join(', ')}`);
-const conditions: StreetConditions = { ...(process.argv.includes('--yellows') && { yellows: true }), ...(rain !== 'dry' && { rain }), ...(process.argv.includes('--wear') && { wear: true }) };
+const conditions: StreetConditions = { ...(process.argv.includes('--yellows') && { yellows: true }), ...(process.argv.includes('--safety') && { yellows: true, safetyCar: true }), ...(rain !== 'dry' && { rain }), ...(process.argv.includes('--wear') && { wear: true }) };
 const setupFor = (seed: number) => ({ ...standInSetup(seed, LAPS), ...(Object.keys(series).length && { series }), ...(Object.keys(conditions).length && { conditions }) });
 
 interface Job {

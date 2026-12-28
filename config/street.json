@@ -45,6 +45,7 @@
   },
   "conditions": {
     "yellow": { "speed": 13.9, "slows": 10, "reacts": [3, 7], "counts": 4, "lasts": [30, 45], "ends": 4, "lastLaps": 1, "debris": 0.08, "greenBase": 0.1, "greenSpread": 0.5, "holds": 60, "gives": 0.85, "waits": 0.5 },
+    "safety": { "share": 0.5, "lastLaps": 2.5, "speed": 16, "catches": 42, "slows": 5, "ahead": 150, "gap": 18, "queue": 5, "closedUp": 30, "longest": 110, "ends": 5, "leaves": 45 },
     "rain": {
       "dryShare": 0.55, "showersShare": 0.65, "soak": 50, "dries": 200, "steps": 20, "drift": 0.25, "reportEvery": 3, "maps": 3, "lessEnergy": 0.8, "wheelspin": 1.5,
       "grip": [[0, 1], [0.1, 0.96], [0.4, 0.87], [1, 0.76]]

@@ -66,6 +66,8 @@ export function captionFor(event: RaceEvent, drivers: readonly DriverDef[], laps
     // The yellow itself stands under the header for as long as it is out.
     case 'yellow':
       return event.note === 'debris' ? one(9, 'warn', 'Yellow flag', `Debris from ${name(0)}`) : one(9, 'warn', 'Yellow flag', `${name(0)} has stopped`);
+    case 'safety-car':
+      return { rank: 10, tone: 'warn', label: 'Safety car', text: `${name(0)} has stopped`, cars: event.cars.slice(0, 1) };
     case 'green':
       return { rank: 9, tone: 'good', label: 'Green flag', text: '', cars: [] };
     case 'jump-start':
