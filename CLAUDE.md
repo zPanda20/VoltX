@@ -63,7 +63,7 @@ A browser racing manager for quick, small electric single-seaters on tight stree
 ### Known engine limits (v0.5.0)
 
 - Tow speed applies only on straights, 4 to 22 m behind. Energy saved in a tow is ours to work out in the rules.
-- No safety car to queue behind. Ship full course yellow first (slow the field, stop passing); a true safety car needs an engine change.
+- No safety car to queue behind. The rules have one of their own (`rules/street/conditions/safetyCar.ts`): a place and a speed that the leader follows.
 - The engine manages spacing after rules set their target, so leaning may need an engine change. **Check this first.**
 
 ## Brands

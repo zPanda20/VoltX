@@ -17,7 +17,7 @@ before(async () => {
   ctx = createRaceContext(new Track(monaco), street);
 });
 
-const { yellow, rain, wear } = config.conditions;
+const { yellow, safety, rain, wear } = config.conditions;
 const start = (seed: number, laps: number, conditions?: StreetConditions, on = ctx): StreetRun =>
   createRace(on, { ...standInSetup(seed, laps), ...(conditions && { conditions }) }, { frames: 'none' });
 /** Drive until `done`, or to the end. `each` sees every step. */
@@ -170,6 +170,49 @@ describe('full course yellow', () => {
   });
 });
 
+describe('safety car', () => {
+  test('the field closes up behind it in its order, and races on from there', () => {
+    // It comes out for half of the cars that stop: this many seeds have both.
+    const kinds = new Set<string>();
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const race = start(seed, 8, { yellows: true, safetyCar: true });
+      drive(race, (r) => r.t > 200);
+      race.fail(someone(race, 15), 'retired');
+      drive(race, () => neutral(race));
+      const now = race.state.conditions!.yellow!.now!;
+      kinds.add(now.safety ? 'safety' : 'yellow');
+      if (!now.safety) {
+        race.dispose();
+        continue;
+      }
+      const from = race.t;
+      const places = () => now.order!.map((i) => race.cars[i]!).filter((c) => !c.ext.empty);
+      drive(race, () => now.told === 'ends', () => {
+        const cars = places();
+        if (race.t < from + 10) return;
+        assert.ok(now.safety!.at! > cars[0]!.progress + config.vehicle.length, `seed ${seed}: the leader is past the safety car`);
+        for (let i = 1; i < cars.length; i++) assert.ok(cars[i]!.progress < cars[i - 1]!.progress + config.vehicle.length, `seed ${seed}: a car has gone by at ${race.t} s`);
+      });
+      const cars = places();
+      const close = cars.filter((c, i) => i > 0 && cars[i - 1]!.progress - c.progress < safety.closedUp).length;
+      assert.ok(close >= cars.length - 3, `seed ${seed}: only ${close} cars have closed up`);
+      assert.ok(race.t - from < safety.longest + 1);
+      drive(race, () => !neutral(race));
+      const until = race.t + 10;
+      drive(race, (r) => r.t > until);
+      assert.ok(race.cars[race.order[0]!]!.v > safety.speed + 5);
+      race.dispose();
+    }
+    assert.equal(kinds.size, 2);
+  });
+
+  test('the same race again, and as a replay', () => {
+    // In this race one car stops by itself after ten minutes.
+    const plain = drive(start(22, 8, { yellows: true, safetyCar: true }));
+    assert.equal(raceChecksum(replayRace(ctx, JSON.parse(JSON.stringify(raceRecord(plain))))), raceChecksum(plain));
+  });
+});
+
 describe('rain', () => {
   test('dry, showers and wet are what they say, and any gives each its share', () => {
     const plans = (call: 'showers' | 'wet' | 'any') => Array.from({ length: 1000 }, (_, seed) => drawRain(call, (nth) => drawn(seed, 1, nth)));
@@ -263,5 +306,8 @@ test('the page reads the yellow, the weather and the address', () => {
   assert.equal(conditionsIn(new URLSearchParams('rain=hail')), undefined);
   const all: StreetConditions = { yellows: true, rain: 'wet', wear: true };
   assert.deepEqual(conditionsIn(new URLSearchParams(addressOf(all))), all);
+  assert.deepEqual(conditionsIn(new URLSearchParams('yellows=safety')), { yellows: true, safetyCar: true });
+  assert.equal(addressOf({ yellows: true, safetyCar: true }).yellows, 'safety');
+  assert.equal(flagWords(flagAt([...events.slice(0, 1), at(10, 'safety-car', 4)], 20)!), 'Safety car');
   assert.deepEqual(addressOf({ rain: 'dry' }), { yellows: '', rain: '', wear: '' });
 });

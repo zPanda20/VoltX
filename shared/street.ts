@@ -78,6 +78,8 @@ export interface StreetEvents {
   'pit-out': { value: number };
   /** A full course yellow is called. `cars`: [the car it is for]. `value`: the seconds until it holds, 0 when one that was about to end goes on. `note`: the car has stopped, or lost a big part. */
   yellow: { value: number; note: 'stopped' | 'debris' };
+  /** With a `yellow`, at the same moment: it is a safety car that leads them. The same `cars` and `value`. */
+  'safety-car': { value: number };
   /** The track is clear. `cars`: []. `value`: the seconds until racing goes on. */
   'yellow-ends': { value: number };
   /** Racing goes on. `cars`: []. */

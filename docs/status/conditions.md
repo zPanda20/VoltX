@@ -4,12 +4,12 @@ Full course yellows, rain and tire wear, in `rules/street/conditions/`. Mileston
 
 ## Done
 - The rules for all three, asked for in `setup.conditions` and off when left out. `npm run drama` has `--yellows`, `--rain` and `--wear`.
-- **On the page** (`src/race/conditions.ts` reads the events, `src/race/weather.ts` draws): Weather, Full course yellows and Tire wear on the first screen, all off to begin with. The address keeps them: `?rain=showers&yellows=1&wear=1`. A yellow counts down over the header, the weather stands beside the clock, the pit wall has the forecast and what is left of the tires. In the rain the sky is grey, the road dark and shiny, and drops fall, not under a roof. A stopped car is taken away when a yellow ends.
+- **Safety car** (`safetyCar.ts` here and in `src/race/`), as an option on top of the yellows. No engine change was needed.
+- **On the page** (`src/race/conditions.ts` reads the events, `src/race/weather.ts` draws): Weather, Yellows and Tire wear on the first screen, all off to begin with. The address keeps them: `?rain=showers&yellows=1&wear=1` (`yellows=safety` with the safety car). A yellow counts down over the header, the weather stands beside the clock, the pit wall has the forecast and what is left of the tires. In the rain the sky is grey, the road dark and shiny, and drops fall, not under a roof. A stopped car is taken away when a yellow ends.
 - Events for the pages: `yellow`, `yellow-ends`, `green`, `weather` (`shared/street.ts`).
 
 ## Next
 1. Fresh tires in the box, a stop that is cheaper under a yellow, and Attack Mode off under one (`neutral(race)`): after the Series rules.
-2. The safety car. The field has to queue behind it, which needs a change in `race-manager-3d-engine`.
 
 ## Good to know
 - The engine's full spray (`wetness` wet) is made for fields half this size: 24 cars vanish in it. So it comes only on a soaked road (`SPRAY_FROM`), and damp spray before that.
