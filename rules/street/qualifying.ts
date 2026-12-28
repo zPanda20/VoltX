@@ -8,6 +8,7 @@
  */
 import { createRace, createRaceContext, dmath, step, TICK, type Car, type DriveTarget, type Entry, type Race, type RaceEvent, type RaceSetup, type RulesPlugin, type Track } from 'race-manager-3d-engine';
 import config from '../../config/street.json' with { type: 'json' };
+import type { StreetConditions } from './conditions/index.ts';
 import { partsSlow } from './damage.ts';
 import { alone } from './energy.ts';
 import { scrubbed, slideAlong, slides } from './slides.ts';
@@ -214,6 +215,8 @@ export interface EventSetup {
   laps: number;
   entries: Entry[];
   weather?: string;
+  /** For the race only: qualifying is always dry and without yellows. */
+  conditions?: StreetConditions;
 }
 
 /** The laps of a finished session, quickest first, cars without a time last in the order they went out. */
@@ -270,6 +273,7 @@ const session = (event: EventSetup, kind: Session['kind'], number: number, label
     seed,
     laps: kind === 'race' ? event.laps : numbers.outLaps + 1,
     weather: event.weather,
+    ...(kind === 'race' && event.conditions && { conditions: event.conditions }),
     entries: entries.map((entry, i) => ({ ...event.entries[entry]!, calls: release ? { release: release(i) } : event.entries[entry]!.calls })),
   },
 });

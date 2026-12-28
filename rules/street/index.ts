@@ -4,11 +4,13 @@
  *
  * So far: energy, tow, lift and coast, and when to go for a pass (energy.ts). Leaning on a car is in lean.ts,
  * what it and a driver's mistake do to a car in slides.ts, contact and damage in damage.ts, repairs in pits.ts.
+ * Yellows, rain and tire wear are in conditions/.
  * What each number in config/street.json does is in docs/street-rules.md.
  */
 import { drawStart, TICK, type Car, type Race, type RulesPlugin } from 'race-manager-3d-engine';
 import config from '../../config/street.json' with { type: 'json' };
 import { battle, beside, findBattles, inLaneAhead, newBattling, pullOut, type Battling } from './battle.ts';
+import { conditionsFor, drivesUnderYellow, neutral, pitsUnderYellow, runConditions, slippery, tiresHold, type ConditionsState } from './conditions/index.ts';
 import type { TimedRun } from './qualifying.ts';
 import { contact, packParts, partsSlow, slowed, whole, type Parts } from './damage.ts';
 import { leanings, leanInto, type Leaning } from './lean.ts';
@@ -74,6 +76,8 @@ export interface StreetCar {
   /** Seconds left standing in the box, or null before the stop. */
   stop: number | null;
   stops: number;
+  /** With tire wear on: 0 new, 1 worn out, and on from there. */
+  wear?: number;
   /** In qualifying only: its run, from the pit box to the end of its timed lap. */
   timed?: TimedRun;
   /** Only in a race with something of the series rules switched on. */
@@ -87,6 +91,8 @@ export interface StreetRace {
   pitLoss: number;
   /** Only when something of the series rules is switched on. */
   series?: SeriesRace;
+  /** Yellows and rain, when they are on. */
+  conditions?: ConditionsState;
 }
 
 /** What a driver must have over its plan to go for a pass: little in the finale, when everyone races with what is left. */
@@ -140,7 +146,7 @@ const yields = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): boolean
 export const street: RulesPlugin<StreetCar, StreetRace> = {
   id: 'voltx-street',
   // Change this whenever the same race would come out differently.
-  version: '17',
+  version: '18',
   vehicle,
   surfaces: { asphalt },
   knobs,
@@ -154,10 +160,10 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
 
   createState: ({ setup }) => {
     switchesOf(setup);
-    return { energy: null, pitLoss: Infinity };
+    return { energy: null, pitLoss: Infinity, conditions: conditionsFor(setup) };
   },
-  setupCar: ({ entry, rng }) => {
-    const start = drawStart(knobs, rng, entry.driver.ratings.starts);
+  setupCar: ({ entry, rng, setup }) => {
+    const start = drawStart(knobs, rng, entry.driver.ratings.starts, 'normal', slippery(setup));
     // Drawn even when the team chose, so that the rest of the field's draws stay as they were.
     const drawn = PLANS[Math.floor(rng() * PLANS.length)]!;
     const asked = (entry.calls ?? {}) as { plan?: unknown; aggression?: unknown };
@@ -178,6 +184,7 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
       race.state.pitLoss = pitLoss(race, race.cars[0]!);
       startSeries(race);
     }
+    runConditions(race);
     for (const car of race.cars) {
       useEnergy(race, car);
       // What drive() left a step ago. A car that spins or stops isn't asked, so it is checked here.
@@ -235,8 +242,12 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
   },
   drive(race, car, target) {
     if (car.finished) return;
-    if (car.path === 'pit') return driveInPit(race, car, target);
-    target.v *= (1 - partsSlow(car.ext.parts)) * scrubbed(race, car);
+    if (car.path === 'pit') {
+      driveInPit(race, car, target);
+      return pitsUnderYellow(race, car, target);
+    }
+    target.v *= (1 - partsSlow(car.ext.parts)) * scrubbed(race, car) * tiresHold(car);
+    if (drivesUnderYellow(race, car, target)) return slideAlong(race, car, target);
     leanInto(car, target);
     // With a car beside it, a driver keeps to its own part of the road, and the inside of a bend is the slower way round.
     pullOut(race, car);
@@ -285,6 +296,7 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
    * driver with energy to spare over its own plan does it.
    */
   mayPass: (race, car, other) =>
+    (!neutral(race) || other.state !== 'drive' || other.ext.empty) &&
     // Running wide, a driver has other things to do.
     (car.ext.slide?.edgeFrom ?? null) === null &&
     !crossing(race, car) &&

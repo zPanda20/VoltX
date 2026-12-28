@@ -5,16 +5,18 @@
  */
 import type { EnergyCall, EnergyPlan } from '../rules/street/energy.ts';
 import type { Aggression } from '../rules/street/orders.ts';
-import type { Timing } from '../rules/street/series/index.ts';
+import type { StreetConditions } from '../rules/street/conditions/index.ts';
+import type { SeriesSwitches, Timing } from '../rules/street/series/index.ts';
 import { PARTS, type Level, type Part, type Parts } from '../rules/street/damage.ts';
 
 export { CALLS, PLANS, type EnergyCall, type EnergyPlan } from '../rules/street/energy.ts';
 export { AGGRESSIONS, type Aggression } from '../rules/street/orders.ts';
 export { PARTS, type Level, type Part, type Parts } from '../rules/street/damage.ts';
 /** The series rules a race can switch on, in its setup's `series`, and what the race then keeps: the zone and the window for the stop. */
-export { TIMINGS, type SeriesCar, type SeriesRace, type SeriesSwitches, type StreetSetup, type Timing } from '../rules/street/series/index.ts';
+export { TIMINGS, type SeriesCar, type SeriesRace, type SeriesSwitches, type Timing } from '../rules/street/series/index.ts';
 export type { ModeZone } from '../rules/street/series/attackMode.ts';
 export { batteries, outOf, stopOf, stopWindow, tankOf, type StopPlan } from '../rules/street/series/stops.ts';
+export { neutral, RAINS, type RainCall, type RainReport, type StreetConditions } from '../rules/street/conditions/index.ts';
 
 /**
  * The numbers each frame carries for a car, in this order (the engine's `channels`).
@@ -93,6 +95,14 @@ export interface StreetEvents {
   'pit-boost': { value: number };
   /** The compulsory stop is made: it goes on in its second car. `cars`: [the car]. `value`: the lap it came in on. */
   'car-swap': { value: number };
+  /** A full course yellow is called. `cars`: [the car it is for]. `value`: the seconds until it holds, 0 when one that was about to end goes on. `note`: the car has stopped, or lost a big part. */
+  yellow: { value: number; note: 'stopped' | 'debris' };
+  /** The track is clear. `cars`: []. `value`: the seconds until racing goes on. */
+  'yellow-ends': { value: number };
+  /** Racing goes on. `cars`: []. */
+  green: Record<string, never>;
+  /** The weather or the forecast has changed. `cars`: []. `value`: water on the road, 0 to 1. `note`: a `RainReport` as JSON. */
+  weather: { value: number; note: string };
   /** Qualifying only. A car leaves the grid for its out lap. `cars`: [the car]. */
   out: Record<string, never>;
   /** Qualifying only. A car has set its lap. `cars`: [the car]. `value`: seconds, to a thousandth. */
@@ -121,6 +131,13 @@ export interface StreetCalls {
   /** When to take Attack Mode, and when to make the compulsory stop. Left out, the driver picks. */
   attackMode?: Timing;
   stop?: Timing;
+}
+
+/** What a race can have beside its entries: in the engine's setup, or in an `EventSetup` for the race of a weekend. Left out, all of it is off. */
+export interface StreetSetup {
+  /** Attack Mode, and a compulsory stop to charge or to change cars. */
+  series?: SeriesSwitches;
+  conditions?: StreetConditions;
 }
 
 /** `extra` on each line of the engine's `raceResults`. */

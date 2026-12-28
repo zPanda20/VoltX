@@ -4,6 +4,7 @@
  */
 import { TICK, type Car, type DriveTarget, type Race } from 'race-manager-3d-engine';
 import config from '../../../config/street.json' with { type: 'json' };
+import { underYellow } from '../conditions/yellow.ts';
 import type { StreetCar, StreetRace } from '../index.ts';
 import { comesIn } from '../pits.ts';
 import { TIMINGS, type Timing } from './index.ts';
@@ -86,8 +87,8 @@ export function planModes(race: R): void {
   }
 }
 
-/** Is Attack Mode to be had now? A yellow flag can say no here. */
-const allowed = (car: C): boolean => car.lap >= numbers.fromLap && car.path === 'main' && car.state === 'drive' && !car.finished && !car.ext.empty && !car.ext.slide && !car.ext.dive;
+/** Is Attack Mode to be had now? Not under a yellow, or the power would be gone before the green. */
+const allowed = (race: R, car: C): boolean => !underYellow(race) && car.lap >= numbers.fromLap && car.path === 'main' && car.state === 'drive' && !car.finished && !car.ext.empty && !car.ext.slide && !car.ext.dive;
 
 /** Metres from the car to the middle of the zone. */
 function toZone(race: R, car: C, { from }: ModeZone): number {
@@ -124,12 +125,12 @@ export function modes(race: R): void {
     }
     const ahead = toZone(race, car, zone);
     if (!mode.goes) {
-      if (ahead > numbers.decides || ahead < numbers.decides / 2 || mode.asked === car.lap || !allowed(car)) continue;
+      if (ahead > numbers.decides || ahead < numbers.decides / 2 || mode.asked === car.lap || !allowed(race, car)) continue;
       mode.asked = car.lap;
       mode.goes = wants(race, car, mode);
       continue;
     }
-    if (!allowed(car)) {
+    if (!allowed(race, car)) {
       mode.goes = false;
       continue;
     }

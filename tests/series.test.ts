@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
-import { createRace, createRaceContext, initPhysics, raceChecksum, raceRecord, replayRace, step, Track, type Race, type RaceContext } from 'race-manager-3d-engine';
+import { createRace, createRaceContext, initPhysics, raceChecksum, raceRecord, replayRace, step, Track, type Race, type RaceContext, type RaceSetup } from 'race-manager-3d-engine';
 import config from '../config/street.json' with { type: 'json' };
 import { extraPower } from '../rules/street/series/attackMode.ts';
 import { street, type StreetCar, type StreetRace } from '../rules/street/index.ts';
@@ -63,7 +63,7 @@ test('every track has a zone for Attack Mode, off the racing line and clear of t
   const layouts = [monaco, bern, tempelhof, tempelhofClockwise, ...Object.values(PARC).map(({ def }) => def)];
   for (const def of layouts) {
     const track = new Track(def);
-    const setup: StreetSetup = { ...standInSetup(1, LAPS), series: { attackMode: true } };
+    const setup: RaceSetup & StreetSetup = { ...standInSetup(1, LAPS), series: { attackMode: true } };
     const race: StreetRun = createRace(createRaceContext(track, street), setup, { frames: 'none' });
     step(race);
     const zone = race.state.series?.zone;
@@ -194,6 +194,30 @@ test('the forecast knows the stop: a plan that is held gets home, and the batter
     assert.equal(ahead.dry, null);
     ahead.laps.forEach((use, lap) => assert.ok(Math.abs(use - uses[lap]!) < 0.04, `lap ${lap + 1}: ${use} against ${uses[lap]}`));
   }
+});
+
+test('with the conditions on: rain keeps the battery these rules give, and under a yellow nobody takes Attack Mode', () => {
+  const setup: RaceSetup & StreetSetup = { ...standInSetup(3, LAPS), series: { attackMode: true, carSwap: true }, conditions: { rain: 'showers', yellows: true } };
+  const race: StreetRun = createRace(ctx, setup, { frames: 'none' });
+  step(race);
+  const { battery } = race.state.energy!;
+  const plain = start(3, undefined);
+  step(plain);
+  assert.ok(Math.abs(battery / plain.state.energy!.battery - numbers.carSwap.battery * numbers.attackMode.battery) < 1e-9);
+  // One car stops on the track: that brings a yellow.
+  while (race.t < race.startTime + 100) step(race);
+  race.fail(race.order.map((idx) => race.cars[idx]!).filter((car) => race.racing(car) && car.path === 'main').at(-1)!, 'retired');
+  let yellow = false;
+  let yellows = 0;
+  finish(race, (said) => {
+    assert.ok(Math.abs(race.state.energy!.battery - battery) < battery * 1e-9);
+    for (const { type } of said) {
+      if (type === 'yellow') [yellow, yellows] = [true, yellows + 1];
+      if (type === 'green') yellow = false;
+      assert.ok(!yellow || type !== 'attack-mode', 'Attack Mode under a yellow');
+    }
+  });
+  assert.ok(yellows > 0);
 });
 
 test('a race with the series rules replays exactly, live calls and all', () => {
