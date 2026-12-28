@@ -76,6 +76,10 @@ body.race { --mine: #e9ff5a; }
 #pit-wall p.short { color: var(--warn); }
 #pit-wall p.damage { color: var(--bad); white-space: normal; }
 #pit-wall p.damage:empty { display: none; }
+#pit-wall :is(p.tires, .forecast):empty { display: none; }
+/* On the battery's line, at the other end. */
+#pit-wall p.tires { margin-top: -1.35em; text-align: right; }
+#pit-wall .forecast { padding: 4px 10px; background: var(--panel); color: var(--volt); }
 #pit-wall p.note { padding-bottom: 5px; color: #fff; }
 #pit-wall button { border: 0; background: var(--panel-2); color: #fff; cursor: pointer; }
 #pit-wall .who { display: flex; align-items: center; gap: 7px; width: 100%; height: 30px; margin-bottom: 3px; padding: 0 10px 0 0; text-align: left; }
@@ -129,6 +133,7 @@ body.playing #map { bottom: 50px; }
   /* Both cars side by side above the controls: thumbs reach them there. */
   #pit-wall { left: 6px; right: 6px; top: auto; bottom: 92px; width: auto; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #pit-wall :is(kbd, .near, .cell, .who .bar) { display: none; }
+  #pit-wall .forecast { grid-column: 1 / -1; }
   #pit-wall .place { min-width: 34px; }
   #pit-wall p { padding: 0 6px; font-size: 0.74rem; }
   #pit-wall :is(.energy, .orders, .temper) { padding: 4px 4px 0; gap: 2px; }
@@ -141,10 +146,15 @@ body.playing #map { bottom: 50px; }
   body.playing #credits { top: 4px; bottom: auto; right: 6px; width: auto; max-width: 52vw; }
   body.playing #map { bottom: auto; }
   body.playing :is(#caption, #lights) { bottom: 372px; }
+  /* The forecast takes a line more. */
+  body.race.playing:has(.forecast:not(:empty)) { --clear: 402px; }
+  body.playing:has(.forecast:not(:empty)) :is(#caption, #lights) { bottom: 402px; }
 }
 @media (max-height: 500px) and (min-width: 701px) {
   /* All six calls in one row, so that both cars end above the controls. */
   #pit-wall { top: 6px; width: 344px; gap: 4px; }
+  /* Beside the cars, not above them: they need the whole height. */
+  #pit-wall .forecast { position: absolute; top: 0; right: calc(100% + 6px); width: max-content; max-width: calc(100vw - 668px); white-space: normal; }
   #pit-wall section { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #pit-wall section > :is(p, .who, .ahead) { grid-column: 1 / -1; }
   #pit-wall .who { height: 26px; margin-bottom: 1px; }
@@ -166,10 +176,22 @@ body.playing #map { bottom: 50px; }
   #pit-wall section:has(.power) > .note { grid-column: 2; grid-row: 3; white-space: nowrap; text-align: right; padding-bottom: 0; }
   body.playing #caption { left: 282px; translate: 0 0; max-width: calc(100vw - 646px); height: auto; flex-direction: column; font-size: 0.82rem; }
   body.playing #caption :is(b, span) { height: auto; padding: 4px 8px; white-space: normal; }
+  body.playing #lights { left: 282px; translate: 0 0; }
+  /* Below the forecast, which has two lines at most, or four on the narrowest. */
+  body.playing:has(.forecast:not(:empty)) :is(#caption, #lights) { top: 52px; }
   body.playing :is(#map, #card) { display: none; }
   body.playing #credits { left: 282px; right: auto; bottom: 50px; width: auto; max-width: 24vw; text-align: left; }
+}
+@media (max-height: 500px) and (min-width: 701px) and (max-width: 800px) {
+  body.playing:has(.forecast:not(:empty)) :is(#caption, #lights) { top: 84px; }
 }
 /* Between a phone and a laptop there is no room for a caption beside the pit wall. */
 @media (min-width: 701px) and (max-width: 1100px) and (min-height: 501px) {
   body.playing #caption { top: auto; bottom: 130px; }
+}
+
+/* A phone held sideways: the choices take the whole height, so everything scrolls together. */
+@media (max-height: 500px) {
+  #start .sheet { overflow: auto; }
+  #start .scroll { overflow: visible; }
 }

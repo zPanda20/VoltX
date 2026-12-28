@@ -11,8 +11,8 @@ export interface CarPlan {
   attackMode: Timing;
   stop: Timing;
 }
-/** @param second the team's second car. With a charge the two share a box, so it comes in a lap later. */
-export const newPlan = (second = false): CarPlan => ({ energy: 'even', aggression: 'balanced', repairs: 'driver', attackMode: 'middle', stop: second ? 'late' : 'middle' });
+/** @param second the team's second car. With a charge the two share a box, so it comes in earlier. */
+export const newPlan = (second = false): CarPlan => ({ energy: 'even', aggression: 'balanced', repairs: 'driver', attackMode: 'middle', stop: second ? 'early' : 'late' });
 /** The part of a plan the rules take with the entry. The rest is ordered as the race begins. */
 export const entryCalls = (plan: CarPlan): StreetCalls => ({ plan: plan.energy, aggression: plan.aggression, attackMode: plan.attackMode, stop: plan.stop });
 
@@ -20,7 +20,7 @@ export const entryCalls = (plan: CarPlan): StreetCalls => ({ plan: plan.energy, 
 export const SERIES: Record<keyof SeriesSwitches, { label: string; hint: string }> = {
   attackMode: { label: 'Attack Mode', hint: `A zone off the racing line gives ${config.series.attackMode.power} kW more for ${config.series.attackMode.seconds} seconds. Every car takes it twice.` },
   pitBoost: { label: 'Pit boost', hint: 'Every car stops once to charge.' },
-  carSwap: { label: 'Car swap', hint: 'Every car changes once to a second car with a full battery.' },
+  carSwap: { label: 'Car swap', hint: 'Every car changes once to a second car, charged for the laps that are left.' },
 };
 /** What the address says after `rules=`: "attackMode,pitBoost". A race has only one kind of stop. */
 export function seriesFrom(words: string | null): SeriesSwitches {

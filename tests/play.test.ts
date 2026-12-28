@@ -91,7 +91,7 @@ test('a call the rules refuse is taken back and explained', () => {
 });
 
 test('the plan goes in with the entry, and staying out holds from the grid and after a stop', () => {
-  assert.deepEqual(entryCalls({ ...newPlan(), energy: 'late' }), { plan: 'late', aggression: 'balanced', attackMode: 'middle', stop: 'middle' });
+  assert.deepEqual(entryCalls({ ...newPlan(), energy: 'late' }), { plan: 'late', aggression: 'balanced', attackMode: 'middle', stop: 'late' });
   assert.equal(entryCalls({ ...newPlan(), aggression: 'hard' }).aggression, 'hard');
   const { live, calls, run, ext } = playing(7, 3, true);
   run(1);
