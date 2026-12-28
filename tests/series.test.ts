@@ -150,6 +150,34 @@ test('a team picks the lap of its stop, before the race and live', () => {
   assert.ok(lapOf.get(8)! > from && lapOf.get(8)! <= to);
 });
 
+test('a call to come in counts for the compulsory stop: too early it waits, and the battery is planned for that lap', () => {
+  const race = start(6, { carSwap: true }, { 3: { stop: 'late' } }, 8);
+  while (race.t < race.startTime + 40) step(race);
+  const car = race.cars[3]!;
+  const { from, to } = stopWindow(8);
+  assert.equal(stopOf(race, car)!.at, to);
+  const { lift } = car.ext;
+  assert.deepEqual(order(race, 3, { type: 'box', value: true }), []);
+  assert.equal(stopOf(race, car)!.at, from);
+  assert.ok(car.ext.lift < lift - 1, `it has more to use on each lap: ${car.ext.lift} m against ${lift} m`);
+  // Taken back, the old plan holds.
+  order(race, 3, { type: 'box', value: null });
+  assert.equal(stopOf(race, car)!.at, to);
+  order(race, 3, { type: 'box', value: true });
+  const said = finish(race).filter(({ cars, type }) => cars[0] === 3 && (type === 'pit-in' || type === 'car-swap'));
+  assert.deepEqual(said.slice(0, 2).map(({ type, value }) => [type, value]), [['pit-in', from], ['car-swap', from]]);
+});
+
+test('nobody takes Attack Mode on the way into the pits', () => {
+  const race = start(7, { attackMode: true, pitBoost: true }, {}, 8);
+  const wasted = new Set<number>();
+  const said = finish(race, () => {
+    for (const { idx, path, ext } of race.cars) if (path === 'pit' && ext.series!.mode!.left > 0) wasted.add(idx);
+  });
+  assert.ok(said.filter(({ type }) => type === 'attack-mode').length > 30);
+  assert.ok(wasted.size <= 2, `${wasted.size} cars came in with it on`);
+});
+
 test('the forecast knows the stop: a plan that is held gets home, and the battery is fuller after it', () => {
   for (const series of [{ pitBoost: true }, { carSwap: true }]) {
     const race = start(4, series, { 2: { stop: 'middle', plan: 'even' } }, 8);

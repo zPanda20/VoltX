@@ -68,6 +68,8 @@ interface RaceNumbers {
   minutes: number;
   overtakes: number;
   leads: number;
+  /** Those because the leader was in the pits. */
+  leadsInPits: number;
   /** Of these, in the finale: when everyone races with what is left. */
   lateOvertakes: number;
   lateLeads: number;
@@ -201,8 +203,9 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
   let secondLap = Infinity;
   const start = { beside: -1, moved: 0 };
   const besides: number[] = [];
-  const count = { overtakes: 0, leads: 0, lateOvertakes: 0, lateLeads: 0, easy: 0, early: 0, side: 0, other: 0, spins: 0, out: 0, retired: 0, empty: 0, leans: 0, dives: 0, diveGained: 0, diveCost: 0, gained: 0, cost: 0, touched: 0, touchGained: 0, broken: 0, stops: 0, modes: 0, modesMissed: 0, unserved: 0 };
+  const count = { overtakes: 0, leads: 0, leadsInPits: 0, lateOvertakes: 0, lateLeads: 0, easy: 0, early: 0, side: 0, other: 0, spins: 0, out: 0, retired: 0, empty: 0, leans: 0, dives: 0, diveGained: 0, diveCost: 0, gained: 0, cost: 0, touched: 0, touchGained: 0, broken: 0, stops: 0, modes: 0, modesMissed: 0, unserved: 0 };
   const madeOn: number[] = [];
+  let leader = race.order[0]!;
   const modePlaces: [number, number, number][] = [];
   const placeAt = race.cars.map(() => ({ before: 0, after: 0 }));
   // Twenty minutes is far longer than it takes.
@@ -245,6 +248,8 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
       if (e.type === 'empty') count.empty++;
       if (e.type === 'lead') {
         count.leads++;
+        if (race.cars[leader]!.path === 'pit') count.leadsInPits++;
+        leader = e.cars[0]!;
         if (finale(race)) count.lateLeads++;
       }
       if (e.type === 'dive') count.dives++;
@@ -371,13 +376,14 @@ function report(races: RaceNumbers[], compared: RaceNumbers[], flat: number) {
   // pack, Luke chose about 110 s, and then said 120 to 160 s is fine if the racing is better for it. Other tracks have no target.
   const fullRace = (config.energy.raceKm * 1000) / new Track(track).paths.main!.length;
   const lost = (median(races.flatMap((r) => r.clean)) - flat) * fullRace;
-  const avg = (key: 'overtakes' | 'leads' | 'close' | 'closeLate' | 'side' | 'other' | 'spins' | 'out' | 'retired' | 'lift' | 'lifted' | 'minutes' | 'left' | 'empty' | 'lateOvertakes' | 'lateLeads' | 'easy' | 'early' | 'field' | 'liftAll' | 'leans' | 'dives' | 'diveGained' | 'diveCost' | 'broken' | 'stops' | 'thrift' | 'besideStart' | 'moved' | 'beside') => mean(races.map((r) => r[key]));
+  const avg = (key: 'overtakes' | 'leads' | 'leadsInPits' | 'close' | 'closeLate' | 'side' | 'other' | 'spins' | 'out' | 'retired' | 'lift' | 'lifted' | 'minutes' | 'left' | 'empty' | 'lateOvertakes' | 'lateLeads' | 'easy' | 'early' | 'field' | 'liftAll' | 'leans' | 'dives' | 'diveGained' | 'diveCost' | 'broken' | 'stops' | 'thrift' | 'besideStart' | 'moved' | 'beside') => mean(races.map((r) => r[key]));
   const part = (key: 'gained' | 'cost' | 'touched', list = races) => (100 * list.reduce((sum, r) => sum + r[key], 0)) / Math.max(1, list.reduce((sum, r) => sum + r.leans, 0));
   const plans = PLANS.map((plan) => [plan, share(races.map((r) => r.plan === plan))] as const);
   const most = Math.max(...plans.map(([, won]) => won));
   const rows: [string, string, string, boolean | null][] = [
     ['Overtakes after lap 1', '60 or more', avg('overtakes').toFixed(1), avg('overtakes') >= 60],
     ['Lead changes', '5 or more', avg('leads').toFixed(1), avg('leads') >= 5],
+    ['Of those, with the leader in the pits', '', avg('leadsInPits').toFixed(1), null],
     ['Cars within 5 s of the leader at half distance', '6 or more', avg('close').toFixed(1), avg('close') >= 6],
     ['The same at three quarters', '', avg('closeLate').toFixed(1), null],
     ['Side-to-side contacts', '10 to 40', avg('side').toFixed(1), avg('side') >= 10 && avg('side') <= 40],

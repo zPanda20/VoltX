@@ -6,7 +6,7 @@ import { TICK, type Car, type DriveTarget, type Race, type RacingLine } from 'ra
 import config from '../../config/street.json' with { type: 'json' };
 import { repairTime, slowed, whole } from './damage.ts';
 import { losesALap, pull, racingOn, secondsFor, workDone } from './energy.ts';
-import { served, stands, staysOut, swapsCar, untilStop, wantsStop } from './series/stops.ts';
+import { served, stands, staysOut, swapsCar, tooEarly, untilStop, wantsStop } from './series/stops.ts';
 import type { StreetCar, StreetRace } from './index.ts';
 
 const { vehicle, asphalt, pit: numbers } = config;
@@ -82,10 +82,15 @@ export function choice(race: R, car: C): { stay: number; stop: number } {
   return { stay: losesALap(race.state.energy!, slowed(car)) * lapsLeft, stop: (race.state.pitLoss + numbers.stand + repairTime(car)) * (1 - numbers.wonBack) };
 }
 
-/** A stop pays if what is broken would cost more until the flag. */
-export function wantsRepair(race: R, car: C): boolean {
+/** Does it turn into the pits when it next comes to them, as things stand? For its compulsory stop, on a call, or because a repair pays. */
+export function comesIn(race: R, car: C): boolean {
   const { told } = car.ext;
-  const comes = wantsStop(race, car, told, slowed(car)) || told === 'box' || (told !== 'stay' && wouldStop(race, car));
+  return wantsStop(race, car, told, slowed(car)) || (told === 'box' && !tooEarly(race, car)) || (told !== 'stay' && wouldStop(race, car));
+}
+
+/** The pit entry comes up: in, or once more round? */
+export function wantsRepair(race: R, car: C): boolean {
+  const comes = comesIn(race, car);
   if (!comes) staysOut(race, car);
   return comes;
 }

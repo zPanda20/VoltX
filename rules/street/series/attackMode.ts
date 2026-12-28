@@ -5,6 +5,7 @@
 import { TICK, type Car, type DriveTarget, type Race } from 'race-manager-3d-engine';
 import config from '../../../config/street.json' with { type: 'json' };
 import type { StreetCar, StreetRace } from '../index.ts';
+import { comesIn } from '../pits.ts';
 import { TIMINGS, type Timing } from './index.ts';
 
 const { attackMode: numbers } = config.series;
@@ -98,9 +99,13 @@ function wants(race: R, car: C, mode: ModeUse): boolean {
   if (mode.used >= numbers.uses || mode.left > 0) return false;
   if (mode.told === 'take') return true;
   const { laps } = race.setup;
-  // The laps on which it still can, whatever the team says: one for each use that is left. On the last lap there is no time to use it up.
+  // On the last lap there is no time to use it up.
+  if (car.lap >= laps) return false;
+  // The laps on which it still can, whatever the team says: one for each use that is left.
   if (laps - car.lap <= numbers.uses - mode.used) return true;
   if (mode.told === 'wait') return false;
+  // Half of it would go to waste in the pit lane.
+  if (car.s < (race.track.branch('pit')?.out.mainS ?? 0) && comesIn(race, car)) return false;
   const over = car.progress / (laps * race.lapLength) - mode.plan[mode.used]!;
   if (over < 0) return false;
   // Its lap has come. With a car right behind, going wide gives the place away, so a driver waits a lap for a gap, but not for ever.

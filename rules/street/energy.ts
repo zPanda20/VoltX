@@ -9,7 +9,7 @@ import { TICK, type Car, type Race, type RacingLine } from 'race-manager-3d-engi
 import config from '../../config/street.json' with { type: 'json' };
 import type { StreetCar, StreetRace } from './index.ts';
 import { extraPower } from './series/attackMode.ts';
-import { tankOf } from './series/stops.ts';
+import { lapsOfBattery, tankOf } from './series/stops.ts';
 
 const { vehicle, energy: numbers } = config;
 const G = 9.81;
@@ -402,7 +402,7 @@ export const lifts = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>, li
 function mostRolled(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): number {
   // So it is when a long stretch before or after a compulsory stop leaves it short.
   if (!(car.ext.owes || car.ext.series?.stop) || attacksOn(car)) return numbers.liftShare;
-  const lapsLeft = Math.max(0.5, race.setup.laps - car.progress / race.lapLength);
+  const lapsLeft = Math.max(0.5, lapsOfBattery(race, car));
   return Math.min(numbers.owesMost, numbers.liftShare + (numbers.owesLift * Math.max(0, -car.ext.spare)) / lapsLeft);
 }
 

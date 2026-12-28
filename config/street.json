@@ -40,7 +40,7 @@
     "attackMode": { "power": 50, "battery": 1.03, "seconds": 60, "uses": 2, "fromLap": 2, "plans": { "early": [0.12, 0.38], "middle": [0.28, 0.55], "late": [0.45, 0.72] }, "spread": 0.12, "waits": 1, "gapBehind": 0.8, "slowest": 20, "offLine": 4.5, "clearOfPits": 60, "clearBefore": 85, "before": 8, "after": 16, "movesOver": 120, "decides": 200, "wide": 1, "loses": 0.2, "dares": 0.15 },
     "stop": { "opens": 0.3, "closes": 0.7, "middle": 0.8, "hurt": 0.05, "penalty": 30 },
     "pitBoost": { "battery": 0.95, "gain": 0.1, "kilowatts": 600 },
-    "carSwap": { "battery": 0.55, "stand": 10 }
+    "carSwap": { "battery": 0.55, "stand": 10, "margin": 0.1 }
   },
   "race": { "laps": 8 },
   "qualifying": { "groups": 4, "shootout": 6, "outLaps": 1, "gap": 6, "shootoutGap": 12, "lineAt": 2, "lineGap": 7, "lineWithin": 90, "green": 2, "runUp": 800, "push": 1.2, "mistakeRate": 0.006 },
