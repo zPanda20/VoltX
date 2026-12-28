@@ -8,13 +8,13 @@ import type { LiveRace } from '../race/live.ts';
 import { doingWords, type TowerRow } from '../race/rows.ts';
 import { BatteryUse, CarCalls } from './calls.ts';
 import { dryLap, phases, phaseWords, raceBars, raceChart } from './chart.ts';
-import { CALL_WORDS, damageWords, planWords, standsFor, type CarPlan } from './choices.ts';
+import { AGGRESSION, CALL_WORDS, damageWords, planWords, standsFor, type CarPlan } from './choices.ts';
 import './play.css';
 
-/** Keys for the first and the second car, by their place on the keyboard: save, stick to plan, attack, let past, box, stay out. */
+/** Keys for the first and the second car, by their place on the keyboard: save, stick to plan, attack, let past, box, stay out, and how hard to race: clean, balanced, elbows out. */
 const KEYS = [
-  ['KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT', 'KeyY'],
-  ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyH'],
+  ['KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT', 'KeyY', 'KeyU', 'KeyI', 'KeyO'],
+  ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyL'],
 ] as const;
 /** Place of Stay out among the buttons. */
 const STAY = 5;
@@ -58,19 +58,20 @@ export class PitWall {
     this.lines = cars.map((car, i) => {
       const { driver } = entries[car]!;
       const { colors } = makeOf(driver.team);
-      const calls = new CarCalls(car, (command) => live.send(command), plans[i]?.repairs === 'never');
+      const calls = new CarCalls(car, (command) => live.send(command), plans[i]?.repairs === 'never', plans[i]?.aggression);
       const box = document.createElement('section');
       const key = (k: number) => `<kbd>${KEYS[i]?.[k]?.slice(3) ?? ''}</kbd>`;
       box.innerHTML = `<button class="who" title="Stay with this car"><span class="place"></span>${teamBar(colors)}${plate(driver.number, colors)}<strong>${esc(driver.name)}</strong><span class="cell"><i></i></span><b class="pct"></b></button>
         <p class="near"></p><div class="ahead" role="img"></div><p class="battery"></p><p class="damage"></p>
         <div class="energy" role="group" aria-label="Battery">${CALLS.map((call, k) => `<button data-call="${call}" title="${CALL_WORDS[call].hint}">${CALL_WORDS[call].label}${key(k)}</button>`).join('')}</div>
         <div class="orders"><button title="Swap places: let the teammate behind come past">Let past${key(3)}</button><button title="Come in for repairs. Again: take it back"><span class="stop">Box</span>${key(4)}</button><button class="stay" title="The driver wants to come in for repairs. Stay out instead. Again: the driver decides">Stay out${key(STAY)}</button></div>
+        <div class="temper" role="group" aria-label="Aggression">${AGGRESSION.map(({ value, label, hint }, k) => `<button data-temper="${value}" title="${esc(hint)}">${label}${key(STAY + 1 + k)}</button>`).join('')}</div>
         <p class="note" aria-live="polite"></p>`;
       host.append(box);
       box.querySelector<HTMLElement>('.who')!.onclick = () => follow(car);
-      const buttons = [...box.querySelectorAll<HTMLButtonElement>('.energy button, .orders button')];
+      const buttons = [...box.querySelectorAll<HTMLButtonElement>('.energy button, .orders button, .temper button')];
       const now = () => live.simulated;
-      const actions = [...CALLS.map((call: EnergyCall) => () => calls.setEnergy(call, now())), () => calls.toggleSwap(now()), () => calls.setBox('in', now()), () => calls.setBox('stay', now())];
+      const actions = [...CALLS.map((call: EnergyCall) => () => calls.setEnergy(call, now())), () => calls.toggleSwap(now()), () => calls.setBox('in', now()), () => calls.setBox('stay', now()), ...AGGRESSION.map(({ value }) => () => calls.setAggression(value, now()))];
       buttons.forEach((button, k) => {
         button.onclick = () => {
           actions[k]!();
@@ -146,13 +147,13 @@ export class PitWall {
 
       // Staying out is only a question while the driver wants to come in, and the plan has not answered it.
       const asks = racing && !row.inPit && calls.box !== 'in' && !calls.planStaysOut && this.wantsIn(car);
-      const pressed = [...CALLS.map((call) => calls.energy === call), calls.swapping, calls.box === 'in', calls.box === 'stay'];
+      const pressed = [...CALLS.map((call) => calls.energy === call), calls.swapping, calls.box === 'in', calls.box === 'stay', ...AGGRESSION.map(({ value }) => calls.aggression === value)];
       buttons.forEach((button, k) => {
         if (button.getAttribute('aria-pressed') !== String(pressed[k])) button.setAttribute('aria-pressed', String(pressed[k]));
         button.disabled = over || (k === STAY && !asks);
       });
       const doing = doingWords(row);
-      setText(part('note'), over ? '' : calls.words(now) || (asks ? (calls.box === 'stay' ? 'Staying out with the damage' : 'The driver wants to pit for repairs') : '') || (doing === 'Battery' || doing.startsWith('Call:') ? '' : doing));
+      setText(part('note'), over ? '' : calls.words(now) || (asks ? (calls.box === 'stay' ? 'Staying out with the damage' : 'Wants to pit for repairs') : '') || (doing === 'Battery' || doing.startsWith('Call:') ? '' : doing));
       setClass(box, 'followed', car === followed);
     }
   }

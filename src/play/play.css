@@ -72,27 +72,27 @@ body.race { --mine: #e9ff5a; }
 #pit-wall p.damage:empty { display: none; }
 #pit-wall p.note { padding-bottom: 5px; color: #fff; }
 #pit-wall button { border: 0; background: var(--panel-2); color: #fff; cursor: pointer; }
-#pit-wall .who { display: flex; align-items: center; gap: 7px; width: 100%; height: 34px; margin-bottom: 4px; padding: 0 10px 0 0; text-align: left; }
+#pit-wall .who { display: flex; align-items: center; gap: 7px; width: 100%; height: 30px; margin-bottom: 3px; padding: 0 10px 0 0; text-align: left; }
 #pit-wall .who strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #pit-wall .place { display: grid; place-items: center; align-self: stretch; min-width: 42px; font-weight: 800; background: var(--mine); color: #0b0f16; }
 #pit-wall .bar { height: 100%; }
 #pit-wall .followed .who { box-shadow: inset 0 0 0 2px #fff; }
-#pit-wall :is(.energy, .orders) { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 5px 6px 0; }
-#pit-wall :is(.energy, .orders) button { height: 34px; padding: 0 4px; font-size: 0.86rem; font-weight: 600; white-space: nowrap; }
+#pit-wall :is(.energy, .orders, .temper) { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 5px 6px 0; }
+#pit-wall :is(.energy, .orders, .temper) button { height: 30px; padding: 0 4px; font-size: 0.86rem; font-weight: 600; white-space: nowrap; }
 #pit-wall .energy { grid-template-columns: 1fr 1.6fr 1.15fr; }
-#pit-wall .orders { padding-bottom: 5px; }
+#pit-wall .temper { padding-bottom: 4px; }
 /* It comes up when the driver wants to pit. Its place stays free, so that nothing jumps. */
 #pit-wall .stay:disabled { visibility: hidden; }
 #pit-wall .stay[aria-pressed='false'] { background: var(--warn); color: #0b0f16; font-weight: 700; }
 /* A bar for each lap: solid when driven, a line for the plan. */
-#pit-wall .ahead { display: flex; gap: 2px; height: 34px; margin: 2px 10px 3px; }
+#pit-wall .ahead { display: flex; gap: 2px; height: 30px; margin: 2px 10px 3px; }
 #pit-wall .ahead span { position: relative; flex: 1; display: flex; align-items: end; background: rgba(255, 255, 255, 0.05); }
 #pit-wall .ahead i { flex: 1; opacity: 0.45; }
 #pit-wall .ahead .done i { opacity: 1; }
 #pit-wall .ahead .now { box-shadow: 0 2px 0 #fff; }
 #pit-wall .ahead .now i { opacity: 0.75; }
 #pit-wall .ahead em { position: absolute; left: 0; right: 0; height: 0; border-top: 2px solid #fff; }
-#pit-wall .orders button { height: 30px; font-weight: 500; }
+#pit-wall :is(.orders, .temper) button { height: 28px; font-weight: 500; }
 #pit-wall button:not(:disabled):hover { filter: brightness(1.25); }
 #pit-wall button:disabled { opacity: 0.4; cursor: default; }
 #pit-wall button[aria-pressed='true'] { background: #fff; color: #0b0f16; }
@@ -107,7 +107,7 @@ body.playing #map { bottom: 50px; }
 @media (max-width: 1100px), (max-height: 700px) {
   #pit-wall { right: 10px; width: 262px; top: 10px; gap: 6px; }
   #pit-wall .who { height: 30px; }
-  #pit-wall :is(.energy, .orders) button { height: 29px; padding: 0 2px; font-size: 0.8rem; }
+  #pit-wall :is(.energy, .orders, .temper) button { height: 29px; padding: 0 2px; font-size: 0.8rem; }
   #pit-wall kbd { margin-left: 3px; }
 }
 @media (max-width: 700px) {
@@ -116,8 +116,8 @@ body.playing #map { bottom: 50px; }
   #pit-wall :is(kbd, .near, .cell, .who .bar) { display: none; }
   #pit-wall .place { min-width: 34px; }
   #pit-wall p { padding: 0 6px; font-size: 0.74rem; }
-  #pit-wall :is(.energy, .orders) { padding: 4px 4px 0; gap: 2px; }
-  #pit-wall :is(.energy, .orders) button { height: 38px; padding: 0 1px; font-size: 0.74rem; white-space: normal; line-height: 1.05; }
+  #pit-wall :is(.energy, .orders, .temper) { padding: 4px 4px 0; gap: 2px; }
+  #pit-wall :is(.energy, .orders, .temper) button { height: 34px; padding: 0 1px; font-size: 0.74rem; white-space: normal; line-height: 1.05; }
   #plan .chart .strip i { font-size: 0.6rem; letter-spacing: -0.03em; }
   body.race.playing { --clear: 372px; --most: 8; }
   body.playing #card { display: none; }
@@ -133,9 +133,11 @@ body.playing #map { bottom: 50px; }
   #pit-wall section { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #pit-wall section > :is(p, .who, .ahead) { grid-column: 1 / -1; }
   #pit-wall .who { height: 26px; margin-bottom: 1px; }
+  /* What the driver is doing stands beside the last row. */
+  #pit-wall section > .note { grid-column: 2; align-self: center; white-space: normal; }
   #pit-wall .ahead { height: 18px; }
-  #pit-wall :is(.energy, .orders) { padding: 2px 1px 3px; gap: 2px; }
-  #pit-wall :is(.energy, .orders) button { height: 34px; padding: 0 1px; font-size: 0.74rem; white-space: normal; line-height: 1.05; }
+  #pit-wall :is(.energy, .orders, .temper) { padding: 2px 1px 3px; gap: 2px; }
+  #pit-wall :is(.energy, .orders, .temper) button { height: 34px; padding: 0 1px; font-size: 0.74rem; white-space: normal; line-height: 1.05; }
   #pit-wall p { font-size: 0.74rem; }
   #pit-wall p.note { padding-bottom: 2px; }
   #pit-wall p.note:empty, #pit-wall :is(.near, kbd) { display: none; }

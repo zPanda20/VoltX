@@ -158,10 +158,7 @@ test('told to box, a car is repaired and goes on; all 24 at once on every track'
   }
 });
 
-test('leaning needs a car alongside, and every try says how it ended', () => {
-  const alone = start(1);
-  until(alone, () => alone.t > 30);
-  assert.equal(street.command!(alone, alone.cars[0]!, { type: 'lean', value: null, car: 0, tick: alone.tick } as never), 'nobody is alongside');
+test('a driver leans when a pass is stuck, and every try says how it ended', () => {
   const race = createRace<StreetCar, StreetRace>(createRaceContext(new Track(monaco), street), standInSetup(1, 3), { frames: 'none' });
   const ends: string[] = [];
   let tries = 0;

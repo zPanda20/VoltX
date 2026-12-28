@@ -101,7 +101,7 @@ export function dives(race: R): void {
       if (car.progress > dive.corner + numbers.judged || !onRoad(car)) over(race, car, dive);
       continue;
     }
-    if (!onRoad(car) || !onRoad(other) || gap < 0 || gap > numbers.lost || race.t - dive.since > numbers.waits) {
+    if (!onRoad(car) || !onRoad(other) || gap < 0 || gap > numbers.lost || car.ext.call === 'save' || race.t - dive.since > numbers.waits) {
       over(race, car, dive);
       continue;
     }

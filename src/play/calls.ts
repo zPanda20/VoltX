@@ -1,6 +1,6 @@
 /** The live calls for one of the player's cars: what has been ordered, and what the race made of it. No page, so the tests can read it. */
 import type { Command, RaceEvent } from 'race-manager-3d-engine';
-import type { EnergyCall } from '../../shared/street.ts';
+import type { Aggression, EnergyCall } from '../../shared/street.ts';
 
 /** Race seconds a word about what came of a call stays up. */
 const NOTE = 4;
@@ -21,6 +21,8 @@ export class CarCalls {
     private readonly send: (command: Command) => void,
     /** The plan says to keep going with broken parts: that holds from the grid, and again after every stop. */
     private staysOut = false,
+    /** How hard the driver races: as the plan says, until told otherwise. */
+    public aggression: Aggression = 'balanced',
   ) {
     if (staysOut) this.setBox('stay', 0);
   }
@@ -35,6 +37,14 @@ export class CarCalls {
     const was = this.energy;
     this.energy = value;
     this.order('energy', value, now, () => (this.energy = was));
+  }
+
+  /** Only how hard to race: when to dive or to lean on a car is up to the driver. */
+  setAggression(value: Aggression, now: number): void {
+    if (value === this.aggression) return;
+    const was = this.aggression;
+    this.aggression = value;
+    this.order('aggression', value, now, () => (this.aggression = was));
   }
 
   /** The same order again takes it back: then the plan holds, or the driver decides. */
