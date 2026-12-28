@@ -220,7 +220,7 @@ async function start(loading: HTMLElement, note: HTMLElement) {
     const map = new TrackMap(mapBox, road, entries);
     const captions = new Captions(captionBox, entries);
     const drivers = entries.map((e) => e.driver);
-    const queue = new CaptionQueue(timed ? (e) => timedCaptionFor(e, drivers, view.events, session.kind === 'shootout') : (e) => captionFor(e, drivers, setup.laps, view.events));
+    const queue = new CaptionQueue(timed ? (e) => timedCaptionFor(e, drivers, view.events, session.kind === 'shootout') : (e) => captionFor(e, drivers, setup.laps));
     const card = new NameCard(cardBox, entries);
     const lights = new Lights(lightsBox);
     lights.hide();

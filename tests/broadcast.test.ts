@@ -27,8 +27,8 @@ test('times read as on television', () => {
 });
 
 test('the events that matter get a caption, and everyday ones none', () => {
-  const words = (e: RaceEvent, before: RaceEvent[] = []) => {
-    const caption = captionFor(e, drivers, 5, [...before, e]);
+  const words = (e: RaceEvent) => {
+    const caption = captionFor(e, drivers, 5);
     return caption && `${caption.label}: ${caption.text}`;
   };
   assert.equal(words(event('lead', [3, 0])), 'New leader: Car 51');
@@ -38,11 +38,8 @@ test('the events that matter get a caption, and everyday ones none', () => {
   assert.equal(words(event('lean-over', [5, 4], 0, 'held')), null);
   assert.equal(words(event('lean', [5, 4], 2)), null);
   assert.equal(words(event('dive', [5, 4], 2)), 'Dive: Car 66 goes for Car 33');
-  const [dive, over] = [event('dive', [5, 4], 2), event('dive-over', [5, 4], 2, 'gained')];
-  assert.equal(words(over, [dive]), 'Dive: Car 66 gets past Car 33');
-  assert.equal(words(over), null, 'it got past, but never dived');
-  assert.equal(words(over, [dive, event('dive-over', [5, 4], 1, 'held')]), null, 'that dive was an earlier one');
-  assert.equal(words(over, [event('dive', [6, 5], 2)]), null, "another car's dive");
+  assert.equal(words(event('dive-over', [5, 4], 2, 'gained')), 'Dive: Car 66 gets past Car 33');
+  assert.equal(words(event('dive-over', [5, 4], 2, 'off')), null, 'it never went in');
   assert.equal(words(event('dive-over', [5, 4], 2, 'cost')), null);
   assert.equal(words(event('swap-over', [5, 4], 2, 'done')), 'Team order: Car 66 lets Car 33 past');
   assert.equal(words(event('swap-over', [5, 4], 2, 'off')), null);
@@ -64,7 +61,7 @@ test('the events that matter get a caption, and everyday ones none', () => {
 });
 
 test('captions come one at a time, the bigger first, and a late event still gets its turn', () => {
-  const queue = new CaptionQueue((e) => captionFor(e, drivers, 5, []));
+  const queue = new CaptionQueue((e) => captionFor(e, drivers, 5));
   const events: RaceEvent[] = [event('pit-in', [1], 2, undefined, 10), event('lead', [3, 0], 2, undefined, 10.2)];
   assert.equal(queue.update(events, 9.9, 0.1), null, 'nothing before it happens');
   assert.equal(queue.update(events, 10.1, 0.2)?.label, 'In the pits');
@@ -88,7 +85,7 @@ test('captions come one at a time, the bigger first, and a late event still gets
 test('in a live race every event is read once, also one that is sorted in late', () => {
   const live = new LiveRace(ctx, standInSetup(6, 3));
   const view = live.buffer;
-  const queue = new CaptionQueue((e) => captionFor(e, drivers, 3, view.events));
+  const queue = new CaptionQueue((e) => captionFor(e, drivers, 3));
   const shown: string[] = [];
   let last: unknown = null;
   let late = 0;
@@ -106,7 +103,7 @@ test('in a live race every event is read once, also one that is sorted in late',
     last = caption;
   }
   assert.ok(late > 0, 'the race had events that were sorted in late');
-  const due = (type: string, label: string) => [view.events.filter((e) => e.type === type && captionFor(e, drivers, 3, view.events)).length, shown.filter((words) => words.startsWith(label)).length];
+  const due = (type: string, label: string) => [view.events.filter((e) => e.type === type && captionFor(e, drivers, 3)).length, shown.filter((words) => words.startsWith(label)).length];
   for (const [type, label] of [['lead', 'New leader'], ['spin', 'Spin'], ['finish', 'Winner'], ['lap', 'Final lap'], ['lights-out', 'Lights out']] as const) {
     const [events, captions] = due(type, label);
     assert.ok(captions! <= events!, `${label}: ${captions} captions for ${events} events`);

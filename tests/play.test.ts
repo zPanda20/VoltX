@@ -136,17 +136,17 @@ test('the same order about the pits again takes it back', () => {
   assert.equal(stays.box, null, 'the plan to stay out was dropped with it');
 });
 
-test('a dive that never went in is not called one', () => {
-  const over = (note: string, went: boolean) => {
+test('what came of a dive, in words', () => {
+  const over = (note: string, swap = false) => {
     const calls = new CarCalls(3, () => {});
     calls.callDive(1);
-    if (went) calls.happened({ type: 'dive', t: 5, tick: 300, cars: [3, 4] }, 5);
+    if (swap) calls.toggleSwap(8);
     calls.happened({ type: 'dive-over', t: 9, tick: 540, cars: [3, 4], note }, 9);
     assert.equal(calls.dive, null);
     return calls.words(9);
   };
-  assert.deepEqual(['gained', 'cost', 'held'].map((note) => over(note, true)), ['The dive got the place', 'The dive went wrong', 'The dive gained nothing']);
-  assert.deepEqual(['gained', 'cost', 'held'].map((note) => over(note, false)), ['Got past without the dive', 'Lost out before it could dive', 'No chance came to dive']);
+  assert.deepEqual(['gained', 'cost', 'held', 'off'].map((note) => over(note)), ['The dive got the place', 'The dive went wrong', 'The dive gained nothing', 'No chance came to dive']);
+  assert.equal(over('off', true), 'Letting the teammate past');
 });
 
 test('news about another call shows while a hip check waits', () => {
@@ -253,6 +253,14 @@ test('letting the teammate past shows until it is done or called off', () => {
   front.run(front.live.simulated + 1);
   assert.equal(front.calls.swapping, front.ext().swap !== null);
   assert.ok(front.calls.swapping);
+  // A car has one order at a time: the wall and the rules have to agree on which.
+  const agree = () => assert.deepEqual([front.calls.dive !== null, front.calls.swapping], [front.ext().dive !== null, front.ext().swap !== null]);
+  front.calls.callDive(front.live.simulated);
+  front.run(front.live.simulated + 0.2);
+  agree();
+  if (!front.calls.swapping) front.calls.toggleSwap(front.live.simulated);
+  front.run(front.live.simulated + 0.2);
+  agree();
 
   const done = new CarCalls(3, () => {});
   done.toggleSwap(5);

@@ -40,16 +40,8 @@ export function raceWords(seconds: number): string {
   return `${whole}:${(seconds - whole * 60).toFixed(1).padStart(4, '0')}`;
 }
 
-/** Did a dive that is over go in at a corner? The race also ends one that never found its moment. */
-const wentIn = (over: RaceEvent, events: readonly RaceEvent[]): boolean =>
-  events.slice(0, events.indexOf(over)).filter((e) => (e.type === 'dive' || e.type === 'dive-over') && e.cars[0] === over.cars[0]).at(-1)?.type === 'dive';
-
-/**
- * The caption an event gets, or null for one that needs no words.
- * @param laps the race distance
- * @param events the race's events so far, to tell a dive that went in from one that didn't
- */
-export function captionFor(event: RaceEvent, drivers: readonly DriverDef[], laps: number, events: readonly RaceEvent[]): Caption | null {
+/** The caption an event gets, or null for one that needs no words. `laps` is the race distance. */
+export function captionFor(event: RaceEvent, drivers: readonly DriverDef[], laps: number): Caption | null {
   const name = (k: number) => drivers[event.cars[k]!]?.name ?? '';
   const one = (rank: number, tone: Tone, label: string, text = name(0)): Caption => ({ rank, tone, label, text, cars: event.cars.slice(0, 1) });
   const two = (rank: number, tone: Tone, label: string, joint: string): Caption => ({ rank, tone, label, text: `${name(0)} ${joint} ${name(1)}`, cars: event.cars.slice(0, 2) });
@@ -85,7 +77,7 @@ export function captionFor(event: RaceEvent, drivers: readonly DriverDef[], laps
     case 'dive':
       return two(5, 'info', 'Dive', 'goes for');
     case 'dive-over':
-      return event.note === 'gained' && wentIn(event, events) ? two(5, 'good', 'Dive', 'gets past') : null;
+      return event.note === 'gained' ? two(5, 'good', 'Dive', 'gets past') : null;
     case 'swap-over':
       return event.note === 'done' ? { ...two(5, 'info', 'Team order', ''), text: `${name(0)} lets ${name(1)} past` } : null;
     case 'contact':
@@ -112,7 +104,7 @@ export function timedCaptionFor(event: RaceEvent, drivers: readonly DriverDef[],
     return { rank: 6, tone: 'info', label: `P${place}`, text: `${name}, ${lapWords(time)}`, cars: event.cars.slice(0, 1) };
   }
   if (event.type === 'out') return shootout ? { rank: 3, tone: 'info', label: 'On track', text: name, cars: event.cars.slice(0, 1) } : null;
-  return ['spin', 'failure', 'damage', 'contact'].includes(event.type) ? captionFor(event, drivers, 0, events) : null;
+  return ['spin', 'failure', 'damage', 'contact'].includes(event.type) ? captionFor(event, drivers, 0) : null;
 }
 
 /** How long a caption stays (s the viewer sees), and how late one may still come up. */

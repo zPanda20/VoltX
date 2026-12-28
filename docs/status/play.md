@@ -8,7 +8,7 @@ The player's side of a race, in `src/play/`: pick a team, set the plan for its t
 - **Pit wall** (`panel.ts`) on the right during the race: place, gaps ahead and behind, battery against the plan, how many laps it lasts at the pace of the last one, what is broken, and how long the car would stand in its box for it. Calls: save, hold, attack; hip check, dive, let past; box, stay out. Keys Q W E R T Y U I for the first car, A S D F G H J K for the second. A click on a car's name stays with it.
 - A hip check that is called waits up to 12 s of the race for a car alongside (`LEAN_WAITS`), because a car is beside another for only a moment.
 - **Dive** goes for the car ahead at the next heavy corner. It stays lit until the race says it is over, and the pit wall says what came of it. It can't be called off.
-- **Let past** is the swap: it belongs to the car in front, and pressing it again calls it off.
+- **Let past** is the swap: it belongs to the car in front, and pressing it again calls it off. A car has one order at a time: a dive ends a swap, and a swap a dive that hasn't gone in.
 - **Box** and **Stay out** pressed again are taken back: the plan holds, or the driver decides.
 - A call that is not made falls back to the plan and the driver. A refused one is taken back and says why.
 - The player's cars are marked in the tower and the results, and the director shows them a little more often.

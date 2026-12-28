@@ -4,9 +4,7 @@ import type { EnergyCall } from '../../shared/street.ts';
 
 /** Race seconds a hip check that has been called waits for a car to come alongside. */
 export const LEAN_WAITS = 12;
-const DIVED = { gained: 'The dive got the place', cost: 'The dive went wrong', held: 'The dive gained nothing' };
-/** The same for one that never found its corner. */
-const NEVER_DIVED = { gained: 'Got past without the dive', cost: 'Lost out before it could dive', held: 'No chance came to dive' };
+const DIVED = { gained: 'The dive got the place', cost: 'The dive went wrong', held: 'The dive gained nothing', off: 'No chance came to dive' };
 /** Race seconds a word about what came of a call stays up. */
 const NOTE = 4;
 
@@ -79,9 +77,9 @@ export class CarCalls {
     if (event.type === 'pit-out') this.stopped(now);
     else if (event.type === 'dive') this.dive = 'goes';
     else if (event.type === 'dive-over') {
-      const words = this.dive === 'goes' ? DIVED : NEVER_DIVED;
       this.dive = null;
-      this.say(words[event.note as keyof typeof words], now);
+      // Told to let the teammate past instead, that is what it says.
+      if (event.note !== 'off' || !this.swapping) this.say(DIVED[event.note as keyof typeof DIVED], now);
     } else if (event.type === 'swap') this.swapping = true;
     else if (event.type === 'swap-over') {
       this.swapping = false;
