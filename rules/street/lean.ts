@@ -47,13 +47,14 @@ function alongside(car: C, other: C, room: number): boolean {
   return Math.abs(along) < vehicle.length * numbers.overlap && gap > -0.3 && gap < room;
 }
 
-/** The nearest car it could lean on, or null. */
-export function canLeanOn(race: R, car: C): C | null {
+/** The nearest car it could lean on, or null. A team never calls for one on its other car. */
+export function canLeanOn(race: R, car: C, called = false): C | null {
   if (car.ext.leaning || car.path !== 'main' || car.state !== 'drive' || car.finished || car.lap < 1) return null;
   let best: C | null = null;
   let least = Infinity;
   for (const other of race.cars) {
     if (other === car || other.path !== 'main' || other.state !== 'drive' || other.finished || !alongside(car, other, numbers.room)) continue;
+    if (other.entry.driver.team === car.entry.driver.team && (called || car.ext.swap || other.ext.swap)) continue;
     const metres = Math.abs(seenFrom(car, other).across);
     if (metres < least) [best, least] = [other, metres];
   }

@@ -5,9 +5,11 @@
  * `unpackParts`, which is three lines.
  */
 import type { EnergyCall, EnergyPlan } from '../rules/street/energy.ts';
+import type { Aggression } from '../rules/street/orders.ts';
 import { PARTS, type Level, type Part, type Parts } from '../rules/street/damage.ts';
 
 export { CALLS, PLANS, type EnergyCall, type EnergyPlan } from '../rules/street/energy.ts';
+export { AGGRESSIONS, type Aggression } from '../rules/street/orders.ts';
 export { PARTS, type Level, type Part, type Parts } from '../rules/street/damage.ts';
 
 /**
@@ -39,8 +41,12 @@ export interface Doing {
   leaning: boolean;
   /** Standing in its pit box. */
   inBox: boolean;
+  /** Told to dive on the car ahead: from the call until it is over. */
+  diving: boolean;
+  /** Told to let its teammate past. */
+  swapping: boolean;
 }
-export const unpackDoing = (packed: number): Doing => ({ rolling: (packed & 1) > 0, attacking: (packed & 2) > 0, leaning: (packed & 4) > 0, inBox: (packed & 8) > 0 });
+export const unpackDoing = (packed: number): Doing => ({ rolling: (packed & 1) > 0, attacking: (packed & 2) > 0, leaning: (packed & 4) > 0, inBox: (packed & 8) > 0, diving: (packed & 16) > 0, swapping: (packed & 32) > 0 });
 
 /**
  * Events of the street rules, beside the engine's own (`overtake`, `lead`, `lap`, `spin`, `puncture`, `finish`...).
@@ -57,6 +63,14 @@ export interface StreetEvents {
   lean: { value: number };
   /** It is over. `value`: the seconds the cars touched, 0 if they never did. `note`: what came of it for the car that leaned. */
   'lean-over': { value: number; note: 'gained' | 'cost' | 'held' };
+  /** A dive that a team has called goes in, at a corner. `cars`: [who dives, on whom]. `value`: the lap. */
+  dive: { value: number };
+  /** A called dive is over, also when it never went in. The same `cars`. `note`: what came of it for the car that dived, or `off` when it never went in. */
+  'dive-over': { value: number; note: 'gained' | 'cost' | 'held' | 'off' };
+  /** A team orders its cars to swap. `cars`: [who lets by, who comes past]. `value`: the lap. */
+  swap: { value: number };
+  /** The teammate is past, or the order is off. The same `cars`. */
+  'swap-over': { value: number; note: 'done' | 'off' };
   /** `cars`: [the car]. `value`: its lap. */
   'pit-in': { value: number };
   /** `cars`: [the car]. `value`: the place it rejoins in, 1 the leader. */
@@ -71,15 +85,21 @@ export type StreetEvent = keyof StreetEvents;
 /** Live calls a team may give one car: the engine's commands `{ car, type, value }`. */
 export type StreetCommand =
   | { type: 'energy'; value: EnergyCall }
-  /** Lean on the car alongside. Refused when nobody is there. */
+  /** Lean on the car alongside. Refused when nobody is there, or only the teammate. */
   | { type: 'lean'; value?: null }
-  /** true: come in for repairs. false: stay out in spite of the damage. */
-  | { type: 'box'; value: boolean };
+  /** Go for the car ahead at the next heavy corner, whatever the plan says. It can go wrong. Refused when nobody is close enough ahead. */
+  | { type: 'dive'; value?: null }
+  /** To the car in front: let the teammate past. false calls it off. Refused when the teammate isn't within a few seconds behind. */
+  | { type: 'swap'; value: boolean }
+  /** true: come in for repairs. false: stay out in spite of the damage. null: the driver decides. */
+  | { type: 'box'; value: boolean | null };
 
 /** What a team sets before the race: an entry's `calls`. */
 export interface StreetCalls {
   /** Left out, the driver draws one. */
   plan?: EnergyPlan;
+  /** How hard the driver races. Left out, or balanced: its own way. */
+  aggression?: Aggression;
 }
 
 /** `extra` on each line of the engine's `raceResults`. */

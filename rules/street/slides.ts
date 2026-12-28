@@ -125,6 +125,26 @@ function mistake(race: R, car: C): void {
   car.mistakeTimer = 0;
 }
 
+/** Too late on the brakes for a corner: from its slowest point (`corner`, its progress there) on it runs out to the edge, slower. */
+export function runsWide(race: R, car: C, dir: number, corner: number, loss: number): void {
+  const away = Math.max(0, corner - car.progress) / Math.max(15, car.v);
+  car.ext.slide = {
+    dir,
+    since: race.t,
+    slowsFrom: race.t + away,
+    slowsTo: race.t + away + numbers.wideFor,
+    until: race.t + away + numbers.wideFor,
+    metres: 0,
+    edgeFrom: corner,
+    hit: false,
+    loss,
+    snapAt: null,
+    angle: numbers.twitch,
+    tail: 0,
+    losesAt: null,
+  };
+}
+
 const slows = (race: R, slide: Sliding): boolean => race.t >= slide.slowsFrom && race.t < slide.slowsTo;
 
 /** What a driver's own mistake leaves of the speed the road ahead allows: too fast in, slower out. */

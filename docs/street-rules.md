@@ -27,28 +27,43 @@ A team can choose a car's plan before the race (`calls.plan`: even, early or lat
 In the race a team gives each car one of three calls, with the command `energy`. No call is the same as hold.
 
 - **Hold:** the driver follows the plan, as every car without a team does. It goes for a pass when it has more in the battery than its plan wants (`passSpare`), and the more it has, the later it comes off the power for it (`spendAll`, down to `passLift` of its lift).
-- **Save:** the driver lifts for `callKeeps` of the battery more than the plan wants and stays in the tow: it goes past nobody but a car in trouble. Over the last `keepFor` laps the amount fades to nothing, and in the finale a saver races like everyone else: nothing is worth saving past the flag.
-- **Attack:** the driver forgets the plan. It lifts for only `attackLift` of what the plan wants, goes for every pass and stays on the power for it. Others let it by (`yieldFrom`). It ends with the finale: from there the car has to get home on what is left.
+- **Save:** the driver lifts for `callKeeps` of the battery more than the plan wants and stays in the tow: it goes past nobody but a car in trouble. Over the last `keepFor` laps the amount fades to nothing, and in the finale a saver races like everyone else: nothing is worth saving past the flag. `callKeeps` was 0.15: with 0.08 a saver banks as much in five laps, because it keeps the tow, and loses one place instead of two.
+- **Attack:** the driver forgets the plan. It lifts for only `attackLift` of what the plan wants, goes for every pass and stays on the power for it. Others let it by (`yieldFrom`). In the finale it goes on for as long as the car has more in hand than its plan: that is what it was saved for. Once that is used up it needs `attackAgain` over its plan before it attacks again, or it would change its mind every moment. A car with nothing in hand has to get home. A short attack can be paid for, a long one can't (Luke, 2026-12-28: attacking all race has to run dry sooner): after `attackFresh` laps of it the driver hardly lifts any more (down to `attackLast`) and the hot battery gives up `attackHeat` more than the car uses, both growing over `attackFades` laps. Laps without attacking cool it down as fast. `attackLift` was 0.1: an attacker with 0.5 gains the same places, because they come from going for every pass and being let by, and uses less.
+- **Paying for an attack** (`owes`): a car that has attacked and is behind its plan makes up for it as soon as it is told to hold or save, and in the finale also when it is still told to attack but has nothing in hand. Before this, half of them ran dry on the last lap: the driver wanted to lift for 400 m, but nobody rolls for more than `liftShare` of the road to a corner, so it could not save fast enough. Now it may roll for longer, by `owesLift` times what is missing for each lap that is left, up to `owesMost`. In the finale it goes for a pass only when it is less than `owesSpare` short.
 - A driver lets a car go that has pulled out beside it with `yieldSpare` more in hand: fighting costs both of them energy.
 
-What the calls are worth over eight laps, from 8th and 17th on the grid. Monaco and Tempelhof are from rules version 14 (the real motor and the battery by distance), 80 races each; Bern and clockwise are still from version 11, 100 races, and have not been measured again. The place is the average at the flag; hold is the car left alone. Raw: `/mnt/project-files/pace-battery/final/calls/`.
+What the calls are worth over eight laps, on rules version 15: 40 races for each, on the same days, from 5th, 11th and 17th on the grid (120 cars a cell). The place is the average at the flag, give or take 0.6; hold is the car left alone. `npx tsx scripts/calls.ts` measures it again.
 
-| Calls | Monaco | Tempelhof | Bern (v11) | Clockwise (v11) |
+| Calls | Monaco | Tempelhof | Clockwise | Bern |
 |---|---|---|---|---|
-| Hold | 13.9 | 12.8 | 13.0 | 12.6 |
-| Attack three laps, then hold | 14.6 | 14.8 | 14.7 | 13.1 |
-| Attack three laps, then save | 15.2 | 15.1 | 15.4 | 13.7 |
-| Save five laps, then attack | 12.8 | 14.0 | 15.1 | 14.3 |
-| Save all race | 14.0 | 13.7 | 15.6 | 14.7 |
-| Attack all race | 23.2 | 23.5 | 21.1 | 20.9 |
+| Hold | 10.8 | 10.8 | 11.3 | 11.5 |
+| Attack two laps, then save | 11.2 | 9.8 | 10.5 | 13.3 |
+| Attack three laps, then save | 10.9 | 10.4 | 10.7 | 13.6 |
+| Attack three laps, then hold | 10.7 | 10.0 | 10.8 | 13.8 |
+| Save five laps, then attack | 9.7 | 9.9 | 10.7 | 12.9 |
+| Save all race | 11.6 | 10.7 | 11.9 | 14.0 |
+| Attack four laps, then save | 13.8 | 11.8 | 11.7 | 16.8 |
+| Attack all race | 22.1 | 21.6 | 21.5 | 21.1 |
 
-- An attacking car gains places fast: after three laps it is 7th at Monaco and 8th at Tempelhof, from 13th. Attacking all race it is 5th or 6th after six laps, and then the battery is empty, at 6.6 laps in 79 races of 80.
-- **Three laps of attack now cost more than the rest of the race can save.** The battery asks every car to save about a third, and an attacker hardly lifts, so after three laps it is too far behind its plan: about half of these cars run dry on the last lap (39 and 43 of 80 holding after it, 35 and 44 saving after it), and they end 0.7 to 2.3 places behind holding. In version 11 it was 5 in 100, and at Monaco the car ended 1.2 places ahead.
-- Saving five laps and then attacking now pays at Monaco: 1.1 places ahead of holding (it was 0.2 behind). At Tempelhof it ends 1.2 behind, and 16 of 80 run dry on the last lap.
-- A saver loses about a place in five laps. Saving all race it ends 0.1 places behind holding at Monaco and 0.9 behind at Tempelhof, with 4 to 8% of the battery unused.
+- **Both of Luke's strategies are possible:** attack early and save hard late, or save early and attack hard late. At Monaco and Tempelhof they end between 0.4 places behind and 1.1 ahead of holding. Most of those differences are within what chance does; saving first at Monaco is the clearest gain.
+- **At Bern both still cost places:** 1.8 to 2.3 for attacking first, 1.4 for saving first.
+- An attacking car is about four places further up after three laps and gives them back while it saves. Of 1,440 cars that attacked for two or three laps before holding or saving, 19 ran dry, all at Bern. On version 14 it was about half of them at Monaco and Tempelhof.
+- Attacking all race it is 5th or 6th after six laps, and then the battery is empty: at 6.5 laps at Monaco and Tempelhof and 6.1 at Bern, in 466 of 480 cars. It ends near the back. Before `attackHeat` most of them lasted into the last lap.
+- Three laps is about as long as an attack can be: with four, 30 of 120 cars ran dry at Monaco, 24 at Tempelhof, 9 clockwise and 65 at Bern, all on the last lap.
 - One car's finish swings by far more than these averages from race to race: the same car on twelve days finished between 3rd and 23rd whatever it was told. So a few races say nothing about a call.
+- The test "saving first and attacking later beats holding" (`tests/energy.test.ts`) still counts as not yet met: it has too few races to show a gain of one place. The other teams' drivers only hold for now.
 
-**Open:** Luke wants both to be possible strategies, attack early and save hard late, or save early and attack hard late. Save early and attack late works at Monaco now and not at Tempelhof. Attack early does not work anywhere: the attack is too thirsty for the smaller battery (`attackLift`, and how long a driver may attack). Luke accepted the strategies as they were for now (2026-12-27, before the real motor); they are tuned again with the call buttons, in milestone 3. The tests "saving first and attacking later beats holding" and "attacking first and saving later beats holding" are in `tests/energy.test.ts`, marked as not yet met. The other teams' drivers only hold for now.
+## Orders from the team
+
+The code is `rules/street/orders.ts`. A race without them, and without energy calls, is the same race as before they existed: no luck is drawn for them.
+
+- **Aggression** (`calls.aggression`, before the race): `clean` takes 25 off the driver's own rating, `hard` adds 25 (`aggression`), `balanced` or nothing leaves it alone. A hard driver tries more passes and hip checks and pulls out more sharply; it also makes more mistakes. At Monaco (96 cars each): 2.5 hip checks a race when clean, 3.5 balanced and 4.3 hard; a hip check cost a place or a part 0.4, 0.5 and 0.8 times a race. On average the finishing place hardly differs: it is a way of racing, not an advantage.
+- **Dive** (`dive`): go for the car ahead, up to `from` m away, at the next heavy corner, whatever the plan says. The driver closes in, pulls out `pullsOut` m before the braking zone, to the inside if there is room, and goes if it is within `reach` m and beside the other's line. Otherwise it waits for the next corner, for `waits` seconds at the most. It brakes later than the corner asks for (`later`). The move sticks with a chance of `sticks`, more for a driver with better racecraft or more aggression (`nerve`), less from further back (`far`): then the other has to give it room (`gives`). If not, it runs wide to the edge of the road (`loss`), and if it meets the other car on the way (within `touch` m) it bends its nose on it with a chance of `hits`. `judged` m after the corner the event `dive-over` says `gained`, `held` or `cost`, or `off` for a dive that never went in. At Monaco, of 333 dives that went in, 50% gained the place and 23% cost one or a part. Most calls never find a corner to go in at.
+- A dive costs battery, because the driver stays on the power to get there. Calling one after the other all race ended about 4 places behind holding, with 2 cars in 5 dry on the last lap. It is never on the teammate.
+- **Swap places** (`swap`, to the car in front): let the teammate past. It holds until it is done, called off, or one of them is out or in the pits. It is refused when the teammate is more than `within` seconds back. The car in front drives a little slower than the other (`slower`), but only once nobody is between them, and rolls when it is within `rolls` m. The other goes for the pass anywhere on the lap. `clear` m ahead it is done, and the car that gave way doesn't try to get the place back for `truce` seconds. At Monaco, of 203 orders 152 were done; in four of five of those the car that gave way lost one place or none. In the others more cars of a tight pack came past too, mostly in the first laps, when the field is closest.
+- **One order at a time:** a dive calls off a swap for the same car, and a swap a dive that has not gone in yet. A car that is diving into the corner refuses a swap until it is through.
+- **Box** with null gives the decision back to the driver.
+- A team can't lean on its own car. Drivers still may by themselves, as before, except during a swap.
 
 ## Qualifying
 
