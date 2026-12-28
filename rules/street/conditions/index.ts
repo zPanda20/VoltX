@@ -21,6 +21,8 @@ const { rain } = config.conditions;
 export interface StreetConditions {
   /** Marshals call a full course yellow when a car stops on the track or loses a big part. */
   yellows?: boolean;
+  /** With yellows: for some of the stops a safety car comes out instead, and the field closes up behind it. */
+  safetyCar?: boolean;
   /** `any` leaves it to the seed. */
   rain?: RainCall;
   /** Tires wear, and hold less in the corners as they do. */

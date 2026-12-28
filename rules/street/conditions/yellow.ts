@@ -9,7 +9,8 @@
 import { TICK, type Car, type DriveTarget, type Race } from 'race-manager-3d-engine';
 import config from '../../../config/street.json' with { type: 'json' };
 import type { StreetCar, StreetRace } from '../index.ts';
-import { drawn } from './index.ts';
+import { asked, drawn } from './index.ts';
+import { behindSafetyCar, comesOut, leadsField, type SafetyCar } from './safetyCar.ts';
 
 const { yellow: numbers } = config.conditions;
 
@@ -26,6 +27,8 @@ export interface Yellow {
   told: 'nothing' | 'called' | 'ends' | 'green';
   /** The order in which the cars stay, first to last: from the moment it holds. A car that goes to the pits leaves it. */
   order: number[] | null;
+  /** There when a safety car leads the field instead of the low speed for all. Then `until` is only known once it goes in. */
+  safety?: SafetyCar;
 }
 
 export interface YellowState {
@@ -77,8 +80,10 @@ export function watch(race: R, state: YellowState): void {
     if (late(race)) return void (state.now = null);
     now.told = 'called';
     race.event('yellow', [now.car], now.from - race.t, now.why);
+    if (now.safety) race.event('safety-car', [now.car], now.from - race.t);
   }
-  if (now.told === 'called' && race.t >= now.until - numbers.ends) {
+  if (now.safety && now.told === 'called' && race.t >= now.from) leadsField(race, now, now.safety);
+  if (now.told === 'called' && race.t >= now.until - (now.safety ? config.conditions.safety.ends : numbers.ends)) {
     now.told = 'ends';
     race.event('yellow-ends', [], now.until - race.t);
   }
@@ -112,6 +117,10 @@ function call(race: R, state: YellowState, car: C, why: Yellow['why'], draw: () 
   if (now.told === 'nothing') {
     now.from = now.calledAt + numbers.counts;
     now.until = Math.max(now.until, now.from + numbers.lasts[0]!);
+    if (asked(race.setup).safetyCar && why === 'stopped' && comesOut(race, draw())) {
+      now.safety = { at: null, v: 0, called: now.until };
+      now.until = Infinity;
+    }
   }
 }
 
@@ -135,7 +144,9 @@ export function drivesUnderYellow(race: R, car: C, target: DriveTarget): boolean
   const e = car.ext;
   e.rolls = false;
   e.attacks = false;
-  target.v = Math.min(target.v, Math.max(numbers.speed, car.v - numbers.slows * TICK));
+  const { safety } = now;
+  if (safety) behindSafetyCar(race, car, target, now, safety);
+  else target.v = Math.min(target.v, Math.max(numbers.speed, car.v - numbers.slows * TICK));
   if (e.empty) target.v = Math.min(target.v, 8);
   if (!neutral(race)) return true;
   if (car.passSide && !crawls(race.cars[car.passTarget])) car.passSide = 0;
