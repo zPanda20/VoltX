@@ -37,6 +37,28 @@ body.race { --mine: #e9ff5a; }
 #plan input { flex: none; width: 17px; height: 17px; margin: 1px 0 0; accent-color: var(--volt); }
 #plan small { display: block; margin-top: 2px; color: var(--dim); font-size: 0.84rem; line-height: 1.35; }
 
+/* The battery over the race. The colours are the battery's everywhere: orange spends, green saves. */
+:is(#plan, #pit-wall) { --attack: var(--hot); --even: #7f93b2; --save: var(--good); --empty: repeating-linear-gradient(135deg, var(--bad) 0 3px, transparent 3px 6px); }
+:is(.chart, .strip, .ahead) :is(.attack, .even, .save, .empty) { background: var(--kind); }
+:is(.chart, .strip, .ahead) .attack { --kind: var(--attack); }
+:is(.chart, .strip, .ahead) .even { --kind: var(--even); }
+:is(.chart, .strip, .ahead) .save { --kind: var(--save); }
+:is(.chart, .strip, .ahead) .empty { --kind: var(--empty); }
+.strip { display: flex; gap: 2px; }
+.strip i { flex: 1 1 0; min-width: 0; height: 5px; }
+#plan .chart { display: grid; grid-template-columns: 2.4rem minmax(0, 1fr); gap: 4px 6px; margin-top: 12px; font-size: 0.8rem; }
+#plan .chart > b { color: var(--dim); font-weight: 400; text-align: right; align-self: end; }
+#plan .chart .bars { position: relative; display: flex; gap: 2px; height: 92px; margin-top: 14px; background: rgba(255, 255, 255, 0.04); }
+#plan .chart .bars span { flex: 1; display: flex; align-items: end; }
+#plan .chart .bars i { flex: 1; min-width: 0; padding-top: 3px; box-sizing: border-box; overflow: hidden; text-align: center; font-style: normal; font-weight: 700; color: #0b0f16; }
+#plan .chart .bars em { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--dim); }
+#plan .chart .bars u { position: absolute; right: 0; bottom: 1px; font-style: normal; font-size: 0.72rem; text-decoration: none; color: var(--dim); }
+#plan .chart .strip i { height: 18px; overflow: hidden; text-align: center; font-style: normal; font-size: 0.76rem; line-height: 18px; font-weight: 700; color: #0b0f16; }
+#plan .chart .foot { display: flex; gap: 2px; }
+#plan .chart .foot span { flex: 1; min-width: 0; text-align: center; }
+#plan label > span { flex: 1; }
+#plan label .strip { margin-top: 5px; }
+
 /* The player's cars in the tower and the results. */
 #tower li.mine .pos { background: var(--mine); color: #0b0f16; }
 #results tr.mine .pos { background: var(--mine); color: #0b0f16; }
@@ -57,10 +79,19 @@ body.race { --mine: #e9ff5a; }
 #pit-wall .followed .who { box-shadow: inset 0 0 0 2px #fff; }
 #pit-wall :is(.energy, .orders) { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 5px 6px 0; }
 #pit-wall :is(.energy, .orders) button { height: 34px; padding: 0 4px; font-size: 0.86rem; font-weight: 600; white-space: nowrap; }
-/* Three orders on the track, and two about the pits under them. */
-#pit-wall .orders { grid-template-columns: repeat(6, 1fr); padding-bottom: 5px; }
-#pit-wall .orders button { grid-column: span 2; }
-#pit-wall .orders button:nth-child(n + 4) { grid-column: span 3; }
+#pit-wall .energy { grid-template-columns: 1fr 1.6fr 1.15fr; }
+#pit-wall .orders { padding-bottom: 5px; }
+/* It comes up when the driver wants to pit. Its place stays free, so that nothing jumps. */
+#pit-wall .stay:disabled { visibility: hidden; }
+#pit-wall .stay[aria-pressed='false'] { background: var(--warn); color: #0b0f16; font-weight: 700; }
+/* A bar for each lap: solid when driven, a line for the plan. */
+#pit-wall .ahead { display: flex; gap: 2px; height: 34px; margin: 2px 10px 3px; }
+#pit-wall .ahead span { position: relative; flex: 1; display: flex; align-items: end; background: rgba(255, 255, 255, 0.05); }
+#pit-wall .ahead i { flex: 1; opacity: 0.45; }
+#pit-wall .ahead .done i { opacity: 1; }
+#pit-wall .ahead .now { box-shadow: 0 2px 0 #fff; }
+#pit-wall .ahead .now i { opacity: 0.75; }
+#pit-wall .ahead em { position: absolute; left: 0; right: 0; height: 0; border-top: 2px solid #fff; }
 #pit-wall .orders button { height: 30px; font-weight: 500; }
 #pit-wall button:not(:disabled):hover { filter: brightness(1.25); }
 #pit-wall button:disabled { opacity: 0.4; cursor: default; }
@@ -96,14 +127,13 @@ body.playing #map { bottom: 50px; }
   body.playing :is(#caption, #lights) { bottom: 372px; }
 }
 @media (max-height: 500px) and (min-width: 701px) {
-  /* All eight calls in one row, so that both cars end above the controls. */
+  /* All six calls in one row, so that both cars end above the controls. */
   #pit-wall { top: 6px; width: 344px; gap: 4px; }
-  #pit-wall section { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 5fr); }
-  #pit-wall section > :is(p, .who) { grid-column: 1 / -1; }
+  #pit-wall section { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #pit-wall section > :is(p, .who, .ahead) { grid-column: 1 / -1; }
   #pit-wall .who { height: 26px; margin-bottom: 1px; }
+  #pit-wall .ahead { height: 18px; }
   #pit-wall :is(.energy, .orders) { padding: 2px 1px 3px; gap: 2px; }
-  #pit-wall .orders { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  #pit-wall .orders button:nth-child(n) { grid-column: auto; }
   #pit-wall :is(.energy, .orders) button { height: 34px; padding: 0 1px; font-size: 0.74rem; white-space: normal; line-height: 1.05; }
   #pit-wall p { font-size: 0.74rem; }
   #pit-wall p.note { padding-bottom: 2px; }

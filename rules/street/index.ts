@@ -2,7 +2,7 @@
  * VoltX's race rules, as one plug-in for the engine. Imports only the engine
  * and its own config, so Parc Fermé can take this folder as it is.
  *
- * So far: energy, tow, lift and coast, and when to go for a pass (energy.ts). The hip check is in lean.ts,
+ * So far: energy, tow, lift and coast, and when to go for a pass (energy.ts). Leaning on a car is in lean.ts,
  * what it and a driver's mistake do to a car in slides.ts, contact and damage in damage.ts, repairs in pits.ts.
  * What each number in config/street.json does is in docs/street-rules.md.
  */
@@ -57,7 +57,7 @@ export interface StreetCar {
   battle: Battling;
   /** What is broken. */
   parts: Parts;
-  /** The hip check it is in, and until when it won't try another by itself. */
+  /** The lean it is in, and until when it won't try another by itself. */
   leaning: Leaning | null;
   /** It has been knocked off its line, or its driver made a mistake. */
   slide: Sliding | null;

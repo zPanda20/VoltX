@@ -28,7 +28,7 @@ Each ends with Luke watching or playing it.
 Vite and TypeScript, engine pinned, typecheck/test/build in CI, Pages build, one test track, 24 placeholder cars running a race in the browser.
 
 ### M1. Prove the two new things
-The energy peloton and hip checks on the test track. First job: find out whether leaning needs an engine change.
+The energy peloton and leans on the test track. First job: find out whether leaning needs an engine change.
 
 **Pass = the numbers, then Luke watches and says yes.** Averaged over 200 seeded races, 24 cars. These are untested starting targets; only Luke changes them.
 
@@ -43,8 +43,8 @@ The energy peloton and hip checks on the test track. First job: find out whether
 | Cars running out of energy | 5% of the field or fewer |
 | Pole sitter wins | 35% of races or fewer |
 | Any one energy plan wins | 50% of races or fewer |
-| A hip check gains the place | 25% to 60% of tries |
-| A hip check costs the car that tried it | at least 10% of tries |
+| A lean gains the place | 25% to 60% of tries |
+| A lean costs the car that tried it | at least 10% of tries |
 | Lift and coast | visible: off power 30 m or more before a braking zone |
 
 ### M2. Full AI race

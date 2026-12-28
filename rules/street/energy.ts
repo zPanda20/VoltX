@@ -246,7 +246,7 @@ export function losesALap({ loses }: EnergyMap, slower: number): number {
 }
 
 /** The lift (m) that brings a lap down to this share of a flat-out one. */
-function liftFor({ shares }: EnergyMap, share: number): number {
+export function liftFor({ shares }: EnergyMap, share: number): number {
   if (share >= shares[0]!) return 0;
   for (let i = 1; i < shares.length; i++) {
     const [more, less] = [shares[i - 1]!, shares[i]!];
@@ -259,12 +259,20 @@ function liftFor({ shares }: EnergyMap, share: number): number {
  * What the plan wants left after this share of the race: enough for the finale, and next to nothing at the flag. A lap
  * flat out costs `flat` times an average one; a lap of the finale is planned at `keep` of the way from an average lap to that. The plans differ in how they get to the finale.
  */
-function planned(plan: EnergyPlan, done: number, laps: number, { flat, saving }: EnergyMap): number {
+export function planned(plan: EnergyPlan, done: number, laps: number, { flat, saving }: EnergyMap): number {
   const start = Math.max(0.1, 1 - numbers.finale / laps);
   const keep = Math.min(0.9, (1 + numbers.keep * (flat - 1)) * (1 - start));
   if (done >= start) return numbers.reserve + ((keep - numbers.reserve) * (1 - done)) / (1 - start);
   const part = done / start;
   return 1 - (1 - keep) * part - LEAN[plan] * numbers.planLean * saving * 4 * part * (1 - part);
+}
+
+/** Laps driven, counted in the work they took: a climb early in the lap is work done. */
+export function workDone(map: EnergyMap, driven: number): number {
+  const lap = Math.max(0, driven);
+  const at = (lap % 1) * SLICES;
+  const from = map.spent[Math.floor(at)]!;
+  return Math.floor(lap) + from + (map.spent[Math.floor(at) + 1]! - from) * (at % 1);
 }
 
 /** Spend and win back energy for the step just driven, and work out how far to lift from here. */
@@ -288,10 +296,7 @@ export function useEnergy(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>
   }
   // Counted in work, not in metres.
   const { laps } = race.setup;
-  const lap = Math.max(0, car.progress / race.lapLength);
-  const at = (lap % 1) * SLICES;
-  const from = map.spent[Math.floor(at)]!;
-  const work = Math.floor(lap) + from + (map.spent[Math.floor(at) + 1]! - from) * (at % 1);
+  const work = workDone(map, car.progress / race.lapLength);
   const ahead = Math.max(0.03, Math.min(1, laps - work));
   e.spare = (e.energy - planned(e.plan, Math.min(1, work / laps), laps, map)) / map.saving;
   // In the finale only a car with something in hand goes on attacking. Once that is gone it needs a little more before it goes again.
@@ -360,13 +365,13 @@ export const alone = (car: Car): number => car.v + (pull(car.v, 0, numbers.quali
 /** The last part of the race, when everyone goes with what is left. */
 export const inFinale = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): boolean => car.progress > (race.setup.laps - numbers.finale) * race.lapLength;
 
-const tired = (attacked: number): number => Math.max(0, Math.min(1, (attacked - numbers.attackFresh) / numbers.attackFades));
+export const tired = (attacked: number): number => Math.max(0, Math.min(1, (attacked - numbers.attackFresh) / numbers.attackFades));
 
 /**
  * The share of the usual lift that an attacker keeps. A short attack can be paid for; one that goes on past `attackFresh` laps
  * takes ever more out of the battery, down to `attackLast` after `attackFades` more.
  */
-const attackLift = (attacked: number): number =>
+export const attackLift = (attacked: number): number =>
   numbers.attackLift + (numbers.attackLast - numbers.attackLift) * tired(attacked);
 
 /** Told to attack, and still doing so: in the finale only a car that has saved for it. */

@@ -2,9 +2,6 @@
 import type { Command, RaceEvent } from 'race-manager-3d-engine';
 import type { EnergyCall } from '../../shared/street.ts';
 
-/** Race seconds a hip check that has been called waits for a car to come alongside. */
-export const LEAN_WAITS = 12;
-const DIVED = { gained: 'The dive got the place', cost: 'The dive went wrong', held: 'The dive gained nothing', off: 'No chance came to dive' };
 /** Race seconds a word about what came of a call stays up. */
 const NOTE = 4;
 
@@ -12,11 +9,8 @@ export class CarCalls {
   energy: EnergyCall = 'hold';
   /** The order about the pits. Null until there is one, and again after a stop: then the driver decides. */
   box: 'in' | 'stay' | null = null;
-  /** It has been told to dive, and that is not over yet: waiting for a corner, or in the move. */
-  dive: 'waits' | 'goes' | null = null;
   /** It has been told to let its teammate past. */
   swapping = false;
-  private leanUntil = -1;
   /** What was sent and has not been answered yet. A call that is not refused in the next step has been taken. */
   private readonly sent = new Map<Command, { at: number; undo: () => void }>();
   private note = '';
@@ -31,9 +25,9 @@ export class CarCalls {
     if (staysOut) this.setBox('stay', 0);
   }
 
-  /** A hip check has been called, and nobody has been alongside yet. */
-  get leaning(): boolean {
-    return this.leanUntil >= 0;
+  /** Staying out is what the plan says, not a call. */
+  get planStaysOut(): boolean {
+    return this.staysOut;
   }
 
   setEnergy(value: EnergyCall, now: number): void {
@@ -55,14 +49,6 @@ export class CarCalls {
     this.order('box', this.box === null ? null : this.box === 'in', now, () => Object.assign(this, { box: was, staysOut }));
   }
 
-  /** Go for the car ahead. Once told, it can't be called off. */
-  callDive(now: number): void {
-    if (this.dive) return;
-    this.dive = 'waits';
-    this.noteUntil = -1;
-    this.order('dive', null, now, () => (this.dive = null));
-  }
-
   /** Let the teammate past, or call that off. */
   toggleSwap(now: number): void {
     this.swapping = !this.swapping;
@@ -75,22 +61,11 @@ export class CarCalls {
   happened(event: RaceEvent, now: number): void {
     if (event.cars[0] !== this.car) return;
     if (event.type === 'pit-out') this.stopped(now);
-    else if (event.type === 'dive') this.dive = 'goes';
-    else if (event.type === 'dive-over') {
-      this.dive = null;
-      // Told to let the teammate past instead, that is what it says.
-      if (event.note !== 'off' || !this.swapping) this.say(DIVED[event.note as keyof typeof DIVED], now);
-    } else if (event.type === 'swap') this.swapping = true;
+    else if (event.type === 'swap') this.swapping = true;
     else if (event.type === 'swap-over') {
       this.swapping = false;
       this.say(event.note === 'done' ? 'The teammate is past' : 'The swap is off', now);
     }
-  }
-
-  /** Call the hip check, or call it off while it waits. */
-  toggleLean(now: number): void {
-    this.leanUntil = this.leaning ? -1 : now + LEAN_WAITS;
-    this.noteUntil = -1;
   }
 
   /** The rules said no to a call. Commands of other cars are passed over. */
@@ -100,8 +75,6 @@ export class CarCalls {
     if (!own) return;
     const order = this.sent.get(own)!;
     this.sent.delete(own);
-    // Nobody alongside yet: the call stands and is tried again.
-    if (command.type === 'lean' && reason === 'nobody is alongside') return;
     // A later order of the kind stands, or falls back to where this one started.
     const later = [...this.sent].find(([{ type }]) => type === own.type)?.[1];
     if (later) later.undo = order.undo;
@@ -113,19 +86,7 @@ export class CarCalls {
 
   /** Before the race is moved on. `now`: seconds simulated. */
   update(now: number): void {
-    for (const [command, { at }] of this.sent) {
-      if (now <= at) continue;
-      this.sent.delete(command);
-      if (command.type === 'lean') {
-        this.leanUntil = -1;
-        this.say('Leaning on them', now);
-      }
-    }
-    if (!this.leaning || [...this.sent.keys()].some(({ type }) => type === 'lean')) return;
-    if (now > this.leanUntil) {
-      this.leanUntil = -1;
-      this.say('Nobody came alongside', now);
-    } else this.order('lean', null, now, () => (this.leanUntil = -1));
+    for (const [command, { at }] of this.sent) if (now > at) this.sent.delete(command);
   }
 
   /** It has left the pits: that order is done, and the plan holds again. */
@@ -137,8 +98,6 @@ export class CarCalls {
   /** A word about the last call, or ''. */
   words(now: number): string {
     if (now <= this.noteUntil) return this.note;
-    if (this.leaning) return 'Waiting for a car alongside';
-    if (this.dive) return this.dive === 'goes' ? 'Diving' : 'Looking for a corner to dive';
     return this.swapping ? 'Letting the teammate past' : '';
   }
 
@@ -156,23 +115,28 @@ export class CarCalls {
 
 const MARKS = 20;
 
-/** How long a car's battery lasts at the pace of its last lap. */
-export class BatteryPace {
+/** What each lap has taken from a car's battery. */
+export class BatteryUse {
   /** Battery left as the car passed each twentieth of a lap. */
   private readonly marks: number[] = [];
 
   /**
    * @param energy share of the battery left
    * @param laps driven so far
-   * @returns laps the battery is still good for, or null before a whole lap has been seen
    */
-  update(energy: number, laps: number): number | null {
+  update(energy: number, laps: number): void {
     const at = Math.floor(laps * MARKS);
-    if (at < 0) return null;
-    this.marks[at] ??= energy;
-    const before = this.marks[at - MARKS];
-    if (before === undefined) return null;
-    const used = before - this.marks[at]!;
-    return used > 0 ? energy / used : null;
+    if (at >= 0) this.marks[at] ??= energy;
+  }
+
+  /** What this lap has taken so far, with `energy` left now. */
+  since(lap: number, energy: number): number {
+    return Math.max(0, (this.marks[lap * MARKS] ?? energy) - energy);
+  }
+
+  /** What this lap took, from 0, or null if it was not seen whole. */
+  lap(lap: number): number | null {
+    const [from, to] = [this.marks[lap * MARKS], this.marks[(lap + 1) * MARKS]];
+    return from === undefined || to === undefined ? null : from - to;
   }
 }

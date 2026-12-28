@@ -1,0 +1,73 @@
+/**
+ * What a car's battery will do from here to the flag under a call, on paper: the same sums a driver does in energy.ts,
+ * for a car that runs in the field. It only looks: nothing here changes a race.
+ */
+import config from '../../config/street.json' with { type: 'json' };
+import { attackLift, callKeeps, liftFor, planned, tired, type EnergyCall, type EnergyMap, type EnergyPlan } from './energy.ts';
+
+const { energy: numbers } = config;
+/** Steps in a lap. */
+const STEPS = 20;
+/** What a lap in the field takes against one in clean air: most cars have a tow for most of it. Measured at Monaco, Bern and Tempelhof. */
+const TOWED = 0.93;
+
+/** The car now. A car on the grid: `{ work: 0, energy: 1, uses: 1, attacked: 0 }`. */
+export interface BatteryNow {
+  /** Laps done, counted in work (`workDone`). */
+  work: number;
+  /** Share of the battery left. */
+  energy: number;
+  /** How thirsty the car is, against an average one. */
+  uses: number;
+  /** How long it has been attacking (laps). */
+  attacked: number;
+}
+
+export interface Forecast {
+  /** Share of the battery each lap still takes, by lap from 0. The present lap counts from here on, laps that are done are 0. */
+  laps: number[];
+  /** Laps done when the battery is empty, or null if it lasts. */
+  dry: number | null;
+  /** Laps, from 0, on which the call moves the car off its plan. */
+  called: boolean[];
+}
+
+/** What a plan gives each lap: shares of the battery, by lap from 0. */
+export const planLaps = (map: EnergyMap, plan: EnergyPlan, laps: number): number[] =>
+  Array.from({ length: laps }, (_, lap) => planned(plan, lap / laps, laps, map) - planned(plan, (lap + 1) / laps, laps, map));
+
+/** The share of a flat-out lap's energy that a lap with this lift takes. */
+function shareWith({ shares }: EnergyMap, lift: number): number {
+  const at = Math.min(shares.length - 1.001, Math.max(0, lift / numbers.liftStep));
+  const from = Math.floor(at);
+  return shares[from]! + (shares[from + 1]! - shares[from]!) * (at - from);
+}
+
+export function forecast(map: EnergyMap, plan: EnergyPlan, laps: number, call: EnergyCall, now: BatteryNow): Forecast {
+  const uses = Array.from({ length: laps }, () => 0);
+  const called = uses.map(() => false);
+  let { energy, attacked } = now;
+  let attacking = false;
+  for (let work = now.work; work < laps - 1e-6; ) {
+    const lap = Math.floor(work + 1e-6);
+    const step = Math.min(1 / STEPS, laps - work, lap + 1 - work);
+    const spare = (energy - planned(plan, work / laps, laps, map)) / map.saving;
+    attacking = call === 'attack' && (work < laps - numbers.finale || spare > (attacking ? 0 : numbers.attackAgain));
+    const ahead = Math.max(0.03, Math.min(1, laps - work));
+    // Whoever is behind its plan after an attack is back to the plan first.
+    const kept = (call === 'attack' ? 0 : callKeeps(call)) * map.saving * Math.max(0, Math.min(1, (laps - work - ahead) / numbers.keepFor));
+    const wants = ((energy - kept - planned(plan, Math.min(1, (work + ahead) / laps), laps, map)) * map.battery) / (ahead * map.lap * now.uses);
+    const lift = liftFor(map, wants) * (attacking ? attackLift(attacked) : 1);
+    const used = ((shareWith(map, lift) * map.lap * TOWED) / map.battery) * now.uses * (1 + (attacking ? numbers.attackHeat * tired(attacked) : 0)) * step;
+    if (attacking || kept >= callKeeps('save') * map.saving) called[lap] = true;
+    if (used >= energy) {
+      uses[lap]! += energy;
+      return { laps: uses, dry: work + (step * energy) / used, called };
+    }
+    uses[lap]! += used;
+    energy -= used;
+    attacked = Math.max(0, attacked + (attacking ? step : -step));
+    work += step;
+  }
+  return { laps: uses, dry: null, called };
+}

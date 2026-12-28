@@ -16,7 +16,7 @@ export interface TowerRow {
   damage: Parts;
   /** 0 nothing wrong, 1 something bent, 2 something broken off. */
   hurt: 0 | 1 | 2;
-  /** Lift and coast, attacking, in a hip check, standing in its box. */
+  /** Lift and coast, attacking, leaning on a car, standing in its box. */
   doing: Doing;
   /** The team's live call. */
   call: EnergyCall;
@@ -124,7 +124,7 @@ export function doingWords(row: TowerRow): string {
   if (row.timed) return row.timed.lap !== null ? 'Lap time' : TIMED_CARD[row.timed.state];
   if (row.doing.inBox) return 'In the box';
   if (row.inPit) return 'In the pits';
-  if (row.doing.leaning) return 'Hip check';
+  if (row.doing.leaning) return 'Elbows out';
   if (row.doing.diving) return 'Going to dive';
   if (row.doing.swapping) return 'Letting past';
   if (row.doing.attacking) return 'Attacking';

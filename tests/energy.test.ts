@@ -168,7 +168,7 @@ test('the rules never slow a car harder than rolling does', () => {
       street.drive!(race, car, target);
       if (car.finished) return;
       looked++;
-      // Knocked by a hip check, a driver brakes to catch the car. No other slide may.
+      // Knocked by a lean, a driver brakes to catch the car. No other slide may.
       const { slide } = car.ext;
       if (slide?.hit && race.t >= slide.slowsFrom && race.t < slide.slowsTo) {
         assert.ok(slide.loss <= config.lean.loss * 1.3, `car ${car.idx} brakes by ${slide.loss} after a hit`);

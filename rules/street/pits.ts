@@ -81,10 +81,12 @@ export function choice(race: R, car: C): { stay: number; stop: number } {
 }
 
 /** A stop pays if what is broken would cost more until the flag. */
-export function wantsRepair(race: R, car: C): boolean {
-  if (car.ext.told === 'box') return true;
+export const wantsRepair = (race: R, car: C): boolean => car.ext.told === 'box' || (car.ext.told !== 'stay' && wouldStop(race, car));
+
+/** Does the driver want to come in, whatever the team has said? */
+export function wouldStop(race: R, car: C): boolean {
   // On the last lap there is nothing to win back.
-  if (car.ext.told === 'stay' || car.lap >= race.setup.laps - 1) return false;
+  if (car.lap >= race.setup.laps - 1) return false;
   const { stay, stop } = choice(race, car);
   return stay > stop;
 }

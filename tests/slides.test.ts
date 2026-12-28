@@ -36,7 +36,7 @@ function push(force: number, seed = 1) {
   return { race, car, angle, after, v, events, spun: events.some((e) => e.type === 'spin') };
 }
 
-test('the harder the hip check, the further the tail steps out, and it shows at once', () => {
+test('the harder the lean, the further the tail steps out, and it shows at once', () => {
   const degrees = [slides.soft, (slides.soft + slides.hard) / 2, slides.hard].map((force) => {
     const { angle, after } = push(force);
     assert.ok(angle > 0, 'pushed to the right the tail goes right, so the nose points left');

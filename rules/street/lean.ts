@@ -1,5 +1,5 @@
 /**
- * The hip check. A driver who is alongside leans on the other car until the bodies touch, and one of them comes off
+ * Leaning on a car. A driver who is alongside leans on the other car until the bodies touch, and one of them comes off
  * worse: the other car is pushed off its line, or the push comes back at the one who tried. Often nobody gives way.
  *
  * Each try says how it ended in a `lean-over` event: 'gained' (the leaner was behind and is now ahead), 'cost' (it
@@ -20,7 +20,7 @@ export interface Leaning {
   since: number;
   /** Seconds of bodies touching so far. */
   touch: number;
-  /** The fastest the two came together sideways (m/s): how hard a hip check it is. */
+  /** The fastest the two came together sideways (m/s): how hard a lean it is. */
   force: number;
   /** The push has been decided; what is left is to see who ends up ahead. */
   done: boolean;
