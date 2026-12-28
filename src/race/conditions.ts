@@ -52,8 +52,9 @@ export const RAINS_FROM = 0.05;
 export const DAMP_FROM = 0.08;
 export const WET_FROM = 0.4;
 
-export function weatherWords({ rain, water }: RainReport): string {
-  const road = water >= WET_FROM ? 'Wet track' : water >= DAMP_FROM ? 'Damp track' : 'Dry track';
+/** `short` is for a phone, where there is no room for the word "track". */
+export function weatherWords({ rain, water }: RainReport, short = false): string {
+  const road = (water >= WET_FROM ? 'Wet' : water >= DAMP_FROM ? 'Damp' : 'Dry') + (short ? '' : ' track');
   return rain >= RAINS_FROM ? `Rain, ${road.toLowerCase()}` : road;
 }
 

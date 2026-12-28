@@ -255,6 +255,7 @@ test('the page reads the yellow, the weather and the address', () => {
   assert.equal(weatherAt(events, 50), null);
   assert.deepEqual(weatherAt([at(0, 'weather', 0, JSON.stringify(report(0, 0, 0))), at(9, 'weather', 1, JSON.stringify(report(1, 1, 1)))], 8), report(0, 0, 0));
   assert.deepEqual([weatherWords(report(0, 0)), weatherWords(report(0.5, 0.2)), weatherWords(report(0, 0.6))], ['Dry track', 'Rain, damp track', 'Wet track']);
+  assert.deepEqual([weatherWords(report(0, 0), true), weatherWords(report(0.5, 0.2), true)], ['Dry', 'Rain, damp']);
   assert.equal(forecastWords(report(0, 0, 0, 0, 0.4, 0)), 'Rain expected around lap 5');
   assert.equal(forecastWords(report(0.6, 0.5, 0.6, 0.5, 0)), 'Rain expected to stop around lap 5');
   assert.deepEqual([forecastWords(report(0, 0, 0, 0)), forecastWords(report(1, 1, 1, 1))], ['No rain expected', 'Rain expected to the flag']);

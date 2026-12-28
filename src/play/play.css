@@ -138,6 +138,8 @@ body.playing #map { bottom: 50px; }
 @media (max-height: 500px) and (min-width: 701px) {
   /* All six calls in one row, so that both cars end above the controls. */
   #pit-wall { top: 6px; width: 344px; gap: 4px; }
+  /* Beside the cars, not above them: they need the whole height. */
+  #pit-wall .forecast { position: absolute; top: 0; right: calc(100% + 6px); width: max-content; max-width: calc(100vw - 668px); white-space: normal; }
   #pit-wall section { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #pit-wall section > :is(p, .who, .ahead) { grid-column: 1 / -1; }
   #pit-wall .who { height: 26px; margin-bottom: 1px; }

@@ -90,7 +90,8 @@ async function start(loading: HTMLElement, note: HTMLElement) {
 
   const body = document.body;
   const canvas = el(body, 'canvas', 'view');
-  const timing = el(body, 'div', 'timing', '<div id="header"><div id="brand">VOLTX</div><div id="titles"><span id="session"></span><strong id="track-name"></strong></div></div><div id="flag" role="status"></div><div id="status"><span id="lap"></span><span id="clock"></span><span id="weather"></span><button id="gap-mode" title="Gaps to the leader, or to the car ahead">Gap</button></div><ol id="tower"></ol>');
+  const timing = el(body, 'div', 'timing', '<div id="header"><div id="brand">VOLTX</div><div id="titles"><span id="session"></span><strong id="track-name"></strong></div></div><div id="flag" role="status"></div><div id="status"><span id="lap"></span><span id="clock"></span><span id="weather"><span class="full"></span><span class="short"></span></span><button id="gap-mode" title="Gaps to the leader, or to the car ahead">Gap</button></div><ol id="tower"></ol>');
+  const [weatherFull, weatherShort] = timing.querySelectorAll<HTMLElement>('#weather span') as unknown as [HTMLElement, HTMLElement];
   const lightsBox = el(body, 'div', 'lights');
   const captionBox = el(body, 'div', 'caption');
   const cardBox = el(body, 'div', 'card');
@@ -325,7 +326,8 @@ async function start(loading: HTMLElement, note: HTMLElement) {
           setClass($('flag'), 'show', yellow !== null);
           setClass($('flag'), 'ending', yellow?.phase === 'ending');
           const sky = weatherAt(view.events, time);
-          setText($('weather'), sky ? weatherWords(sky) : '');
+          setText(weatherFull, sky ? weatherWords(sky) : '');
+          setText(weatherShort, sky ? weatherWords(sky, true) : '');
           setText($('clock'), clockWords(Math.max(0, time - view.startTime)));
           lights.update(time, view.startTime);
           // The start lights have that place until they are gone.
