@@ -4,6 +4,7 @@
  * so that the director can cut to something just before it happens.
  *
  * ?track=bern&seed=7&laps=8 picks the event. ?from=race runs qualifying without showing it.
+ * ?yellows=1, ?rain=showers (or wet, any) and ?wear=1 switch these on for the race.
  * ?team=ashcombe runs that team (src/play/), ?team=none only watches. Without it the first screen asks.
  * Space pauses, 1, 2 and 4 set the speed, Escape gives the picture back to the director.
  */
@@ -29,6 +30,7 @@ import { LiveRace } from './live.ts';
 import { Picture } from './picture.ts';
 import { holdCoast, timedRows, towerRows } from './rows.ts';
 import { TRACK_NAMES } from './session.ts';
+import { addressOf, conditionsIn, flagAt, flagWords, weatherAt, weatherWords } from './conditions.ts';
 import { captionFor, CaptionQueue, timedCaptionFor } from './story.ts';
 
 /** How far the picture runs behind the race (s the viewer sees). */
@@ -79,16 +81,17 @@ async function start(loading: HTMLElement, note: HTMLElement) {
   const track = trackId(params.get('track'));
   if (team === null && params.get('team') !== 'none') {
     loading.hidden = true;
-    return showStart(document.body, standInSetup(0, 1).entries, TRACKS, track, (chosen) => goTo({ team: chosen.team ?? 'none', track: chosen.track, from: chosen.qualifying ? '' : 'race' }));
+    return showStart(document.body, standInSetup(0, 1).entries, TRACKS, track, (chosen) => goTo({ team: chosen.team ?? 'none', track: chosen.track, from: chosen.qualifying ? '' : 'race', ...addressOf(chosen.conditions) }), conditionsIn(params));
   }
   const entry = { ...TRACKS[track], name: TRACK_NAMES[track] ?? TRACKS[track].label };
   // Until the season says who drives: the stand-in field, in any order. Qualifying sets the grid.
-  const event: EventSetup = { seed: wholeNumber('seed', 7, 0, 2 ** 27), laps: wholeNumber('laps', config.race.laps, 1, 50), entries: standInSetup(0, 1).entries };
+  const event: EventSetup = { seed: wholeNumber('seed', 7, 0, 2 ** 27), laps: wholeNumber('laps', config.race.laps, 1, 50), entries: standInSetup(0, 1).entries, conditions: conditionsIn(params) };
   setText(note, `Loading ${entry.name}`);
 
   const body = document.body;
   const canvas = el(body, 'canvas', 'view');
-  const timing = el(body, 'div', 'timing', '<div id="header"><div id="brand">VOLTX</div><div id="titles"><span id="session"></span><strong id="track-name"></strong></div></div><div id="status"><span id="lap"></span><span id="clock"></span><button id="gap-mode" title="Gaps to the leader, or to the car ahead">Gap</button></div><ol id="tower"></ol>');
+  const timing = el(body, 'div', 'timing', '<div id="header"><div id="brand">VOLTX</div><div id="titles"><span id="session"></span><strong id="track-name"></strong></div></div><div id="flag" role="status"></div><div id="status"><span id="lap"></span><span id="clock"></span><span id="weather"><span class="full"></span><span class="short"></span></span><button id="gap-mode" title="Gaps to the leader, or to the car ahead">Gap</button></div><ol id="tower"></ol>');
+  const [weatherFull, weatherShort] = timing.querySelectorAll<HTMLElement>('#weather span') as unknown as [HTMLElement, HTMLElement];
   const lightsBox = el(body, 'div', 'lights');
   const captionBox = el(body, 'div', 'caption');
   const cardBox = el(body, 'div', 'card');
@@ -318,6 +321,13 @@ async function start(loading: HTMLElement, note: HTMLElement) {
           setText($('lap'), time < view.startTime ? 'Grid' : flag ? 'Finish' : `Lap ${lap}/${view.laps}`);
           setClass($('lap'), 'final', !flag && lap === view.laps && view.laps > 1);
           setClass($('lap'), 'flag', flag);
+          const yellow = flag ? null : flagAt(view.events, time);
+          if (yellow) setText($('flag'), flagWords(yellow));
+          setClass($('flag'), 'show', yellow !== null);
+          setClass($('flag'), 'ending', yellow?.phase === 'ending');
+          const sky = weatherAt(view.events, time);
+          setText(weatherFull, sky ? weatherWords(sky) : '');
+          setText(weatherShort, sky ? weatherWords(sky, true) : '');
           setText($('clock'), clockWords(Math.max(0, time - view.startTime)));
           lights.update(time, view.startTime);
           // The start lights have that place until they are gone.
