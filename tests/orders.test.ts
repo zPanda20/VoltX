@@ -106,7 +106,7 @@ test('told to swap, the car in front lets its teammate past', () => {
     const race = start(seed);
     until(race, () => race.t > 120);
     const orders: Order[] = [];
-    for (const team of [1, 3, 5, 7, 9, 11]) {
+    for (let team = 0; team < 12; team++) {
       const [front, back] = [race.cars[2 * team]!, race.cars[2 * team + 1]!].sort((a, b) => b.progress - a.progress) as [StreetRun['cars'][0], StreetRun['cars'][0]];
       // One that is diving into a corner says no until it is through.
       if (front.state !== 'drive' || back.state !== 'drive' || front.progress - back.progress > 100 || front.ext.dive) continue;

@@ -135,7 +135,7 @@ describe('full course yellow', () => {
       const now = () => race.state.conditions!.yellow!.now!;
       drive(race, () => neutral(race));
       const car = someone(race, 8);
-      const place = race.order.indexOf(car.idx);
+      const ahead = race.order.slice(0, race.order.indexOf(car.idx));
       step(race, [{ car: car.idx, type: 'box', value: true }]);
       // For as long as the stop takes.
       let fastest = 0;
@@ -150,7 +150,9 @@ describe('full course yellow', () => {
       // Off the brakes into the lane it can be a little over.
       assert.ok(car.ext.stops === 1 && fastest <= yellow.speed + 1, `${fastest} m/s with a stop`);
       assert.ok(now().order!.includes(car.idx));
-      assert.ok(race.order.indexOf(car.idx) >= place, `from place ${place + 1} to ${race.order.indexOf(car.idx) + 1}`);
+      // Of the cars that were ahead only those that stopped too may be behind now.
+      const passed = race.order.slice(race.order.indexOf(car.idx)).filter((i) => ahead.includes(i) && race.cars[i]!.ext.stops === 0 && race.cars[i]!.path === 'main' && race.racing(race.cars[i]!));
+      assert.deepEqual(passed, []);
       race.dispose();
     }
   });
@@ -201,9 +203,11 @@ describe('safety car', () => {
       assert.ok(close >= cars.length - 3, `seed ${seed}: only ${close} cars have closed up`);
       assert.ok(race.t - from < safety.longest + 1);
       drive(race, () => !neutral(race));
+      // At any one moment the leader may be in a hairpin.
       const until = race.t + 10;
-      drive(race, (r) => r.t > until);
-      assert.ok(race.cars[race.order[0]!]!.v > safety.speed + 5);
+      let fastest = 0;
+      drive(race, (r) => r.t > until, () => void (fastest = Math.max(fastest, race.cars[race.order[0]!]!.v)));
+      assert.ok(fastest > safety.speed + 5);
       race.dispose();
     }
     assert.equal(kinds.size, 2);
@@ -383,7 +387,7 @@ describe('stops', () => {
   test('damage that is not worth a stop is worth one under a yellow, also for a driver who has just decided to go round again', () => {
     for (const comes of [true, false]) {
       const { race, car, call } = near(12, 180);
-      car.ext.parts = { ...whole(), nose: 1, tail: 1 };
+      car.ext.parts = { ...whole(), nose: 1, tail: 1, coverFL: 1 };
       assert.equal(car.branchDecided.pit, car.lap, 'it has decided');
       assert.ok(!wouldStop(race, car));
       if (comes) call();
