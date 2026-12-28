@@ -40,7 +40,7 @@ export interface ModeUse {
   told: 'take' | 'wait' | null;
   /** On its way through the zone. */
   goes: boolean;
-  /** The lap on which it last came to the zone and made up its mind. */
+  /** The last lap for whose zone it has made up its mind. */
   asked: number;
 }
 
@@ -89,26 +89,29 @@ export function planModes(race: R): void {
 }
 
 /** Is Attack Mode to be had now? Not under a yellow, or the power would be gone before the green. */
-const allowed = (race: R, car: C): boolean => !underYellow(race) && car.lap >= numbers.fromLap && car.path === 'main' && car.state === 'drive' && !car.finished && !car.ext.empty && !car.ext.slide && !car.ext.dive;
+const allowed = (race: R, car: C): boolean => !underYellow(race) && car.path === 'main' && car.state === 'drive' && !car.finished && !car.ext.empty && !car.ext.slide && !car.ext.dive;
 
 /** Metres from the car to the middle of the zone. */
 function toZone(race: R, car: C, { from }: ModeZone): number {
   return (((from + numbers.before - car.s) % race.lapLength) + race.lapLength) % race.lapLength;
 }
 
+/** The lap on which it comes to the zone next: past it, or with the zone just after the line, that is the lap after this one. */
+const zoneLap = (race: R, car: C, { from }: ModeZone): number => car.lap + (car.s > (from + numbers.before) % race.lapLength ? 1 : 0);
+
 /** Does it come to the zone before the way into the pits? Asked as it nears the zone. */
 const zoneBeforePits = (race: R, car: C): boolean => car.s < (race.track.branch('pit')?.out.mainS ?? 0);
 
-/** Does it go for the zone this time round? Asked once a lap. */
-function wants(race: R, car: C, mode: ModeUse): boolean {
-  if (mode.used >= numbers.uses || mode.left > 0) return false;
+/** Does it go for the zone this time round, on `lap`? Asked once a lap. */
+function wants(race: R, car: C, mode: ModeUse, lap: number): boolean {
+  if (mode.used >= numbers.uses) return false;
   if (mode.told === 'take') return true;
   const { laps } = race.setup;
   // On the last lap there is no time to use it up.
-  if (car.lap >= laps) return false;
+  if (lap >= laps) return false;
   // The laps after this one on which it still can. The one on which it stops is no good: half of it would go to waste in the pit lane.
   const beforePits = zoneBeforePits(race, car);
-  const later = laps - 1 - car.lap - (beforePits && stopDue(car) && stopsAt(race, car) > car.lap ? 1 : 0);
+  const later = laps - 1 - lap - (beforePits && stopDue(car) && stopsAt(race, car) > lap ? 1 : 0);
   // It needs one for each use that is left, whatever the team says.
   if (later < numbers.uses - mode.used) return true;
   if (mode.told === 'wait') return false;
@@ -131,9 +134,14 @@ export function modes(race: R): void {
     }
     const ahead = toZone(race, car, zone);
     if (!mode.goes) {
-      if (ahead > numbers.decides || ahead < numbers.decides / 2 || mode.asked === car.lap || !allowed(race, car)) continue;
-      mode.asked = car.lap;
-      mode.goes = wants(race, car, mode);
+      const lap = zoneLap(race, car, zone);
+      if (ahead > numbers.decides || ahead < numbers.decides / 2 || lap < numbers.fromLap || !allowed(race, car)) continue;
+      // On a short lap the last one may still run when it gets there. A few seconds of that are worth giving up.
+      if (mode.left - ahead / Math.max(1, car.v) > numbers.renews) continue;
+      // It asks itself once, but a call that comes a moment later still counts.
+      if (mode.asked === lap && mode.told !== 'take') continue;
+      mode.asked = lap;
+      mode.goes = wants(race, car, mode, lap);
       continue;
     }
     if (!allowed(race, car)) {
@@ -161,20 +169,51 @@ export function crossing(race: R, car: C): boolean {
   if (!mode || !zone || car.path !== 'main') return false;
   const ahead = toZone(race, car, zone);
   // Past the middle it has its power already, and stays out to the end of the zone.
-  return mode.goes ? ahead <= numbers.movesOver : ahead > race.lapLength - numbers.after && mode.asked === car.lap && mode.left > numbers.seconds - 3;
+  return mode.goes ? ahead <= numbers.movesOver : ahead > race.lapLength - numbers.after && mode.left > numbers.seconds - 3;
+}
+
+/** Metres that `other` is ahead of the car along the road. */
+const aheadOf = (other: C, car: C): number => (other.x - car.x) * car.tx + (other.z - car.z) * car.tz;
+/** Cars this close along the road (m) are in each other's way. A little more than the engine's own idea of alongside. */
+const BESIDE = config.vehicle.length + 2;
+
+/**
+ * A car beside one that is on its way to the zone keeps to its own side of it. Its racing line swings across the road
+ * there, and the engine would have the other make way: it was pushed past the zone and got nothing for it.
+ */
+function leavesRoom(race: R, car: C, target: DriveTarget): void {
+  if (!race.state.series?.zone || car.path !== 'main') return;
+  for (const other of race.cars) {
+    if (other === car || !race.racing(other) || !crossing(race, other) || Math.abs(aheadOf(other, car)) > BESIDE) continue;
+    const side = Math.sign(car.d - other.d);
+    // Nose to tail there is nothing to share.
+    if (Math.abs(car.d - other.d) < config.vehicle.width - 0.2) continue;
+    const edge = other.d + side * (config.vehicle.width + numbers.room);
+    if (side * (target.d - edge) >= 0) continue;
+    target.d = edge;
+    target.follow = false;
+    car.ffW = 0;
+  }
 }
 
 /** In `drive`: out to the zone and through it, slower than on the line. */
 export function throughZone(race: R, car: C, target: DriveTarget): void {
-  if (!crossing(race, car)) return;
+  if (!crossing(race, car)) return leavesRoom(race, car, target);
   const zone = race.state.series!.zone!;
   const ahead = toZone(race, car, zone);
   const inside = ahead > race.lapLength / 2;
   target.follow = false;
-  // It has given up on passing and on covering a side.
-  Object.assign(car, { passSide: 0, passTarget: -1, defendTimer: 0 });
+  // It has given up on passing and on covering a side. And it lets go of its line: with a car beside it, `battle` had it go on
+  // swinging across the road with that, past the zone.
+  Object.assign(car, { passSide: 0, passTarget: -1, defendTimer: 0, ffW: 0 });
   target.d = zone.side * Math.min(race.pathOf(car).halfAt(car.s) - EDGE, zone.d);
   target.v = Math.min(target.v, inside || ahead < numbers.before ? zone.speed : Math.max(zone.speed, race.brakingSpeed(car, ahead - numbers.before, zone.speed)));
+  // Two that want it side by side: there is room for one, so the one behind drops in behind.
+  for (const other of race.cars) {
+    const metres = aheadOf(other, car);
+    if (other === car || !race.racing(other) || !crossing(race, other) || Math.abs(metres) > BESIDE || Math.abs(car.d - other.d) < config.vehicle.width - 0.2) continue;
+    if (metres > 0 || (metres === 0 && other.idx < car.idx)) target.v = Math.min(target.v, other.v - numbers.dropsBack);
+  }
 }
 
 /** Kilowatts it has on top of the others. */

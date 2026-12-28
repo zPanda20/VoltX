@@ -264,9 +264,9 @@ export class PitWall {
     const race = this.live.race as Race<StreetCar, StreetRace>;
     const { mode } = race.cars[car]!.ext.series ?? {};
     const stop = stopOf(race, race.cars[car]!);
-    // Once it has come to the zone on this lap, the next chance is a lap on.
-    const passed = mode && mode.asked === lap && !mode.goes;
-    const planned = mode ? modesAhead({ shares: mode.plan.slice(mode.used), laps: total, from: passed ? lap + 1 : lap, stop: stop?.made === null ? stop.at : null, told: mode.told === 'take', zone: decidesAt(race.state.series!.zone!, this.lapLength) }) : [];
+    // Once it has made up its mind about the zone of a lap, the next chance is the one after.
+    const next = mode ? Math.max(lap, mode.goes ? mode.asked : mode.asked + 1) : lap;
+    const planned = mode ? modesAhead({ shares: mode.plan.slice(mode.used), laps: total, from: next, stop: stop?.made === null ? stop.at : null, told: mode.told === 'take', zone: decidesAt(race.state.series!.zone!, this.lapLength) }) : [];
     return [
       ...(stop ? [{ lap: stop.at, kind: 'stop' as const, word: 'Box', title: `${this.series.carSwap ? 'Car swap' : 'Charge'} at the end of lap ${stop.at}`, done: stop.made !== null }] : []),
       ...modes.map((at) => ({ lap: at, kind: 'mode' as const, word: 'AM', title: `Attack Mode on lap ${at}`, done: true })),
