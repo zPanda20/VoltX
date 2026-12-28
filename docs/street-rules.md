@@ -48,15 +48,17 @@ What the calls are worth over eight laps, on rules version 15: 40 races for each
 | Attack all race | 22.1 | 21.6 | 21.5 | 21.1 |
 
 
-**Over 20 laps** (version 24, Monaco, 24 races, 72 cars a row, give or take 0.8):
+**Over 20 laps** (version 24, Monaco, 24 races from seed 8001, 72 cars a row, give or take 0.8):
 
 | Calls | Place | Ran dry |
 |---|---|---|
-| Hold | 11.7 | 0 |
-| Save all race | 10.9 | 0 |
-| Attack three laps, then save | 10.7 | 1 of 72 |
-| Save 16 laps, then attack | 9.3 | 5 of 72 |
-| Attack all race (16 races, earlier numbers) | 21.0 | all, at 14.4 laps |
+| Hold | 11.8 | 0 |
+| Save all race | 10.8 | 0 |
+| Attack three laps, then save | 10.8 | 2 of 72 |
+| Save 16 laps, then attack | 8.8 | 5 of 72 |
+| Attack all race | 20.1 | 71 of 72, at 14.3 laps |
+
+With tire wear and yellows every target is met too (32 races each at Monaco and Bern). **Not yet met:** with Attack Mode 48 side-to-side contacts a race at Monaco, and with pit boost 44.5 (24 races each; Luke's limit is 40). For each lap that is fewer than over 8 laps.
 
 Saving all race once gained 3 to 4 places: a car that never fights breaks less, and over 20 laps the others broke twice as much as over 8. That is why `dive.hits` is 0.4 (it was 0.8) and `damage.bends` 6 (it was 5). `lean.perSecond` is 0.25 (it was 0.5), or the side-to-side contacts go over Luke's 40 a race. The notes below are from eight laps.
 
