@@ -314,6 +314,21 @@ test('save keeps energy and stays in the tow; attack gains places fast and empti
   assert.ok(savedPasses * 100 < heldPasses, `steps out to pass before the finale: saving ${savedPasses}, holding ${heldPasses}`);
 });
 
+test('attacking on saved energy in the finale does not flicker', () => {
+  for (const seed of SEEDS) {
+    const race = createRace(ctx, standInSetup(seed, config.race.laps), { frames: 'none' });
+    const car = race.cars[TOLD]!;
+    let [was, turns] = [false, 0];
+    while (!race.finished && !car.finished && race.racing(car)) {
+      const call = race.tick === 1200 ? 'save' : car.lap === 5 && car.ext.call === 'save' ? 'attack' : null;
+      step(race, call ? [{ car: TOLD, type: 'energy', value: call }] : []);
+      if (car.ext.onAttack !== was) turns++;
+      was = car.ext.onAttack;
+    }
+    assert.ok(turns <= 10, `seed ${seed}: it changed its mind ${turns} times`);
+  }
+});
+
 test('three laps of attack gain places, and a driver can pay for them and get home', () => {
   let [held, attacked, dry] = [0, 0, 0];
   for (const seed of SEEDS) {

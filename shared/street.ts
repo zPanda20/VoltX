@@ -65,8 +65,8 @@ export interface StreetEvents {
   'lean-over': { value: number; note: 'gained' | 'cost' | 'held' };
   /** A dive that a team has called goes in, at a corner. `cars`: [who dives, on whom]. `value`: the lap. */
   dive: { value: number };
-  /** A called dive is over, also when it never went in. The same `cars`. `note`: what came of it for the car that dived. */
-  'dive-over': { value: number; note: 'gained' | 'cost' | 'held' };
+  /** A called dive is over, also when it never went in. The same `cars`. `note`: what came of it for the car that dived, or `off` when it never went in. */
+  'dive-over': { value: number; note: 'gained' | 'cost' | 'held' | 'off' };
   /** A team orders its cars to swap. `cars`: [who lets by, who comes past]. `value`: the lap. */
   swap: { value: number };
   /** The teammate is past, or the order is off. The same `cars`. */

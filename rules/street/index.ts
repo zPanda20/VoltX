@@ -26,6 +26,8 @@ export interface StreetCar {
   plan: EnergyPlan;
   /** The team's live call: save for later, hold to the plan, or attack now. */
   call: EnergyCall;
+  /** Told to attack, and doing so: not in the finale with nothing in hand. */
+  onAttack: boolean;
   /** It has attacked and is still behind its plan for it. */
   owes: boolean;
   /** How far before a braking zone it has to come off the power to make the battery last (m). */
@@ -82,7 +84,7 @@ export interface StreetRace {
 const needs = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): number => (!inFinale(race, car) ? config.energy.passSpare : car.ext.owes ? config.energy.owesSpare : config.energy.finaleSpare);
 
 /** Is it out to attack whatever the plan says? Until the finale: from there only the energy that is left counts. */
-const told = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): boolean => attacksOn(race, car);
+const told = (car: Car<StreetCar>): boolean => attacksOn(car);
 
 /**
  * Would it go for the car ahead here? Off the grid everyone does: nobody has saved anything yet, and places are there to
@@ -94,14 +96,14 @@ const attacks = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): boolea
   comesBy(race, car) ||
   (car.ext.dive !== null && car.ext.dive.car === car.ext.behind) ||
   (!inTruce(race, car, race.cars[car.ext.behind]) &&
-    toPassing(race, car) <= config.energy.passFrom && (told(race, car) || ((car.ext.call !== 'save' || inFinale(race, car)) && car.ext.spare > needs(race, car))));
+    toPassing(race, car) <= config.energy.passFrom && (told(car) || ((car.ext.call !== 'save' || inFinale(race, car)) && car.ext.spare > needs(race, car))));
 
 /**
  * The share of its lift an attacker keeps: the more it has over its plan, the longer it stays on the power while the
  * other rolls, down to `passLift`. With nothing in hand it passes with the tow alone. In the finale it may end `finaleUnder` short.
  */
 const spends = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): number =>
-  told(race, car) || car.ext.dive || comesBy(race, car) ? config.energy.passLift : Math.max(config.energy.passLift, Math.min(1, 1 - (car.ext.spare + (inFinale(race, car) ? config.energy.finaleUnder : 0)) / config.energy.spendAll));
+  told(car) || car.ext.dive || comesBy(race, car) ? config.energy.passLift : Math.max(config.energy.passLift, Math.min(1, 1 - (car.ext.spare + (inFinale(race, car) ? config.energy.finaleUnder : 0)) / config.energy.spendAll));
 
 /**
  * Does it let a car that has pulled out beside it go? Fighting for a place costs both of them energy, so when the other
@@ -109,7 +111,7 @@ const spends = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): number 
  * by, and lets nobody by.
  */
 const yields = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): boolean => {
-  if (told(race, car)) return false;
+  if (told(car)) return false;
   const { yieldFrom, yieldBeside, yieldSpare } = config.energy;
   for (const other of race.cars) {
     // The car that has pulled out for it, or the one it is racing side by side.
@@ -118,7 +120,7 @@ const yields = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): boolean
     const gap = car.progress - other.progress;
     if (gap < -config.vehicle.length - 1) continue;
     // An attacker is let by as it closes in; anyone else only once it is alongside, or the whole train behind pays for it.
-    if (told(race, other) ? gap < yieldFrom : gap < yieldBeside && other.ext.spare > car.ext.spare + yieldSpare) return true;
+    if (told(other) ? gap < yieldFrom : gap < yieldBeside && other.ext.spare > car.ext.spare + yieldSpare) return true;
   }
   return false;
 };
@@ -151,7 +153,7 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
       aggression: aggressionOf(entry.driver.ratings.aggression, AGGRESSIONS.find((a) => a === asked.aggression)),
       style: 'balanced',
       start,
-      ext: { energy: 1, plan, call: 'hold', owes: false, uses: 1 + config.energy.form * (2 * rng() - 1), lift: 0, spare: 0, tow: 0, speed: 0, empty: false, rolls: false, attacks: false, rolled: 0, behind: -1, leading: false, battle: newBattling(), parts: whole(), leaning: null, slide: null, calm: 0, told: null, dive: null, swap: null, truce: null, stop: null, stops: 0 },
+      ext: { energy: 1, plan, call: 'hold', onAttack: false, owes: false, uses: 1 + config.energy.form * (2 * rng() - 1), lift: 0, spare: 0, tow: 0, speed: 0, empty: false, rolls: false, attacks: false, rolled: 0, behind: -1, leading: false, battle: newBattling(), parts: whole(), leaning: null, slide: null, calm: 0, told: null, dive: null, swap: null, truce: null, stop: null, stops: 0 },
     };
   },
 

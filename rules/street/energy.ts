@@ -294,6 +294,8 @@ export function useEnergy(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>
   const work = Math.floor(lap) + from + (map.spent[Math.floor(at) + 1]! - from) * (at % 1);
   const ahead = Math.max(0.03, Math.min(1, laps - work));
   e.spare = (e.energy - planned(e.plan, Math.min(1, work / laps), laps, map)) / map.saving;
+  // In the finale only a car with something in hand goes on attacking. Once that is gone it needs a little more before it goes again.
+  e.onAttack = e.call === 'attack' && (!inFinale(race, car) || e.spare > (e.onAttack ? 0 : numbers.attackAgain));
   // Whoever has attacked has to make up for it before anything else.
   if (e.spare >= 0) e.owes = false;
   else if (e.call === 'attack') e.owes = true;
@@ -303,7 +305,7 @@ export function useEnergy(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>
   // A driver knows how thirsty the car is today.
   const lift = liftFor(map, (share * mood(race, car, laps - work, e.spare)) / e.uses);
   // Told to attack, a driver forgets the plan and lifts for a share of what it would, until the finale: then it wants to get home.
-  e.lift = attacksOn(race, car) ? lift * numbers.attackLift : lift;
+  e.lift = attacksOn(car) ? lift * numbers.attackLift : lift;
 }
 
 /**
@@ -358,7 +360,7 @@ export const alone = (car: Car): number => car.v + (pull(car.v, 0, numbers.quali
 export const inFinale = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): boolean => car.progress > (race.setup.laps - numbers.finale) * race.lapLength;
 
 /** Told to attack, and still doing so: in the finale only a car that has saved for it. */
-export const attacksOn = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): boolean => car.ext.call === 'attack' && (!inFinale(race, car) || car.ext.spare > 0);
+export const attacksOn = (car: Car<StreetCar>): boolean => car.ext.call === 'attack' && car.ext.onAttack;
 
 /** The run to the first corner: nobody saves anything yet. */
 export const opening = (race: Race<StreetCar, StreetRace>): boolean => race.t < race.startTime + numbers.opening;
@@ -372,7 +374,7 @@ export const lifts = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>, li
  * is to make up in every lap that is left, the longer.
  */
 function mostRolled(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): number {
-  if (!car.ext.owes || attacksOn(race, car)) return numbers.liftShare;
+  if (!car.ext.owes || attacksOn(car)) return numbers.liftShare;
   const lapsLeft = Math.max(0.5, race.setup.laps - car.progress / race.lapLength);
   return Math.min(numbers.owesMost, numbers.liftShare + (numbers.owesLift * Math.max(0, -car.ext.spare)) / lapsLeft);
 }

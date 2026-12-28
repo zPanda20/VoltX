@@ -69,11 +69,17 @@ test('a dive is refused without a car to go for, goes in at a corner, and ends b
         assert.notEqual(race.cars[dive.car]!.entry.driver.team, race.cars[car]!.entry.driver.team, 'never on the teammate');
       }
       for (const e of said) {
+        if (e.type === 'damage' && said.some((c) => c.type === 'contact' && c.cars[0] === e.cars[0] && race.cars[c.cars[0]!]!.ext.dive?.car === c.cars[1])) {
+          // A dive that goes wrong bends the nose on the other car, not in thin air.
+          const [car, other] = [race.cars[e.cars[0]!]!, race.cars[race.cars[e.cars[0]!]!.ext.dive!.car]!];
+          assert.ok(Math.hypot(car.x - other.x, car.z - other.z) < config.vehicle.length + 1.5);
+        }
         if (e.type === 'dive') running.get(e.cars[0]!)!.in = true;
         if (e.type !== 'dive-over') continue;
         const run = running.get(e.cars[0]!)!;
         // It waits for a corner, dives, and is judged on the way out.
         assert.ok(e.t - run.at < config.dive.waits + 30, `a dive took ${e.t - run.at} s`);
+        assert.equal(e.note === 'off', !run.in, 'a dive that never went in gained and cost nothing');
         if (run.in) went[e.note!]!++;
         ended++;
         running.delete(e.cars[0]!);
@@ -122,6 +128,26 @@ test('told to swap, the car in front lets its teammate past', () => {
   // Now and then others in a tight pack come past too. In 150 swaps at Monaco 4 in 5 cost one place or none.
   lost.sort((a, b) => a - b);
   assert.ok(lost[lost.length >> 1]! <= 1, `places the cars that gave way lost: ${lost.join(' ')}`);
+});
+
+test('a car has one order at a time: the newer one counts', () => {
+  const race = start(2);
+  until(race, () => race.t > 90);
+  for (const team of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) {
+    const [front, back] = [race.cars[2 * team]!, race.cars[2 * team + 1]!].sort((a, b) => b.progress - a.progress) as [StreetRun['cars'][0], StreetRun['cars'][0]];
+    const target = race.cars[front.ext.behind];
+    if (!target || target.progress - front.progress > 20 || front.progress - back.progress > 100 || front.path !== 'main' || back.path !== 'main') continue;
+    assert.deepEqual(go(race, [{ car: front.idx, type: 'dive' }]).refused, []);
+    if (front.ext.dive?.sticks !== null) continue;
+    let { said, refused } = go(race, [{ car: front.idx, type: 'swap', value: true }]);
+    assert.deepEqual(refused, []);
+    assert.ok(said.some((e) => e.type === 'dive-over' && e.note === 'off') && doing(race, front.idx).swapping && !doing(race, front.idx).diving);
+    ({ said, refused } = go(race, [{ car: front.idx, type: 'dive' }]));
+    assert.deepEqual(refused, []);
+    assert.ok(said.some((e) => e.type === 'swap-over' && e.note === 'off') && !doing(race, front.idx).swapping && doing(race, front.idx).diving);
+    return;
+  }
+  assert.fail('no team to try it on');
 });
 
 test('a swap can be called off, and a stop left to the driver again', () => {
