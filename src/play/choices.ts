@@ -34,7 +34,7 @@ export const REPAIRS: Choice<CarPlan['repairs']>[] = [
 export const CALL_WORDS: Record<EnergyCall, Choice<EnergyCall>> = {
   save: { value: 'save', label: 'Save', hint: 'Lifts earlier and stays in the tow, to have more battery later' },
   hold: { value: 'hold', label: 'Hold', hint: 'Drives to the plan' },
-  attack: { value: 'attack', label: 'Attack', hint: 'Goes for every pass. Drains the battery fast' },
+  attack: { value: 'attack', label: 'Attack', hint: 'Goes for every pass. Up to three laps in a row can be saved back later. All race, the battery runs out early' },
 };
 
 /** "1st", "2nd", "11th". */
