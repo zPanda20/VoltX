@@ -151,7 +151,7 @@ const yields = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): boolean
 export const street: RulesPlugin<StreetCar, StreetRace> = {
   id: 'voltx-street',
   // Change this whenever the same race would come out differently.
-  version: '22',
+  version: '23',
   vehicle,
   surfaces: { asphalt },
   knobs,
