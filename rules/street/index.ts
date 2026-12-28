@@ -78,6 +78,9 @@ export interface StreetCar {
   stops: number;
   /** With tire wear on: 0 new, 1 worn out, and on from there. */
   wear?: number;
+  /** The danger of a puncture this set has been through, and the hubs that are bent, a bit for each wheel (conditions/punctures.ts). */
+  risk?: number;
+  hubs?: number;
   /** In qualifying only: its run, from the pit box to the end of its timed lap. */
   timed?: TimedRun;
   /** Only in a race with something of the series rules switched on. */
@@ -148,7 +151,7 @@ const yields = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): boolean
 export const street: RulesPlugin<StreetCar, StreetRace> = {
   id: 'voltx-street',
   // Change this whenever the same race would come out differently.
-  version: '21',
+  version: '22',
   vehicle,
   surfaces: { asphalt },
   knobs,
@@ -304,8 +307,8 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
     (car.ext.slide?.edgeFrom ?? null) === null &&
     !crossing(race, car) &&
     (other.state !== 'drive' || other.ext.empty || slowed(other) > slowed(car) + config.damage.lame || attacks(race, car)),
-  channelValues: (_race, car) => [car.ext.energy, packParts(car.ext.parts), CALLS.indexOf(car.ext.call), doing(car)],
-  result: (_race, car) => ({ energy: car.ext.energy, plan: car.ext.plan, call: car.ext.call, parts: car.ext.parts, stops: car.ext.stops }),
+  channelValues: (_race, car) => [car.ext.energy, packParts(car.ext.parts, car.ext.hubs), CALLS.indexOf(car.ext.call), doing(car)],
+  result: (_race, car) => ({ energy: car.ext.energy, plan: car.ext.plan, call: car.ext.call, parts: car.ext.parts, ...(car.ext.hubs && { hubs: car.ext.hubs }), stops: car.ext.stops }),
 
   onFinish: unserved,
 

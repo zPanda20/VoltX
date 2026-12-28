@@ -7,7 +7,8 @@ import type { EnergyCall, EnergyPlan } from '../rules/street/energy.ts';
 import type { Aggression } from '../rules/street/orders.ts';
 import type { StreetConditions } from '../rules/street/conditions/index.ts';
 import type { SeriesSwitches, Timing } from '../rules/street/series/index.ts';
-import { PARTS, type Level, type Part, type Parts } from '../rules/street/damage.ts';
+import { bentHubs, type Wheel } from '../rules/street/conditions/index.ts';
+import { HUBS, PARTS, type Level, type Part, type Parts } from '../rules/street/damage.ts';
 
 export { CALLS, PLANS, type EnergyCall, type EnergyPlan } from '../rules/street/energy.ts';
 export { AGGRESSIONS, type Aggression } from '../rules/street/orders.ts';
@@ -16,12 +17,12 @@ export { PARTS, type Level, type Part, type Parts } from '../rules/street/damage
 export { TIMINGS, type SeriesCar, type SeriesRace, type SeriesSwitches, type Timing } from '../rules/street/series/index.ts';
 export type { ModeZone } from '../rules/street/series/attackMode.ts';
 export { batteries, needsForLap, outOf, stopOf, stopWindow, tankOf, type StopPlan } from '../rules/street/series/stops.ts';
-export { neutral, RAINS, type RainCall, type RainReport, type StreetConditions } from '../rules/street/conditions/index.ts';
+export { bentHubs, neutral, RAINS, type Wheel, type RainCall, type RainReport, type StreetConditions } from '../rules/street/conditions/index.ts';
 
 /**
  * The numbers each frame carries for a car, in this order (the engine's `channels`).
  * - `energy`: share of the battery left, 1 to 0.
- * - `damage`: every part's level, packed. Read it with `unpackParts`.
+ * - `damage`: every part's level and the bent wheel hubs, packed. Read it with `unpackParts` and `unpackHubs`.
  * - `call`: the team's live call, as its place in `CALLS` (0 save, 1 hold, 2 attack).
  * - `doing`: what the car is doing, packed. Read it with `unpackDoing`.
  *
@@ -36,6 +37,8 @@ export function unpackParts(packed: number): Parts {
   PARTS.forEach((part, i) => (parts[part] = (Math.floor(packed / 4 ** i) % 4) as Level));
   return parts;
 }
+/** The wheels whose hub is bent, from the same number. Only with tire wear on. */
+export const unpackHubs = (packed: number): Wheel[] => bentHubs(Math.floor(packed / HUBS));
 
 /** What a car is doing in a frame. */
 export interface Doing {
@@ -67,6 +70,8 @@ export interface StreetEvents {
   empty: { value: number };
   /** A part bent or broke. `cars`: [the car]. `value`: its new level. `note`: the part. */
   damage: { value: Level; note: Part };
+  /** With tire wear on: a wheel hub is bent, and its tire is likelier to puncture. `cars`: [the car]. `value`: its lap. `note`: the wheel. */
+  hub: { value: number; note: Wheel };
   /** Two cars touch. `cars`: [who hit, who was hit]. `value`: closing speed (m/s). `note`: `side` is a knock door to door, the others are nose to tail. */
   contact: { value: number; note: 'side' | 'punt' | 'front' | 'rear' };
   /** A lean starts. `cars`: [who leans, on whom]. `value`: the lap. */
@@ -150,6 +155,8 @@ export interface StreetResult {
   /** The call it finished on. */
   call: EnergyCall;
   parts: Parts;
+  /** Bent wheel hubs, a bit for each: read them with `bentHubs`. Left out when there are none. */
+  hubs?: number;
   /** Stops for repairs. */
   stops: number;
 }

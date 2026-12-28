@@ -8,7 +8,7 @@ import { street, type StreetCar, type StreetRace } from '../rules/street/index.t
 import config from '../config/street.json' with { type: 'json' };
 import { BatteryUse, CarCalls, lastsLonger } from '../src/play/calls.ts';
 import { dryLap, phases, phaseWords, planBars, raceBars } from '../src/play/chart.ts';
-import { damageWords, entryCalls, modeLaps, modesAhead, newPlan, seriesFrom, seriesWords, ordinal, planWords, standsFor } from '../src/play/choices.ts';
+import { damageWords, entryCalls, modeLaps, modesAhead, newPlan, seriesFrom, seriesWords, ordinal, planWords, standsFor, tireWords } from '../src/play/choices.ts';
 import { LiveRace } from '../src/race/live.ts';
 import { standInSetup, standInTrack } from '../src/viewer/standIn.ts';
 import { monaco } from '../tracks/index.ts';
@@ -297,6 +297,10 @@ test('damage in words, and the stop as long as the rules make it', () => {
   // Where tires wear every stop puts on new ones.
   assert.equal(standsFor(whole(), false, true), config.pit.stand + config.conditions.wear.change);
   assert.equal(standsFor(parts, false, true), standsFor(parts));
+  assert.equal(damageWords(whole(), false, ['RL']), 'Rear left wheel hub bent');
+  assert.equal(damageWords({ ...whole(), nose: 2 }, true, ['FL', 'RR']), 'Puncture, nose broken, 2 wheel hubs bent');
+  assert.equal(standsFor(parts, true, true, 2), config.pit.stand + repairTime({ ext: { parts, hubs: 0b1001 }, puncture: true } as never));
+  assert.deepEqual([0.2, 0.7, 1.1].map(tireWords), ['Tires 80%', 'Tires 30%, puncture risk', 'Tires worn out, puncture risk']);
 });
 
 test('the address carries the rules that are on, and only one kind of stop', () => {

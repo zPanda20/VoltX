@@ -1,7 +1,7 @@
 /** The numbers behind the timing tower and the results, without the page. */
 import type { CarResult, Standing, TimelineView } from 'race-manager-3d-engine';
-import { blankSample, sampleCar, sampleChannel } from 'race-manager-3d-engine';
-import { CALLS, PARTS, timedStandings, unpackDoing, unpackParts, type Doing, type EnergyCall, type Parts, type QualifyingLap, type Session, type StreetResult, type TimedStanding } from '../../shared/street.ts';
+import { FLAG, blankSample, sampleCar, sampleChannel } from 'race-manager-3d-engine';
+import { CALLS, PARTS, timedStandings, unpackDoing, unpackHubs, unpackParts, type Doing, type EnergyCall, type Parts, type QualifyingLap, type Session, type StreetResult, type TimedStanding, type Wheel } from '../../shared/street.ts';
 import { gapWords, lapWords, raceWords } from './story.ts';
 
 export interface TowerRow {
@@ -14,6 +14,9 @@ export interface TowerRow {
   /** Share of the battery left, 0 to 1. */
   energy: number;
   damage: Parts;
+  /** Wheels with a bent hub, and whether it has a puncture. */
+  hubs: Wheel[];
+  flat: boolean;
   /** 0 nothing wrong, 1 something bent, 2 something broken off. */
   hurt: 0 | 1 | 2;
   /** Lift and coast, attacking, leaning on a car, standing in its box. */
@@ -27,7 +30,8 @@ export interface TowerRow {
   timed?: Pick<TimedStanding, 'lap' | 'state'>;
 }
 
-export const hurtOf = (parts: Parts): 0 | 1 | 2 => Math.max(0, ...PARTS.map((part) => parts[part] ?? 0)) as 0 | 1 | 2;
+/** How bad the worst of it is. */
+export const hurtOf = (parts: Parts, hubs = 0, flat = false): 0 | 1 | 2 => Math.max(flat ? 2 : hubs ? 1 : 0, ...PARTS.map((part) => parts[part] ?? 0)) as 0 | 1 | 2;
 
 /**
  * @param order standingsAt(view, t)
@@ -38,7 +42,9 @@ export function towerRows(view: TimelineView, t: number, order: readonly Standin
   /** The biggest gap so far down the order. Off the grid a car can be measured a moment ahead of the one in front. */
   let behind = 0;
   return order.map((s, i) => {
-    const damage = unpackParts(sampleChannel(view, t, s.car, 'damage'));
+    const packed = sampleChannel(view, t, s.car, 'damage');
+    const [damage, hubs] = [unpackParts(packed), unpackHubs(packed)];
+    const flat = (sampleCar(view, t, s.car, sample).flags & FLAG.puncture) > 0;
     let gap: string;
     if (s.retired) gap = 'Out';
     else if (i === 0) gap = s.finished ? 'Winner' : t < view.startTime ? '' : 'Leader';
@@ -57,7 +63,9 @@ export function towerRows(view: TimelineView, t: number, order: readonly Standin
       gap,
       energy: Math.min(1, Math.max(0, sampleChannel(view, t, s.car, 'energy'))),
       damage,
-      hurt: hurtOf(damage),
+      hubs,
+      flat,
+      hurt: hurtOf(damage, hubs.length, flat),
       doing: unpackDoing(s.retired || s.finished ? 0 : sampleChannel(view, t, s.car, 'doing')),
       call: CALLS[sampleChannel(view, t, s.car, 'call')] ?? 'hold',
       inPit: s.onBranch && !s.finished && !s.retired,
@@ -90,6 +98,8 @@ export function timedRows(view: TimelineView, t: number, lapLength: number): Tow
       // No energy is counted in qualifying.
       energy: 1,
       damage,
+      hubs: [],
+      flat: false,
       hurt: hurtOf(damage),
       doing: unpackDoing(0),
       call: 'hold',
@@ -131,6 +141,7 @@ export function doingWords(row: TowerRow): string {
   if (row.doing.attackMode) return 'Attack Mode';
   if (row.doing.attacking) return 'Attacking';
   if (row.doing.rolling) return 'Lift and coast';
+  if (row.flat) return 'Puncture';
   if (row.hurt) return row.hurt === 2 ? 'Broken part' : 'Bent part';
   return row.call === 'hold' ? 'Battery' : `Call: ${row.call}`;
 }
@@ -178,7 +189,7 @@ export function resultRows(results: readonly CarResult[]): ResultRow[] {
       fastest: r.bestLap !== null && r.bestLap === quickest,
       energy: Math.round((extra?.energy ?? 0) * 100),
       stops: extra?.stops ?? 0,
-      hurt: extra?.parts ? hurtOf(extra.parts) : 0,
+      hurt: extra?.parts ? hurtOf(extra.parts, extra.hubs) : 0,
       out,
     };
   });

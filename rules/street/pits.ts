@@ -4,8 +4,8 @@
  */
 import { TICK, type Car, type DriveTarget, type Race, type RacingLine } from 'race-manager-3d-engine';
 import config from '../../config/street.json' with { type: 'json' };
-import { changeTime, stopUnderYellow, tiresHold, underYellow } from './conditions/index.ts';
-import { repairTime, slowed, whole } from './damage.ts';
+import { changeTime, punctureChance, stopUnderYellow, tiresHold, underYellow } from './conditions/index.ts';
+import { PUNCTURE, repairTime, slowed, whole } from './damage.ts';
 import { losesALap, pull, racingOn, secondsFor, workDone } from './energy.ts';
 import { compulsory, served, stands, staysOut, stopDue, swapsCar, tooEarly, untilStop, wantsStop } from './series/stops.ts';
 import type { StreetCar, StreetRace } from './index.ts';
@@ -85,14 +85,26 @@ function stopCosts(race: R, car: C, standing: number): { usual: number; now: num
   return { usual, now: stopUnderYellow(race, car, usual, standing, boxAt(race, car)) ?? usual };
 }
 
+/** What a puncture somewhere in the laps that are left costs, in seconds: half a lap on it and a stop, or on to the flag when that is close. */
+function punctureCosts(race: R, car: C, lapsLeft: number): number {
+  const lap = losesALap(race.state.energy!, PUNCTURE);
+  return Math.min(lap / 2 + stopCosts(race, car, numbers.stand + changeTime(car)).usual, (lap * lapsLeft) / 2);
+}
+
 /**
  * What staying out and what stopping costs this driver by the flag, in seconds. New tires count too: as both sets wear alike from
- * here, the old ones stay behind by what they are worn now.
+ * here, the old ones stay behind by what they are worn now, and they are likelier to puncture, more so on a bent hub.
  */
 export function choice(race: R, car: C): { stay: number; stop: number } {
   // With a compulsory stop to come, the repair can wait for that and costs nothing more there.
   const lapsLeft = untilStop(race, car) ?? race.setup.laps - car.progress / race.lapLength;
-  return { stay: losesALap(race.state.energy!, 1 - (1 - slowed(car)) * tiresHold(car)) * lapsLeft, stop: stopCosts(race, car, work(car)).now };
+  const stop = stopCosts(race, car, work(car));
+  const risks = (wear: number, hubs: number) => punctureChance(wear, hubs, lapsLeft / race.setup.laps) * punctureCosts(race, car, lapsLeft);
+  const { wear, hubs = 0 } = car.ext;
+  return {
+    stay: losesALap(race.state.energy!, 1 - (1 - slowed(car)) * tiresHold(car)) * lapsLeft + (wear === undefined || car.puncture ? 0 : risks(wear, hubs)),
+    stop: stop.now + (wear === undefined ? 0 : risks(0, 0)),
+  };
 }
 
 /** Does it turn into the pits when it next comes to them, as things stand? For its compulsory stop, on a call, or because a repair pays. */
@@ -162,7 +174,7 @@ export function stops(race: R): void {
       if (e.stop > 0) continue;
       e.parts = whole();
       car.puncture = false;
-      if (e.wear !== undefined) e.wear = 0;
+      if (e.wear !== undefined) Object.assign(e, { wear: 0, risk: 0, hubs: 0 });
       e.stops++;
       served(race, car, workDone(race.state.energy!, car.progress / race.lapLength));
       car.parked = false;
