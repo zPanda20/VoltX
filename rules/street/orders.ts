@@ -4,6 +4,7 @@
  */
 import { TICK, type Car, type Race } from 'race-manager-3d-engine';
 import config from '../../config/street.json' with { type: 'json' };
+import { neutral } from './conditions/index.ts';
 import { breakPart, brokenness } from './damage.ts';
 import { seenFrom } from './lean.ts';
 import type { StreetCar, StreetRace } from './index.ts';
@@ -66,7 +67,7 @@ const mates = (a: C, b: C): boolean => a !== b && a.entry.driver.team === b.entr
  * one with its elbows out often. A team says how hard its driver races, never when to dive (Luke).
  */
 function mayDive(race: R, car: C): void {
-  if (!onRoad(car) || !car.ext.attacks || car.ext.empty || car.ext.call === 'save' || car.ext.swap || car.lap < 1) return;
+  if (neutral(race) || !onRoad(car) || !car.ext.attacks || car.ext.empty || car.ext.call === 'save' || car.ext.swap || car.lap < 1) return;
   const other = race.cars[car.ext.behind];
   if (!other || !onRoad(other) || mates(car, other) || inTruce(race, car, other) || other.progress - car.progress > numbers.near) return;
   const { brake } = heavy(race, car);
@@ -102,7 +103,7 @@ export function dives(race: R): void {
       if (car.progress > dive.corner + numbers.judged || !onRoad(car)) over(race, car, dive);
       continue;
     }
-    if (!onRoad(car) || !onRoad(other) || gap < 0 || gap > numbers.lost || car.ext.call === 'save' || race.t - dive.since > numbers.waits) {
+    if (neutral(race) || !onRoad(car) || !onRoad(other) || gap < 0 || gap > numbers.lost || car.ext.call === 'save' || race.t - dive.since > numbers.waits) {
       over(race, car, dive);
       continue;
     }

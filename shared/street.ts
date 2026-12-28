@@ -5,11 +5,13 @@
  */
 import type { EnergyCall, EnergyPlan } from '../rules/street/energy.ts';
 import type { Aggression } from '../rules/street/orders.ts';
+import type { StreetConditions } from '../rules/street/conditions/index.ts';
 import { PARTS, type Level, type Part, type Parts } from '../rules/street/damage.ts';
 
 export { CALLS, PLANS, type EnergyCall, type EnergyPlan } from '../rules/street/energy.ts';
 export { AGGRESSIONS, type Aggression } from '../rules/street/orders.ts';
 export { PARTS, type Level, type Part, type Parts } from '../rules/street/damage.ts';
+export { neutral, RAINS, type RainCall, type RainReport, type StreetConditions } from '../rules/street/conditions/index.ts';
 
 /**
  * The numbers each frame carries for a car, in this order (the engine's `channels`).
@@ -74,6 +76,14 @@ export interface StreetEvents {
   'pit-in': { value: number };
   /** `cars`: [the car]. `value`: the place it rejoins in, 1 the leader. */
   'pit-out': { value: number };
+  /** A full course yellow is called. `cars`: [the car it is for]. `value`: the seconds until it holds, 0 when one that was about to end goes on. `note`: the car has stopped, or lost a big part. */
+  yellow: { value: number; note: 'stopped' | 'debris' };
+  /** The track is clear. `cars`: []. `value`: the seconds until racing goes on. */
+  'yellow-ends': { value: number };
+  /** Racing goes on. `cars`: []. */
+  green: Record<string, never>;
+  /** The weather or the forecast has changed. `cars`: []. `value`: water on the road, 0 to 1. `note`: a `RainReport` as JSON. */
+  weather: { value: number; note: string };
   /** Qualifying only. A car leaves the grid for its out lap. `cars`: [the car]. */
   out: Record<string, never>;
   /** Qualifying only. A car has set its lap. `cars`: [the car]. `value`: seconds, to a thousandth. */
@@ -97,6 +107,11 @@ export interface StreetCalls {
   plan?: EnergyPlan;
   /** How hard the driver races. Left out, or balanced: its own way. */
   aggression?: Aggression;
+}
+
+/** What a race can have beside its entries: in the engine's setup, or in an `EventSetup` for the race of a weekend. Left out, all of it is off. */
+export interface StreetSetup {
+  conditions?: StreetConditions;
 }
 
 /** `extra` on each line of the engine's `raceResults`. */
