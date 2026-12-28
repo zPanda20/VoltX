@@ -4,9 +4,10 @@
  */
 import { TICK, type Car, type DriveTarget, type Race, type RacingLine } from 'race-manager-3d-engine';
 import config from '../../config/street.json' with { type: 'json' };
+import { changeTime, stopUnderYellow, tiresHold, underYellow } from './conditions/index.ts';
 import { repairTime, slowed, whole } from './damage.ts';
 import { losesALap, pull, racingOn, secondsFor, workDone } from './energy.ts';
-import { served, stands, staysOut, swapsCar, tooEarly, untilStop, wantsStop } from './series/stops.ts';
+import { compulsory, served, stands, staysOut, stopDue, swapsCar, tooEarly, untilStop, wantsStop } from './series/stops.ts';
 import type { StreetCar, StreetRace } from './index.ts';
 
 const { vehicle, asphalt, pit: numbers } = config;
@@ -75,17 +76,60 @@ export function pitLoss(race: R, car: C): number {
   return seconds;
 }
 
-/** What staying out and what stopping costs this driver by the flag, in seconds. A whole car catches up part of a stop: the pack ahead is saving energy. */
+/** Seconds in the box for what the car needs: to be put right, and new tires when tires wear. */
+const work = (car: C): number => numbers.stand + Math.max(repairTime(car), changeTime(car));
+
+/**
+ * What a stop costs in seconds when the car stands this long. The car catches up part of it: the pack ahead is saving energy. Under a yellow it
+ * costs less. `usual` is a stop on another lap, with the box free; `now` counts what is left of a teammate's stop, too.
+ */
+function stopCosts(race: R, car: C, standing: number): { usual: number; now: number } {
+  const costs = (stood: number): number => (race.state.pitLoss + stood) * (1 - numbers.wonBack);
+  const usual = costs(standing);
+  if (!underYellow(race)) return { usual, now: usual };
+  const stood = standing + waitsFor(race, car);
+  return { usual, now: stopUnderYellow(race, car, costs(stood), stood, boxAt(race, car)) ?? costs(stood) };
+}
+
+/** Seconds it would stand behind a teammate who is in the box, or on the way there ahead of it. Under a yellow, when nobody drives faster than another. */
+function waitsFor(race: R, car: C): number {
+  // For a change of cars there is room for two.
+  const stop = race.state.series?.stop;
+  if (stop?.kind === 'swap' && stopDue(car) && car.lap >= stop.from) return 0;
+  const mate = race.cars.find((c) => c !== car && c.entry.driver.team === car.entry.driver.team);
+  if (!mate || !race.racing(mate)) return 0;
+  if (mate.path === 'pit' ? mate.ext.stop !== null && mate.ext.stop <= 0 : mate.branch !== 'pit' || mate.branchLap !== mate.lap) return 0;
+  const box = boxAt(race, car);
+  const way = race.track.branch('pit')!.out.mainS;
+  const reaches = (c: C): number => (c.path === 'pit' ? Math.max(0, box - c.s) : ((((way - c.s) % race.lapLength) + race.lapLength) % race.lapLength) + box) / config.conditions.yellow.speed;
+  const ahead = reaches(car) - reaches(mate);
+  if (ahead <= 0) return 0;
+  // On the road `stop` is still that of its last visit.
+  const inBox = mate.path === 'pit' ? (mate.ext.stop ?? stands(race, mate, work(mate))) : stopDue(mate) && mate.lap >= stop!.from ? compulsory(race, work(mate)) : work(mate);
+  return Math.max(0, inBox - ahead);
+}
+
+/**
+ * What staying out and what stopping costs this driver by the flag, in seconds. New tires count too: as both sets wear alike from
+ * here, the old ones stay behind by what they are worn now.
+ */
 export function choice(race: R, car: C): { stay: number; stop: number } {
   // With a compulsory stop to come, the repair can wait for that and costs nothing more there.
   const lapsLeft = untilStop(race, car) ?? race.setup.laps - car.progress / race.lapLength;
-  return { stay: losesALap(race.state.energy!, slowed(car)) * lapsLeft, stop: (race.state.pitLoss + numbers.stand + repairTime(car)) * (1 - numbers.wonBack) };
+  return { stay: losesALap(race.state.energy!, 1 - (1 - slowed(car)) * tiresHold(car)) * lapsLeft, stop: stopCosts(race, car, work(car)).now };
 }
 
 /** Does it turn into the pits when it next comes to them, as things stand? For its compulsory stop, on a call, or because a repair pays. */
 export function comesIn(race: R, car: C): boolean {
   const { told } = car.ext;
-  return wantsStop(race, car, told, slowed(car)) || (told === 'box' && !tooEarly(race, car)) || (told !== 'stay' && wouldStop(race, car));
+  return wantsStop(race, car, told, slowed(car), () => cheapNow(race, car)) || (told === 'box' && !tooEarly(race, car)) || (told !== 'stay' && wouldStop(race, car));
+}
+
+/** Is the compulsory stop so much cheaper now, under a yellow, that a driver makes it a lap early? */
+export function cheapNow(race: R, car: C): boolean {
+  if (!underYellow(race) || !stopDue(car)) return false;
+  const { usual, now } = stopCosts(race, car, compulsory(race, work(car)));
+  return now < usual - numbers.early;
 }
 
 /** The pit entry comes up: in, or once more round? */
@@ -132,13 +176,14 @@ export function stops(race: R): void {
         if (free) car.parked = false;
         continue;
       }
-      e.stop = stands(race, car, numbers.stand + repairTime(car));
+      e.stop = stands(race, car, work(car));
     }
     if (e.stop !== null && e.stop > 0) {
       e.stop -= TICK;
       if (e.stop > 0) continue;
       e.parts = whole();
       car.puncture = false;
+      if (e.wear !== undefined) e.wear = 0;
       e.stops++;
       served(race, car, workDone(race.state.energy!, car.progress / race.lapLength));
       car.parked = false;

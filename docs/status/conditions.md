@@ -6,12 +6,15 @@ Full course yellows, rain and tire wear, in `rules/street/conditions/`. Mileston
 - The rules for all three, asked for in `setup.conditions` and off when left out. `npm run drama` has `--yellows`, `--rain` and `--wear`.
 - **Safety car** (`safetyCar.ts` here and in `src/race/`), as an option on top of the yellows. No engine change was needed. Raced 48 times on each of five tracks: the same as with yellows alone, and no target lost by it (Monaco's clean lap is 117 s for both; one plan won 52% at Marrakesh, 50% without).
 - **On the page** (`src/race/conditions.ts` reads the events, `src/race/weather.ts` draws): Weather, Yellows and Tire wear on the first screen, all off to begin with. The address keeps them: `?rain=showers&yellows=1&wear=1` (`yellows=safety` with the safety car). A yellow counts down over the header, the weather stands beside the clock, the pit wall has the forecast and what is left of the tires. In the rain the sky is grey, the road dark and shiny, and drops fall, not under a roof. A stopped car is taken away when a yellow ends.
+- **Fresh tires** at every stop, and drivers who know that a stop is cheap under a yellow and costs every place behind a safety car (rules version 21; `docs/street-rules.md`, Conditions). The safety car was raced together with charging and car swaps, called at six moments around the window: nobody got stuck, missed the stop or came out ahead of the line.
 - Events for the pages: `yellow`, `yellow-ends`, `green`, `weather` (`shared/street.ts`).
 
 ## Next
-1. Fresh tires in the box, and with a second car (`served` in `series/stops.ts`), and a stop that is cheaper under a yellow. Attack Mode is off under one already.
+1. Tune races that are wet from start to flag.
+2. Longer races (Luke wants 20 laps, 2026-12-28): the sums of a stop go by laps that are left, so they carry over, but nothing here has been raced over more than 8. New tires bring more there and may be worth a stop by themselves under a yellow.
 
 ## Good to know
+- Not from these rules, seen on the way: with car swaps on, cars touch 10 to 20 times a race on the way into, in and out of the pit lane, with or without a yellow.
 - The engine's full spray (`wetness` wet) is made for fields half this size: 24 cars vanish in it. So it comes only on a soaked road (`SPRAY_FROM`), and damp spray before that.
 - To see a yellow early: `?track=monaco&from=race&team=none&yellows=1&rain=showers&wear=1&seed=19`, 17 s after the page's clock starts.
 - Nothing here may draw from `race.rng`, or every race changes. Use `drawn`.

@@ -3,7 +3,7 @@
 The player's side of a race, in `src/play/`: pick a team, set the plan for its two cars, make live calls while they race. Milestone 3.
 
 ## Done
-- **First screen** (`screens.ts`): one of the 12 teams or just watching, the track, and whether to see qualifying. The address keeps the choice: `?team=ashcombe`, or `?team=none` to watch. **Teams** in the controls comes back to it.
+- **First screen** (`screens.ts`): watch as a spectator (the bright button above the teams) or run one of the 12 teams, the track, and whether to see qualifying. The rules and conditions count for both. The address keeps the choice: `?team=ashcombe`, or `?team=none` to watch. **Setup** in the controls comes back to it.
 - **Plan** before the race, once the grid is known: for each car how it spreads its battery (even, attack first, save first), how hard the driver races (clean, balanced, elbows out) and who decides about repairs. **A chart shows the battery plan** (`chart.ts`, Luke, 2026-12-28, after Parc Fermé's tire strategy): a bar for each lap with what it takes, the stretches of attack, even and save under it, and what is left. Each choice has the same as a thin strip, so the three can be compared.
 - **Pit wall** (`panel.ts`) on the right during the race: place, gaps ahead and behind, the same chart small, battery against the plan, the lap it runs empty on if it would, what is broken, and how long the car would stand in its box for it. Calls: save, stick to plan, attack; let past, box; clean, balanced, elbows out. Keys Q to O for the first car, A to L for the second. A click on a car's name stays with it.
 - **The small chart:** solid bars are laps driven, faint ones what the present call makes of the rest, a white line on each what the plan gives it, red stripes laps without battery. With the mouse on another call it shows that one.
@@ -22,7 +22,7 @@ The player's side of a race, in `src/play/`: pick a team, set the plan for its t
 - **In the picture:** the zone is painted on the road (`src/race/zone.ts`) and is a purple dot on the map. A car in Attack Mode has a purple battery in the tower. No captions for it: it happens nearly 50 times a race.
 
 ## Next
-- Luke tests races with the series rules and the conditions on. Fresh tires in the box and cheaper stops under a yellow come from the Conditions lane.
+- Luke tests races with the series rules and the conditions on. A yellow can bring a driver in for the compulsory stop a lap early: the pit wall says so and offers Stay out (`cheapNow`).
 
 ## Good to know
 - With a team the picture runs 0.4 s behind the race instead of 1.5 (`DELAY_PLAYING` in `src/race/main.ts`), so that a call is seen to work at once. The director then sees less far ahead.

@@ -239,18 +239,42 @@ test('with the conditions on: rain keeps the battery these rules give, and under
   assert.ok(yellows > 0);
 });
 
-test('a second car has new tires', () => {
-  const setup: RaceSetup & StreetSetup = { ...standInSetup(3, LAPS), series: { carSwap: true }, conditions: { wear: true } };
-  const race: StreetRun = createRace(ctx, setup, { frames: 'none' });
-  let swaps = 0;
-  finish(race, (said) => {
-    for (const { type, cars: [car] } of said) {
-      if (type !== 'car-swap') continue;
-      swaps++;
-      assert.ok(race.cars[car!]!.ext.wear! < 0.01);
-    }
-  });
-  assert.ok(swaps > 15);
+test('a second car has new tires, and so has a car that has charged', () => {
+  for (const [kind, said] of [['carSwap', 'car-swap'], ['pitBoost', 'pit-boost']] as const) {
+    const setup: RaceSetup & StreetSetup = { ...standInSetup(3, LAPS), series: { [kind]: true }, conditions: { wear: true } };
+    const race: StreetRun = createRace(ctx, setup, { frames: 'none' });
+    let stops = 0;
+    finish(race, (events) => {
+      for (const { type, cars: [car] } of events) {
+        if (type !== said) continue;
+        stops++;
+        assert.ok(race.cars[car!]!.ext.wear! < 0.01);
+      }
+    });
+    assert.ok(stops > 15);
+  }
+});
+
+test('a yellow in the window brings drivers in a lap early, but not one who is told to stay out', () => {
+  for (const kind of ['carSwap', 'pitBoost'] as const) {
+    const setup: RaceSetup & StreetSetup = { ...standInSetup(3, 8), series: { [kind]: true }, conditions: { yellows: true } };
+    for (const entry of setup.entries) entry.calls = { stop: 'late' };
+    const race: StreetRun = createRace(ctx, setup, { frames: 'none' });
+    const { from, to } = stopWindow(8);
+    const lead = () => race.cars[race.order[0]!]!;
+    const out = race.track.branch('pit')!.out.mainS;
+    while (lead().lap < from || lead().s < out - 350) step(race);
+    const stays = race.cars[race.order[3]!]!;
+    order(race, stays.idx, { type: 'box', value: false });
+    race.state.conditions!.yellow!.now = { calledAt: race.t, from: race.t + 4, until: race.t + 44, car: 0, why: 'stopped', told: 'nothing', order: null, inPits: {} };
+    const made: [car: number, lap: number][] = [];
+    finish(race, (said) => {
+      for (const { type, cars, value } of said) if (type === 'car-swap' || type === 'pit-boost') made.push([cars[0]!, value!]);
+    });
+    assert.ok(made.filter(([, lap]) => lap === from).length >= 5, `${kind}: ${JSON.stringify(made)}`);
+    assert.equal(made.find(([car]) => car === stays.idx)?.[1], to);
+    race.dispose();
+  }
 });
 
 test('a race with the series rules replays exactly, live calls and all', () => {

@@ -349,7 +349,9 @@ test('attacking all race empties the battery well before the flag', () => {
 
 test('three laps of attack gain places, and a driver can pay for them and get home', () => {
   let [held, attacked, dry] = [0, 0, 0];
-  for (const seed of SEEDS) {
+  // Four races are too few: over 72 the gain is 3.6 places, give or take 0.7, but one car's place swings by six.
+  const seeds = [...SEEDS, 25, 26, 27, 28];
+  for (const seed of seeds) {
     held += withCalls(seed, config.race.laps, []).early;
     const { early, emptyAt, race } = withCalls(seed, config.race.laps, [[1, 'attack'], [4, 'save']]);
     attacked += early;
@@ -359,7 +361,7 @@ test('three laps of attack gain places, and a driver can pay for them and get ho
   }
   assert.ok(attacked < held, `places at half distance: attacked ${attacked}, held ${held}`);
   // Before drivers could roll for longer to make up for it, half of these cars ran dry on the last lap.
-  assert.ok(dry <= 1, `${dry} of ${SEEDS.length} ran dry`);
+  assert.ok(dry <= 1, `${dry} of ${seeds.length} ran dry`);
 });
 
 // Luke's two strategies (2026-12-26): attack early and save hard late, or save early and attack hard late. Over 100 races a layout the first
