@@ -1,6 +1,7 @@
 /** The live calls for one of the player's cars: what has been ordered, and what the race made of it. No page, so the tests can read it. */
-import type { Command, RaceEvent } from 'race-manager-3d-engine';
-import type { Aggression, EnergyCall } from '../../shared/street.ts';
+import type { Car, Command, Race, RaceEvent } from 'race-manager-3d-engine';
+import type { StreetCar, StreetRace } from '../../rules/street/index.ts';
+import { forecast, needsForLap, type Aggression, type BatteryNow, type EnergyCall, type StopPlan } from '../../shared/street.ts';
 
 /** Race seconds a word about what came of a call stays up. */
 const NOTE = 4;
@@ -143,6 +144,26 @@ export class CarCalls {
     this.sent.set(command, { at, undo });
     this.send(command);
   }
+}
+
+/**
+ * A driver told to go round once more saves harder than the forecast has it: at the way into the pits there is this much more
+ * in the battery, and a bit for each lap from here to there. Measured in races at Monaco, Tempelhof and Bern.
+ */
+const SAVES = { always: 0.015, aLap: 0.028 };
+/** Closer than this (share of the battery) it could go either way. */
+const UNSURE = 0.01;
+/**
+ * Before a change of cars: does the battery last if the car goes round once more? When it doesn't, the rules bring the car in,
+ * whatever the team says. Null when it is too close to tell.
+ */
+export function lastsLonger(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>, call: EnergyCall, now: BatteryNow, stop: StopPlan): boolean | null {
+  // Told to go on, it saves for one more lap from now.
+  const longer = forecast(race.state.energy!, car.ext.plan, race.setup.laps, call, now, { ...stop, at: Math.max(stop.at, car.lap + 1) });
+  const toPits = Math.max(0, car.lap - 1 + stop.out - now.work);
+  const left = now.energy - (longer.laps[car.lap - 1]! * toPits) / Math.max(toPits, car.lap - now.work);
+  const over = left + SAVES.always + SAVES.aLap * toPits - needsForLap(race, car);
+  return Math.abs(over) < UNSURE ? null : over > 0;
 }
 
 const MARKS = 20;

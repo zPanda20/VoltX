@@ -72,10 +72,10 @@ export interface PlannedCar {
 /**
  * The plan for both cars, before the race.
  * @param map what this track takes from the battery
- * @param series the rules that are on. `out`: how far round the lap the pit lane begins, as a share of it
+ * @param series the rules that are on. `out`: how far round the lap the pit lane begins, as a share of it. `zone`: the same for where a driver goes for Attack Mode
  * @returns the plans, in the order of `cars`, once the player starts the race
  */
-export function askPlan(host: HTMLElement, title: string, laps: number, map: EnergyMap, cars: readonly PlannedCar[], series: SeriesSwitches = {}, out = 1): Promise<CarPlan[]> {
+export function askPlan(host: HTMLElement, title: string, laps: number, map: EnergyMap, cars: readonly PlannedCar[], series: SeriesSwitches = {}, out = 1, zone = 1): Promise<CarPlan[]> {
   const plans = cars.map((_, i) => newPlan(i > 0 && series.pitBoost));
   const box = el(host, 'div', 'plan');
   const kind = series.pitBoost ? 'boost' : series.carSwap ? 'swap' : null;
@@ -85,11 +85,11 @@ export function askPlan(host: HTMLElement, title: string, laps: number, map: Ene
   const barsOf = (plan: CarPlan, energy: EnergyPlan = plan.energy) => planBars(planOf(map, energy, laps, stopOf(plan)).uses, batteries(stopOf(plan), laps));
   const marksOf = (plan: CarPlan): Mark[] => [
     ...(kind ? [{ lap: stopLap[plan.stop], kind: 'stop' as const, word: kind === 'boost' ? 'Charge' : 'Swap', title: `${kind === 'boost' ? 'Charges' : 'Changes cars'} at the end of lap ${stopLap[plan.stop]}` }] : []),
-    ...(series.attackMode ? modeLaps(plan.attackMode, laps).map((lap) => ({ lap, kind: 'mode' as const, word: 'AM', title: `Attack Mode on about lap ${lap}` })) : []),
+    ...(series.attackMode ? modeLaps(plan.attackMode, laps, zone, kind && stopLap[plan.stop]).map((lap) => ({ lap, kind: 'mode' as const, word: 'AM', title: `Attack Mode on about lap ${lap}` })) : []),
   ];
   const chartOf = (plan: CarPlan) => planChart(barsOf(plan), map.lap / map.battery, marksOf(plan), planOf(map, plan.energy, laps, stopOf(plan)).left);
   const lasts = Math.min(laps, (batteries(stopOf(plans[0]!), laps) * map.battery) / map.lap);
-  const modes = timingChoices(Object.fromEntries((['early', 'middle', 'late'] as const).map((timing) => [timing, `About laps ${modeLaps(timing, laps).join(' and ')}.`])) as Record<Timing, string>);
+  const modes = timingChoices(Object.fromEntries((['early', 'middle', 'late'] as const).map((timing) => [timing, `About laps ${modeLaps(timing, laps, zone).join(' and ')}${kind ? ', but not on the lap of the stop' : ''}.`])) as Record<Timing, string>);
   const swaps = kind === 'swap';
   const stops = timingChoices({
     early: `End of lap ${stopLap.early}.${swaps ? ' More to use on each lap before it, and a longer charge in the second car.' : ''}`,

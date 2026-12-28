@@ -1,6 +1,6 @@
 /** What a team decides before the race, and the words for it. No page, so the tests can read it. */
 import config from '../../config/street.json' with { type: 'json' };
-import { PARTS, type Aggression, type EnergyCall, type EnergyPlan, type Part, type Parts, type SeriesSwitches, type StreetCalls, type Timing } from '../../shared/street.ts';
+import { PARTS, type Aggression, type EnergyCall, type EnergyPlan, type ModeZone, type Part, type Parts, type SeriesSwitches, type StreetCalls, type Timing } from '../../shared/street.ts';
 
 export interface CarPlan {
   energy: EnergyPlan;
@@ -30,8 +30,44 @@ export function seriesFrom(words: string | null): SeriesSwitches {
 }
 export const seriesWords = (series: SeriesSwitches): string => (Object.keys(SERIES) as (keyof SeriesSwitches)[]).filter((name) => series[name]).join(',');
 
+
+/** How far round the lap a driver makes up its mind about Attack Mode, as a share of it. */
+export const decidesAt = ({ from }: ModeZone, lapLength: number): number => Math.max(0, from + config.series.attackMode.before - config.series.attackMode.decides) / lapLength;
+
+/** An Attack Mode still to come, by the plan's shares of the race. */
+export interface ModesAhead {
+  /** When it wants each of those that are left, as a share of the race. */
+  shares: readonly number[];
+  laps: number;
+  /** The first lap, from 1, on which it can still take one. */
+  from: number;
+  /** The lap of a stop still to come: half of it would go to waste in the pit lane. */
+  stop?: number | null;
+  /** Told to take the next one as soon as it can. */
+  told?: boolean;
+  /** How far round the lap a driver makes up its mind, as a share of it. */
+  zone?: number;
+}
+/** The laps on which it will take them, as the rules have it: one a lap, not on the lap of the stop, and in time to use it up before the flag. */
+export function modesAhead({ shares, laps, from, stop = null, told = false, zone = 1 }: ModesAhead): number[] {
+  const can: number[] = [];
+  for (let lap = Math.max(from, config.series.attackMode.fromLap); lap < laps; lap++) if (lap !== stop) can.push(lap);
+  const found: number[] = [];
+  shares.forEach((share, i) => {
+    const last = found.at(-1) ?? 0;
+    // Told to take it, a driver does, also on the lap of the stop and on the last one.
+    if (told && i === 0) return void (from <= laps && found.push(from));
+    const free = can.filter((lap) => lap > last);
+    // Late in the race it takes one early rather than lose it.
+    const latest = free.length - (shares.length - i);
+    const wanted = free.findIndex((lap) => lap - 1 + zone >= share * laps);
+    const at = free[Math.max(0, Math.min(latest, wanted < 0 ? latest : wanted))];
+    if (at !== undefined) found.push(at);
+  });
+  return found;
+}
 /** The laps, from 1, on which a car with this plan means to take Attack Mode. A gap behind can move them by one. */
-export const modeLaps = (timing: Timing, laps: number): number[] => config.series.attackMode.plans[timing].map((share) => Math.max(config.series.attackMode.fromLap, Math.floor(share * laps) + 1));
+export const modeLaps = (timing: Timing, laps: number, zone?: number, stop: number | null = null): number[] => modesAhead({ shares: config.series.attackMode.plans[timing], laps, from: 1, stop, ...(zone !== undefined && { zone }) });
 
 export interface Choice<T extends string> {
   value: T;

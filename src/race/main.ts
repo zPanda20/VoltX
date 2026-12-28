@@ -16,7 +16,7 @@ import { street, type StreetCar, type StreetRace } from '../../rules/street/inde
 import { gridOf, lapsOf, nextSession, outOf, qualifying, type EnergyMap, type EventSetup, type QualifyingLap, type Session, type StreetSetup } from '../../shared/street.ts';
 import { TRACKS, trackId } from '../../shared/tracks.ts';
 import { MAKES } from '../../data/makes.ts';
-import { entryCalls, seriesFrom, seriesWords, type CarPlan } from '../play/choices.ts';
+import { decidesAt, entryCalls, seriesFrom, seriesWords, type CarPlan } from '../play/choices.ts';
 import { PitWall } from '../play/panel.ts';
 import { askPlan, showStart } from '../play/screens.ts';
 import { standInSetup } from '../viewer/standIn.ts';
@@ -168,11 +168,12 @@ async function start(loading: HTMLElement, note: HTMLElement) {
   const placesOf = ({ entries }: Session): number[] => (team === null ? [] : event.entries.flatMap(({ driver }, i) => (driver.team === team && entries.includes(i) ? [entries.indexOf(i)] : [])));
 
   /** What the track takes from the battery, as the rules work it out in their first step, and how far round the lap the pit lane begins. */
-  function energyMap({ setup }: Session): { map: EnergyMap; out: number } {
+  function energyMap({ setup }: Session): { map: EnergyMap; out: number; zone: number | undefined } {
     const race = createRace(contextFor('street'), setup, { frames: 'none' });
     step(race);
     const street = race as Race<StreetCar, StreetRace>;
-    const found = { map: street.state.energy!, out: race.track.branch('pit') ? outOf(street) : 1 };
+    const zone = street.state.series?.zone;
+    const found = { map: street.state.energy!, out: race.track.branch('pit') ? outOf(street) : 1, zone: zone ? decidesAt(zone, race.lapLength) : undefined };
     race.dispose();
     return found;
   }
@@ -458,9 +459,9 @@ async function start(loading: HTMLElement, note: HTMLElement) {
     if (session.kind === 'race' && mine.length > 0) {
       waiting('The race plan', show !== null);
       await nextFrame();
-      const { map, out } = energyMap(session);
+      const { map, out, zone } = energyMap(session);
       loading.hidden = true;
-      plans = await askPlan(body, `Race at ${entry.name}`, event.laps, map, mine.map((car) => ({ car, entry: session.setup.entries[car]! })), series, out);
+      plans = await askPlan(body, `Race at ${entry.name}`, event.laps, map, mine.map((car) => ({ car, entry: session.setup.entries[car]! })), series, out, zone);
       plans.forEach((plan, i) => (session.setup.entries[mine[i]!]!.calls = { ...entryCalls(plan) }));
     }
     const played = await play(session, done, plans);

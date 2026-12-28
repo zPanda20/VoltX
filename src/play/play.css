@@ -139,6 +139,7 @@ body.playing #map { bottom: 50px; }
   #pit-wall :is(.energy, .orders, .temper) { padding: 4px 4px 0; gap: 2px; }
   #pit-wall :is(.energy, .orders, .temper) button { height: 34px; padding: 0 1px; font-size: 0.74rem; white-space: normal; line-height: 1.05; }
   #plan .chart .strip i { font-size: 0.6rem; letter-spacing: -0.03em; }
+  #plan .marks b { font-size: 0.55rem; letter-spacing: -0.04em; }
   body.race.playing { --clear: 372px; --most: 8; }
   body.playing #card { display: none; }
   /* Two lines, always: the panel must not jump as the words grow. */
@@ -157,24 +158,26 @@ body.playing #map { bottom: 50px; }
   #pit-wall .forecast { position: absolute; top: 0; right: calc(100% + 6px); width: max-content; max-width: calc(100vw - 668px); white-space: normal; }
   #pit-wall section { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #pit-wall section > :is(p, .who, .ahead) { grid-column: 1 / -1; }
-  #pit-wall .who { height: 26px; margin-bottom: 1px; }
+  #pit-wall .who { height: 24px; margin-bottom: 1px; }
   /* What the driver is doing stands beside the last row. */
   #pit-wall section > .note { grid-column: 2; align-self: center; white-space: normal; }
-  #pit-wall .ahead { height: 18px; }
-  #pit-wall :is(.energy, .orders, .temper) { padding: 2px 1px 3px; gap: 2px; }
-  #pit-wall :is(.energy, .orders, .temper) button { height: 34px; padding: 0 1px; font-size: 0.74rem; white-space: normal; line-height: 1.05; }
+  #pit-wall .ahead { height: 18px; margin-top: 1px; }
+  #pit-wall :is(.energy, .orders, .temper) { padding: 1px 1px 2px; gap: 2px; }
+  #pit-wall :is(.energy, .orders, .temper) button { height: 31px; padding: 0 1px; font-size: 0.74rem; white-space: normal; line-height: 1.05; }
   #pit-wall p { font-size: 0.74rem; }
   #pit-wall p.note { padding-bottom: 2px; }
   #pit-wall p.note:empty, #pit-wall :is(.near, kbd) { display: none; }
   /* Low marks, and with Attack Mode its button takes the note's place: the note goes beside the battery. */
-  #pit-wall .ahead:has(b) { height: 28px; }
+  #pit-wall .ahead:has(b) { height: 26px; }
   #pit-wall .ahead b { line-height: 9px; font-size: 0.55rem; }
   #pit-wall .ahead b + b { top: 10px; }
-  #pit-wall .power { padding: 2px 6px 3px 1px; }
-  #pit-wall .power button { height: 34px; font-size: 0.74rem; }
+  #pit-wall .power { padding: 1px 6px 2px 1px; }
+  #pit-wall .power button { height: 31px; font-size: 0.74rem; }
   #pit-wall section:has(.power) > .battery { grid-column: 1; grid-row: 3; }
   #pit-wall section:has(.power) > .tires { grid-column: 1; grid-row: 3; margin-top: 0; }
   #pit-wall section:has(.power) > .note { grid-column: 2; grid-row: 3; white-space: nowrap; text-align: right; padding-bottom: 0; }
+  /* Its place stays, or the buttons would jump up beside the battery whenever there is nothing to say. */
+  #pit-wall section:has(.power) > .note:empty { display: block; }
   body.playing #caption { left: 282px; translate: 0 0; max-width: calc(100vw - 646px); height: auto; flex-direction: column; font-size: 0.82rem; }
   body.playing #caption :is(b, span) { height: auto; padding: 4px 8px; white-space: normal; }
   body.playing #lights { left: 282px; translate: 0 0; }

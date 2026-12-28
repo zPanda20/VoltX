@@ -8,9 +8,9 @@ import { esc, plate, setClass, setText, teamBar } from '../race/graphics/dom.ts'
 import type { LiveRace } from '../race/live.ts';
 import { forecastWords, weatherAt } from '../race/conditions.ts';
 import { doingWords, type TowerRow } from '../race/rows.ts';
-import { BatteryUse, CarCalls } from './calls.ts';
+import { BatteryUse, CarCalls, lastsLonger } from './calls.ts';
 import { dryLap, phases, phaseWords, raceBars, raceChart, type Mark } from './chart.ts';
-import { AGGRESSION, CALL_WORDS, damageWords, planWords, SERIES, standsFor, type CarPlan } from './choices.ts';
+import { AGGRESSION, CALL_WORDS, damageWords, decidesAt, modesAhead, planWords, SERIES, standsFor, type CarPlan } from './choices.ts';
 import './play.css';
 
 /** Keys for the first and the second car, by their place on the keyboard: save, stick to plan, attack, let past, box, stay out, and how hard to race: clean, balanced, elbows out. The last one is Attack Mode. */
@@ -28,6 +28,8 @@ interface Line {
   car: number;
   calls: CarCalls;
   use: BatteryUse;
+  /** Does the battery last a lap longer than to the change of cars? If not, the driver comes in, whatever the team says. Null: too close to tell. */
+  lasts: boolean | null;
   /** The laps, from 1, on which it took Attack Mode. */
   modes: number[];
   /** The call the pointer is on: the chart shows what it would do. */
@@ -86,7 +88,7 @@ export class PitWall {
           button.blur();
         };
       });
-      const line: Line = { car, calls, use: new BatteryUse(), modes: [], tries: null, drawn: null, box, buttons };
+      const line: Line = { car, calls, use: new BatteryUse(), lasts: true, modes: [], tries: null, drawn: null, box, buttons };
       CALLS.forEach((call, k) => {
         buttons[k]!.onpointerenter = ({ pointerType }) => void (pointerType === 'mouse' && (line.tries = call));
         buttons[k]!.onpointerleave = () => (line.tries = null);
@@ -167,14 +169,17 @@ export class PitWall {
       const wants = racing && !row.inPit && calls.box !== 'in';
       const repairs = wants && !calls.planStaysOut && this.wantsIn(car);
       // A compulsory stop can wait too, but not past the last lap for it.
-      const asks = repairs || (wants && due && !last);
+      const comes = this.series.carSwap ? 'Comes in to change cars' : 'Comes in to charge';
+      const canWait = !last && line.lasts !== false;
+      const asks = due ? wants && canWait : repairs;
+      const stopping = due && wants ? (calls.box !== 'stay' ? comes : canWait ? (line.lasts ? 'Staying out a lap longer' : 'Out if the battery lasts') : last ? 'Pits: last lap for it' : "Pits: battery won't last") : open && calls.box === 'in' && !row.inPit ? comes : '';
       const pressed = [...CALLS.map((call) => calls.energy === call), calls.swapping, calls.box === 'in', calls.box === 'stay', ...AGGRESSION.map(({ value }) => calls.aggression === value), calls.mode];
       buttons.forEach((button, k) => {
         if (button.getAttribute('aria-pressed') !== String(pressed[k])) button.setAttribute('aria-pressed', String(pressed[k]));
         if (k !== MODE) button.disabled = over || (k === STAY && !asks);
       });
       const doing = doingWords(row);
-      setText(part('note'), over ? '' : (calls.box === 'in' && waits) || calls.words(now) || ((due && wants) || (open && calls.box === 'in' && !row.inPit) ? (calls.box === 'stay' ? 'Staying out a lap longer' : this.series.carSwap ? 'Comes in to change cars' : 'Comes in to charge') : '') || (asks ? (calls.box === 'stay' ? 'Staying out with the damage' : 'Wants to pit for repairs') : '') || (doing === 'Battery' || doing.startsWith('Call:') ? '' : doing));
+      setText(part('note'), over ? '' : (calls.box === 'in' && waits) || calls.words(now) || stopping || (asks ? (calls.box === 'stay' ? 'Staying out with the damage' : 'Wants to pit for repairs') : '') || (doing === 'Battery' || doing.startsWith('Call:') ? '' : doing));
       setClass(box, 'followed', car === followed);
     }
   }
@@ -210,6 +215,7 @@ export class PitWall {
     const ahead = forecast(map, ext.plan, total, call, now, stop);
     // What the present lap has taken so far belongs to its bar.
     const lap = Math.max(0, Math.floor(laps));
+    line.lasts = stop?.kind !== 'swap' || stop.made !== null || lastsLonger(race, race.cars[car]!, calls.energy, now, stop);
     const driven = Array.from({ length: Math.min(lap, total) }, (_, i) => use.lap(i));
     const rest = { ...ahead, laps: ahead.laps.map((left, i) => (i === lap ? left + use.since(lap, energy) : left)) };
     const bars = raceBars(plan, rest, call, driven, all);
@@ -258,13 +264,9 @@ export class PitWall {
     const race = this.live.race as Race<StreetCar, StreetRace>;
     const { mode } = race.cars[car]!.ext.series ?? {};
     const stop = stopOf(race, race.cars[car]!);
-    // One a lap at most, and none on the lap of the stop.
-    const planned: number[] = [];
-    for (const share of mode?.plan.slice(mode.used) ?? []) {
-      let at = Math.max(lap, config.series.attackMode.fromLap, Math.floor(share * total) + 1, (planned.at(-1) ?? 0) + 1);
-      if (stop?.made === null && at === stop.at) at++;
-      planned.push(Math.min(total, at));
-    }
+    // Once it has come to the zone on this lap, the next chance is a lap on.
+    const passed = mode && mode.asked === lap && !mode.goes;
+    const planned = mode ? modesAhead({ shares: mode.plan.slice(mode.used), laps: total, from: passed ? lap + 1 : lap, stop: stop?.made === null ? stop.at : null, told: mode.told === 'take', zone: decidesAt(race.state.series!.zone!, this.lapLength) }) : [];
     return [
       ...(stop ? [{ lap: stop.at, kind: 'stop' as const, word: 'Box', title: `${this.series.carSwap ? 'Car swap' : 'Charge'} at the end of lap ${stop.at}`, done: stop.made !== null }] : []),
       ...modes.map((at) => ({ lap: at, kind: 'mode' as const, word: 'AM', title: `Attack Mode on lap ${at}`, done: true })),
