@@ -6,6 +6,7 @@ import { drawn, forecastRain, neutral, tiresHold, type RainReport, type StreetCo
 import { drawRain, gripIn } from '../rules/street/conditions/rain.ts';
 import { street, type StreetCar, type StreetRace } from '../rules/street/index.ts';
 import { nextSession, type QualifyingLap } from '../rules/street/qualifying.ts';
+import { addressOf, conditionsIn, flagAt, flagWords, forecastWords, weatherAt, weatherWords } from '../src/race/conditions.ts';
 import { standInSetup } from '../src/viewer/standIn.ts';
 import { monaco } from '../tracks/index.ts';
 
@@ -189,4 +190,28 @@ test('in a weekend only the race has them', () => {
   }
   assert.deepEqual((nextSession(event, laps)!.setup as { conditions?: StreetConditions }).conditions, { rain: 'wet' });
   assert.ok(!('conditions' in nextSession({ ...event, conditions: undefined }, laps)!.setup));
+});
+
+test('the page reads the yellow, the weather and the address', () => {
+  const at = (t: number, type: string, value?: number, note?: string) => ({ t, tick: t * 60, type, cars: [], value, note }) as RaceEvent;
+  const events = [at(10, 'yellow', 4, 'stopped'), at(40, 'yellow-ends', 4), at(44, 'green')];
+  const flag = (t: number) => {
+    const now = flagAt(events, t);
+    return now && flagWords(now);
+  };
+  assert.deepEqual([flag(9), flag(10.5), flag(20), flag(42.5), flag(44)], [null, 'Full course yellow in 4', 'Full course yellow', 'Green in 2', null]);
+
+  const report = (rain: number, water: number, ...laps: number[]): RainReport => ({ rain, water, laps: laps.map((amount, i) => ({ lap: i + 3, rain: amount })) });
+  assert.equal(weatherAt(events, 50), null);
+  assert.deepEqual(weatherAt([at(0, 'weather', 0, JSON.stringify(report(0, 0, 0))), at(9, 'weather', 1, JSON.stringify(report(1, 1, 1)))], 8), report(0, 0, 0));
+  assert.deepEqual([weatherWords(report(0, 0)), weatherWords(report(0.5, 0.2)), weatherWords(report(0, 0.6))], ['Dry track', 'Rain, damp track', 'Wet track']);
+  assert.equal(forecastWords(report(0, 0, 0, 0, 0.4, 0)), 'Rain expected around lap 5');
+  assert.equal(forecastWords(report(0.6, 0.5, 0.6, 0.5, 0)), 'Rain expected to stop around lap 5');
+  assert.deepEqual([forecastWords(report(0, 0, 0, 0)), forecastWords(report(1, 1, 1, 1))], ['No rain expected', 'Rain expected to the flag']);
+
+  assert.equal(conditionsIn(new URLSearchParams('rain=dry&yellows=0&track=bern')), undefined);
+  assert.equal(conditionsIn(new URLSearchParams('rain=hail')), undefined);
+  const all: StreetConditions = { yellows: true, rain: 'wet', wear: true };
+  assert.deepEqual(conditionsIn(new URLSearchParams(addressOf(all))), all);
+  assert.deepEqual(addressOf({ rain: 'dry' }), { yellows: '', rain: '', wear: '' });
 });

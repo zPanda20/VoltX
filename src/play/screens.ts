@@ -4,22 +4,25 @@ import type { Chassis } from '../../assets/cars/cars.ts';
 import { makeOf, MAKES } from '../../data/makes.ts';
 import { LIVERIES } from '../../liveries/liveries.ts';
 import { el, esc, plate, teamBar } from '../race/graphics/dom.ts';
-import { planLaps, type EnergyMap, type EnergyPlan } from '../../shared/street.ts';
+import { planLaps, type EnergyMap, type EnergyPlan, type RainCall, type StreetConditions } from '../../shared/street.ts';
 import { planBars, planChart, strip } from './chart.ts';
 import { AGGRESSION, ENERGY_PLANS, newPlan, ordinal, REPAIRS, type CarPlan, type Choice } from './choices.ts';
 import './play.css';
 
 const SHAPES: Record<Chassis, string> = { arrow: 'Arrow chassis', bruiser: 'Bruiser chassis', delta: 'Delta chassis' };
 
+const WEATHER: [RainCall, string][] = [['dry', 'Dry'], ['showers', 'Showers'], ['wet', 'Wet all race'], ['any', 'Leave it to chance']];
+
 export interface Start {
   /** A team's id, or null to watch. */
   team: string | null;
   track: string;
   qualifying: boolean;
+  conditions: StreetConditions;
 }
 
 /** The first screen. `onStart` loads the event. */
-export function showStart(host: HTMLElement, entries: readonly Entry[], tracks: Record<string, { label: string }>, track: string, onStart: (start: Start) => void): void {
+export function showStart(host: HTMLElement, entries: readonly Entry[], tracks: Record<string, { label: string }>, track: string, onStart: (start: Start) => void, conditions: StreetConditions = {}): void {
   const box = el(host, 'div', 'start');
   const teams = MAKES.map((make) => {
     const drivers = entries.filter((e) => e.driver.team === make.id).map(({ driver }) => {
@@ -30,12 +33,18 @@ export function showStart(host: HTMLElement, entries: readonly Entry[], tracks: 
   });
   box.innerHTML = `<div class="sheet"><header><span>VoltX</span><h2>Pick your team</h2><p>You run both cars: set the plan, then make the calls while they race.</p></header>
     <div class="options"><label>Track <select id="start-track"></select></label><label><input type="checkbox" id="start-qualifying" checked> Show qualifying first</label></div>
+    <div class="options"><label>Weather <select id="start-rain"></select></label><label><input type="checkbox" id="start-yellows"> Full course yellows</label><label><input type="checkbox" id="start-wear"> Tire wear</label></div>
     <div class="scroll"><div class="teams">${teams.join('')}</div></div>
     <footer><button class="watch">Just watch the race</button></footer></div>`;
-  const menu = box.querySelector('select')!;
+  const menu = box.querySelector<HTMLSelectElement>('#start-track')!;
   menu.append(...Object.entries(tracks).map(([id, { label }]) => new Option(label, id, id === track, id === track)));
   const qualifying = box.querySelector<HTMLInputElement>('#start-qualifying')!;
-  const start = (team: string | null) => onStart({ team, track: menu.value, qualifying: qualifying.checked });
+  const rain = box.querySelector<HTMLSelectElement>('#start-rain')!;
+  rain.append(...WEATHER.map(([value, label]) => new Option(label, value, value === 'dry', value === (conditions.rain ?? 'dry'))));
+  const [yellows, wear] = ['yellows', 'wear'].map((name) => box.querySelector<HTMLInputElement>(`#start-${name}`)!) as [HTMLInputElement, HTMLInputElement];
+  yellows.checked = conditions.yellows ?? false;
+  wear.checked = conditions.wear ?? false;
+  const start = (team: string | null) => onStart({ team, track: menu.value, qualifying: qualifying.checked, conditions: { rain: rain.value as RainCall, yellows: yellows.checked, wear: wear.checked } });
   for (const button of box.querySelectorAll<HTMLElement>('[data-team]')) button.onclick = () => start(button.dataset.team!);
   box.querySelector<HTMLElement>('.watch')!.onclick = () => start(null);
 }
