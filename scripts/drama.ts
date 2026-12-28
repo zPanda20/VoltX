@@ -7,6 +7,7 @@
  *   npm run drama -- --track tempelhof-clockwise
  *   npm run drama -- --from 1001   other seeds than 1 to 200
  *   npm run drama -- --set energy.thirst=0.6   try another number
+ *   npm run drama -- --series attackMode    with a series rule on: attackMode, pitBoost or carSwap, or two as attackMode+pitBoost
  *
  * Only Luke changes a target. How each number is counted is said beside it.
  */
@@ -17,6 +18,7 @@ import { createRace, createRaceContext, initPhysics, raceResults, step, Track, t
 import config from '../config/street.json' with { type: 'json' };
 import { PLANS } from '../rules/street/energy.ts';
 import { street, type StreetCar, type StreetRace } from '../rules/street/index.ts';
+import type { StreetSetup } from '../rules/street/series/index.ts';
 import { standInSetup } from '../src/viewer/standIn.ts';
 import { bern, monaco, tempelhof, tempelhofClockwise } from '../tracks/index.ts';
 import { PARC } from '../tracks/parc.ts';
@@ -38,11 +40,17 @@ function option<T extends number | string>(name: string, usual: T): T {
   return (typeof usual === 'number' ? Number(process.argv[at + 1]) : process.argv[at + 1]) as T;
 }
 
+/** The series rules that are on. */
+const series = Object.fromEntries(option<string>('--series', '').split('+').filter(Boolean).map((name) => [name, true]));
+for (const name of Object.keys(series)) if (!['attackMode', 'pitBoost', 'carSwap'].includes(name)) throw new Error(`no series rule ${name}`);
+const setupOf = (seed: number): StreetSetup => ({ ...standInSetup(seed, LAPS), series });
+
 // Try other numbers without editing the file: --set energy.thirst=0.6,battle.beaten=5
 for (const pair of option<string>('--set', '').split(',').filter(Boolean)) {
   const [key, value] = pair.split('=');
-  const [block, name] = key!.split('.');
-  (config as unknown as Record<string, Record<string, number>>)[block!]![name!] = Number(value);
+  const names = key!.split('.');
+  const block = names.slice(0, -1).reduce((at, name) => at[name] as Record<string, unknown>, config as Record<string, unknown>);
+  block[names.at(-1)!] = Number(value);
 }
 
 const asked = option<string>('--track', 'monaco');
@@ -108,6 +116,14 @@ interface RaceNumbers {
   broken: number;
   stops: number;
   lane: number[];
+  /** Attack Modes taken and missed. */
+  modes: number;
+  modesMissed: number;
+  /** Places a car had before the zone, right after it, and as its power ran out, one for each Attack Mode seen to its end. */
+  modePlaces: [number, number, number][];
+  /** Compulsory stops made, by the lap they were made on, and cars that reached the flag without theirs. */
+  madeOn: number[];
+  unserved: number;
   /** Cars that ran out. */
   empty: number;
   /** Cars with another beside them `START` seconds after the lights, and cars that are not in their grid place then. */
@@ -159,7 +175,7 @@ function flatOut(ctx: RaceContext): number {
 }
 
 function measure(ctx: RaceContext, seed: number): RaceNumbers {
-  const race: Race<StreetCar, StreetRace> = createRace(ctx, standInSetup(seed, LAPS), { frames: 'none' });
+  const race: Race<StreetCar, StreetRace> = createRace(ctx, setupOf(seed), { frames: 'none' });
   const mark = race.lapLength * LAPS * 0.5;
   const at: number[] = [];
   const speed = race.cars.map(() => 0);
@@ -181,7 +197,10 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
   let secondLap = Infinity;
   const start = { beside: -1, moved: 0 };
   const besides: number[] = [];
-  const count = { overtakes: 0, leads: 0, lateOvertakes: 0, lateLeads: 0, easy: 0, early: 0, side: 0, other: 0, spins: 0, out: 0, retired: 0, empty: 0, leans: 0, dives: 0, diveGained: 0, diveCost: 0, gained: 0, cost: 0, touched: 0, touchGained: 0, broken: 0, stops: 0 };
+  const count = { overtakes: 0, leads: 0, lateOvertakes: 0, lateLeads: 0, easy: 0, early: 0, side: 0, other: 0, spins: 0, out: 0, retired: 0, empty: 0, leans: 0, dives: 0, diveGained: 0, diveCost: 0, gained: 0, cost: 0, touched: 0, touchGained: 0, broken: 0, stops: 0, modes: 0, modesMissed: 0, unserved: 0 };
+  const madeOn: number[] = [];
+  const modePlaces: [number, number, number][] = [];
+  const placeAt = race.cars.map(() => ({ before: 0, after: 0 }));
   // Twenty minutes is far longer than it takes.
   while (!race.finished && race.tick < TICKS * 60 * 20) {
     for (const car of race.cars) {
@@ -191,7 +210,19 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
       if (timed[car.idx]! > 1 && !dirty[car.idx] && !hurt[car.idx]) clean.push(car.lapTimes[timed[car.idx]! - 1]!);
       dirty[car.idx] = false;
     }
+    for (const car of race.cars) if (car.ext.series?.mode?.goes === false && car.ext.series.mode.left === 0) placeAt[car.idx]!.before = race.positionOf(car.idx) + 1;
     for (const e of step(race).events) {
+      if (e.type === 'attack-mode') {
+        count.modes++;
+        placeAt[e.cars[0]!]!.after = race.positionOf(e.cars[0]!) + 1;
+      }
+      if (e.type === 'attack-mode-missed') count.modesMissed++;
+      if (e.type === 'attack-mode-over') {
+        const { before, after } = placeAt[e.cars[0]!]!;
+        modePlaces.push([before, after, race.positionOf(e.cars[0]!) + 1]);
+      }
+      if (e.type === 'pit-boost' || e.type === 'car-swap') madeOn.push(e.value!);
+      if (e.type === 'penalty' && e.note === 'no stop') count.unserved++;
       if (e.type === 'lap' && e.value === 2) secondLap = e.t;
       if (UNCLEAN.has(e.type))
         for (const c of e.cars) {
@@ -281,6 +312,8 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
     minutes: race.cars[winner.car]!.finishTime / 60,
     ...count,
     lane,
+    madeOn,
+    modePlaces,
     clean,
     besideStart: start.beside,
     moved: start.moved,
@@ -319,6 +352,9 @@ function sideBySide(race: Race, [a, b]: number[]) {
 const extra = (result: CarResult) => result.extra as { energy: number; plan: string };
 
 const mean = (list: number[]) => list.reduce((sum, n) => sum + n, 0) / list.length;
+/** "3: 40%, 4: 60%". */
+const countBy = (list: number[]) =>
+  [...new Set(list)].sort((a, b) => a - b).map((n) => `${n}: ${share(list.map((one) => one === n)).toFixed(0)}%`).join(', ');
 const share = (list: boolean[]) => (100 * list.filter(Boolean).length) / list.length;
 
 function report(races: RaceNumbers[], compared: RaceNumbers[], flat: number) {
@@ -370,9 +406,21 @@ function report(races: RaceNumbers[], compared: RaceNumbers[], flat: number) {
     ['Nose-to-tail contacts', '', avg('other').toFixed(1), null],
     ['Spins', '', avg('spins').toFixed(1), null],
     ['Retired, all causes', '', avg('retired').toFixed(2), null],
+    ...(series.attackMode
+      ? ([
+          ['Attack Modes taken, and tries that missed the zone', '', `${mean(races.map((r) => r.modes)).toFixed(1)}, ${mean(races.map((r) => r.modesMissed)).toFixed(1)}`, null],
+          ['Place before the zone, after it, and when the power is gone', '', [0, 1, 2].map((k) => mean(races.flatMap((r) => r.modePlaces.map((places) => places[k]!))).toFixed(2)).join(', '), null],
+        ] as [string, string, string, null][])
+      : []),
+    ...(series.pitBoost || series.carSwap
+      ? ([
+          ['Compulsory stops, by lap', '', countBy(races.flatMap((r) => r.madeOn)), null],
+          ['Cars home without their stop', '', mean(races.map((r) => r.unserved)).toFixed(2), null],
+        ] as [string, string, string, null][])
+      : []),
     ['Race time', '8 to 10 min', `${avg('minutes').toFixed(1)} min`, null],
   ];
-  console.log(`\n${races.length} races of ${LAPS} laps at ${track.name}, ${street.id} ${street.version}\n`);
+  console.log(`\n${races.length} races of ${LAPS} laps at ${track.name}, ${street.id} ${street.version}${Object.keys(series).length ? `, with ${Object.keys(series).join(' and ')}` : ''}\n`);
   console.log('| Measure | Target | Result | |\n|---|---|---|---|');
   for (const [name, target, result, ok] of rows) console.log(`| ${name} | ${target} | ${result} | ${ok === null ? '' : ok ? 'yes' : '**no**'} |`);
 }

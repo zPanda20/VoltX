@@ -331,6 +331,8 @@ function mood(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>, lapsLeft: 
   const gap = ahead ? ahead.progress - car.progress : Infinity;
   car.ext.leading = gap === Infinity;
   if (car.ext.leading) return spare > numbers.most ? 1 : 1 - numbers.ease;
+  // After a compulsory stop the next car can be half a lap away: nobody spends the battery on that.
+  if (car.ext.series?.stop && gap > numbers.chaseTo) return 1;
   return gap > numbers.losing && spare > -numbers.chaseUnder ? 1 + numbers.chase : 1;
 }
 

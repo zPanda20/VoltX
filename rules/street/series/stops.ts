@@ -15,7 +15,7 @@ type C = Car<StreetCar>;
 
 export type StopKind = 'boost' | 'swap';
 export interface StopState {
-  /** At the end of which lap it means to come in (1 is the first). */
+  /** At the end of which lap it means to come in, or came in (1 is the first). */
   at: number;
   /** Laps done, counted in work, when it was made, or null before. */
   made: number | null;
@@ -58,7 +58,7 @@ export function wantsStop(race: R, car: C, told: 'box' | 'stay' | null, broken: 
   if (!stopDue(car)) return false;
   const { from, to, kind } = race.state.series!.stop!;
   const stop = car.ext.series!.stop!;
-  const lap = car.lap + 1;
+  const { lap } = car;
   if (lap < from) return false;
   // The last chance, or a battery that won't last another lap: whatever the team has said.
   if (lap >= to || (kind === 'swap' && car.ext.energy < needsForLap(race.state.energy!, car))) return true;
@@ -71,7 +71,7 @@ export function wantsStop(race: R, car: C, told: 'box' | 'stay' | null, broken: 
 /** It stays out this time round: the battery has to last a lap longer than it thought. */
 export function staysOut(race: R, car: C): void {
   const stop = car.ext.series?.stop;
-  if (stopDue(car) && stop && car.lap + 1 >= stop.at) stop.at = Math.min(race.state.series!.stop!.to, car.lap + 2);
+  if (stopDue(car) && stop && car.lap >= stop.at) stop.at = Math.min(race.state.series!.stop!.to, car.lap + 1);
 }
 
 /** Share of the battery that a lap takes at the very least. */
@@ -79,7 +79,8 @@ const needsForLap = ({ shares, lap, battery }: EnergyMap, car: C): number => ((s
 
 /** Into the pit lane, for whatever reason: within the window it makes its stop there too. */
 export function intoPits(race: R, car: C): void {
-  if (stopDue(car)) car.ext.series!.stop!.serves = car.lap + 1 >= race.state.series!.stop!.from;
+  // On some tracks the lap ends before the box: this is the lap it came in on.
+  if (stopDue(car) && car.lap >= race.state.series!.stop!.from) Object.assign(car.ext.series!.stop!, { at: car.lap, serves: true });
 }
 const serves = (car: C): boolean => car.ext.series?.stop?.serves === true;
 
@@ -105,7 +106,7 @@ export function served(race: R, car: C, work: number): void {
   else e.energy += pitBoost.gain;
   e.empty = false;
   Object.assign(e.series!.stop!, { made: work, serves: false });
-  race.event(kind === 'swap' ? 'car-swap' : 'pit-boost', [car.idx], car.lap);
+  race.event(kind === 'swap' ? 'car-swap' : 'pit-boost', [car.idx], e.series!.stop!.at);
 }
 
 /** At the flag: the stop was not made. */

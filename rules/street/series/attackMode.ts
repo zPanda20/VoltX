@@ -20,6 +20,8 @@ export interface ModeZone {
   from: number;
   to: number;
   side: number;
+  /** How far from the middle of the road, to that side (m). */
+  d: number;
   /** The speed through it (m/s). */
   speed: number;
 }
@@ -31,7 +33,7 @@ export interface ModeUse {
   used: number;
   /** For each use: from how far into the race the driver means to take it, as a share of the distance. */
   plan: number[];
-  /** The live call: take it the next time round, don't, or null for the driver's own plan. */
+  /** The live call: take it the next time round, wait (until its last chance), or null for the driver's own plan. */
   told: 'take' | 'wait' | null;
   /** On its way through the zone. */
   goes: boolean;
@@ -41,7 +43,8 @@ export interface ModeUse {
 
 /**
  * The zone of this track: `attackZone` in the track's data (metres along the lap), or else the slow corner with the longest run
- * after it to use the power on. Never beside the pit lane's ways in and out, where cars line up. Null when no corner will do.
+ * after it to use the power on. Never beside the pit lane's ways in and out, where cars line up,
+ * and never right after another corner: there is no room to move over. Null when no corner will do.
  */
 export function findZone(race: R): ModeZone | null {
   const { main } = race.cars[0]!.lines.lines;
@@ -60,13 +63,13 @@ export function findZone(race: R): ModeZone | null {
     const off = path.halfAt(apex) - EDGE + dir * d[i]!;
     if (given === undefined) {
       const beside = pit && after(pit.out.mainS - numbers.clearOfPits, apex) < after(pit.out.mainS - numbers.clearOfPits, pit.in.mainS + numbers.clearOfPits);
-      if (speed > numbers.slowest || off < numbers.offLine || beside) continue;
+      if (speed > numbers.slowest || off < numbers.offLine || beside || corners.some((other) => other.apex !== apex && after(other.apex, apex) < numbers.clearBefore)) continue;
     }
     const run = Math.min(...zones.map(({ brake }) => after(apex, brake)));
     const now = given === undefined ? run : length - Math.min(after(given, apex), after(apex, given));
     if (now <= score) continue;
     score = now;
-    best = { from: (apex - numbers.before + length) % length, to: (apex + numbers.after) % length, side: -dir, speed: speed * (1 - numbers.loses) };
+    best = { from: (apex - numbers.before + length) % length, to: (apex + numbers.after) % length, side: -dir, d: Math.min(path.halfAt(apex) - EDGE - 0.2, numbers.offLine - dir * d[i]!), speed: speed * (1 - numbers.loses) };
   }
   return best;
 }
@@ -92,16 +95,17 @@ function toZone(race: R, car: C, { from }: ModeZone): number {
 
 /** Does it go for the zone this time round? Asked once a lap. */
 function wants(race: R, car: C, mode: ModeUse): boolean {
-  if (mode.used >= numbers.uses || mode.left > 0 || mode.told === 'wait') return false;
+  if (mode.used >= numbers.uses || mode.left > 0) return false;
   if (mode.told === 'take') return true;
   const { laps } = race.setup;
-  // The laps on which it still can: one for each use that is left, with this one.
-  if (laps - 1 - car.lap < numbers.uses - mode.used) return true;
-  if ((car.lap + 1) / laps < mode.plan[mode.used]!) return false;
+  // The laps on which it still can, whatever the team says: one for each use that is left. On the last lap there is no time to use it up.
+  if (laps - car.lap <= numbers.uses - mode.used) return true;
+  if (mode.told === 'wait') return false;
+  const over = car.progress / (laps * race.lapLength) - mode.plan[mode.used]!;
+  if (over < 0) return false;
   // Its lap has come. With a car right behind, going wide gives the place away, so a driver waits a lap for a gap, but not for ever.
-  const late = (car.lap + 1) / laps - mode.plan[mode.used]! > numbers.waits / laps;
   const gap = Math.min(...race.cars.filter((o) => o !== car && o.path === 'main' && race.racing(o) && o.progress < car.progress).map((o) => car.progress - o.progress));
-  return late || gap > numbers.gapBehind * car.v;
+  return over > numbers.waits / laps || gap > numbers.gapBehind * car.v;
 }
 
 /** Once a step: who goes for it, who has got it, and whose power has run out. */
@@ -127,7 +131,7 @@ export function modes(race: R): void {
     // Through the middle of the zone it has to be well out, or it has missed it: another car may be in the way.
     if (ahead < race.lapLength / 2) continue;
     mode.goes = false;
-    if (zone.side * car.d < race.pathOf(car).halfAt(car.s) - EDGE - numbers.wide) {
+    if (zone.side * car.d < zone.d - numbers.wide) {
       race.event('attack-mode-missed', [car.idx], car.lap);
       continue;
     }
@@ -138,17 +142,26 @@ export function modes(race: R): void {
   }
 }
 
-/** In `drive`: out to the zone and through it, slower than on the line. */
-export function throughZone(race: R, car: C, target: DriveTarget): void {
+/** Is it on the way over to the zone, or in it? Then it does nothing else. */
+export function crossing(race: R, car: C): boolean {
   const mode = car.ext.series?.mode;
   const zone = race.state.series?.zone;
-  if (!mode || !zone || car.path !== 'main') return;
+  if (!mode || !zone || car.path !== 'main') return false;
   const ahead = toZone(race, car, zone);
-  const inside = ahead > race.lapLength - numbers.after;
-  if (!mode.goes && !(inside && mode.asked === car.lap && mode.left > numbers.seconds - 3)) return;
-  if (ahead > numbers.movesOver && !inside) return;
+  // Past the middle it has its power already, and stays out to the end of the zone.
+  return mode.goes ? ahead <= numbers.movesOver : ahead > race.lapLength - numbers.after && mode.asked === car.lap && mode.left > numbers.seconds - 3;
+}
+
+/** In `drive`: out to the zone and through it, slower than on the line. */
+export function throughZone(race: R, car: C, target: DriveTarget): void {
+  if (!crossing(race, car)) return;
+  const zone = race.state.series!.zone!;
+  const ahead = toZone(race, car, zone);
+  const inside = ahead > race.lapLength / 2;
   target.follow = false;
-  target.d = zone.side * (race.pathOf(car).halfAt(car.s) - EDGE - 0.2);
+  // It has given up on passing and on covering a side.
+  Object.assign(car, { passSide: 0, passTarget: -1, defendTimer: 0 });
+  target.d = zone.side * Math.min(race.pathOf(car).halfAt(car.s) - EDGE, zone.d);
   target.v = Math.min(target.v, inside || ahead < numbers.before ? zone.speed : Math.max(zone.speed, race.brakingSpeed(car, ahead - numbers.before, zone.speed)));
 }
 

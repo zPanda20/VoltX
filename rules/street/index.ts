@@ -14,7 +14,7 @@ import { contact, packParts, partsSlow, slowed, whole, type Parts } from './dama
 import { leanings, leanInto, type Leaning } from './lean.ts';
 import { aggressionOf, AGGRESSIONS, callSwap, comesBy, divedOn, dives, inTruce, lunges, makesWay, swaps, type Dive, type Swap } from './orders.ts';
 import { driveInPit, pitLoss, stops, wantsRepair } from './pits.ts';
-import { throughZone, callMode, extraPower } from './series/attackMode.ts';
+import { callMode, crossing, extraPower, throughZone } from './series/attackMode.ts';
 import { series, startSeries, switchesOf, type SeriesCar, type SeriesRace } from './series/index.ts';
 import { intoPits, unserved } from './series/stops.ts';
 import { scrubbed, slideAlong, slides, type Sliding } from './slides.ts';
@@ -92,8 +92,11 @@ export interface StreetRace {
 /** What a driver must have over its plan to go for a pass: little in the finale, when everyone races with what is left. */
 const needs = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): number => (!inFinale(race, car) ? config.energy.passSpare : car.ext.owes ? config.energy.owesSpare : config.energy.finaleSpare);
 
-/** Is it out to attack whatever the plan says? Until the finale: from there only the energy that is left counts. */
-const told = (car: Car<StreetCar>): boolean => attacksOn(car);
+/**
+ * Is it out to attack whatever the plan says? Until the finale: from there only the energy that is left counts. In Attack Mode
+ * a driver goes for places too, unless the battery is far behind the plan, or behind it at all near the end: that is what the extra power is for.
+ */
+const told = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): boolean => attacksOn(car) || (extraPower(car) > 0 && car.ext.call !== 'save' && car.ext.spare > (inFinale(race, car) ? 0 : -config.series.attackMode.dares));
 
 /**
  * Would it go for the car ahead here? Off the grid everyone does: nobody has saved anything yet, and places are there to
@@ -105,14 +108,14 @@ const attacks = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): boolea
   comesBy(race, car) ||
   (car.ext.dive !== null && car.ext.dive.car === car.ext.behind) ||
   (!inTruce(race, car, race.cars[car.ext.behind]) &&
-    toPassing(race, car) <= config.energy.passFrom && (told(car) || ((car.ext.call !== 'save' || inFinale(race, car)) && car.ext.spare > needs(race, car))));
+    toPassing(race, car) <= config.energy.passFrom && (told(race, car) || ((car.ext.call !== 'save' || inFinale(race, car)) && car.ext.spare > needs(race, car))));
 
 /**
  * The share of its lift an attacker keeps: the more it has over its plan, the longer it stays on the power while the
  * other rolls, down to `passLift`. With nothing in hand it passes with the tow alone. In the finale it may end `finaleUnder` short.
  */
 const spends = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): number =>
-  told(car) || car.ext.dive || comesBy(race, car) ? config.energy.passLift : Math.max(config.energy.passLift, Math.min(1, 1 - (car.ext.spare + (inFinale(race, car) ? config.energy.finaleUnder : 0)) / config.energy.spendAll));
+  told(race, car) || car.ext.dive || comesBy(race, car) ? config.energy.passLift : Math.max(config.energy.passLift, Math.min(1, 1 - (car.ext.spare + (inFinale(race, car) ? config.energy.finaleUnder : 0)) / config.energy.spendAll));
 
 /**
  * Does it let a car that has pulled out beside it go? Fighting for a place costs both of them energy, so when the other
@@ -120,7 +123,7 @@ const spends = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): number 
  * by, and lets nobody by.
  */
 const yields = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): boolean => {
-  if (told(car)) return false;
+  if (told(race, car)) return false;
   const { yieldFrom, yieldBeside, yieldSpare } = config.energy;
   for (const other of race.cars) {
     // The car that has pulled out for it, or the one it is racing side by side.
@@ -129,7 +132,7 @@ const yields = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): boolean
     const gap = car.progress - other.progress;
     if (gap < -config.vehicle.length - 1) continue;
     // An attacker is let by as it closes in; anyone else only once it is alongside, or the whole train behind pays for it.
-    if (told(other) ? gap < yieldFrom : gap < yieldBeside && other.ext.spare > car.ext.spare + yieldSpare) return true;
+    if (told(race, other) ? gap < yieldFrom : gap < yieldBeside && other.ext.spare > car.ext.spare + yieldSpare) return true;
   }
   return false;
 };
@@ -284,6 +287,7 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
   mayPass: (race, car, other) =>
     // Running wide, a driver has other things to do.
     (car.ext.slide?.edgeFrom ?? null) === null &&
+    !crossing(race, car) &&
     (other.state !== 'drive' || other.ext.empty || slowed(other) > slowed(car) + config.damage.lame || attacks(race, car)),
   channelValues: (_race, car) => [car.ext.energy, packParts(car.ext.parts), CALLS.indexOf(car.ext.call), doing(car)],
   result: (_race, car) => ({ energy: car.ext.energy, plan: car.ext.plan, call: car.ext.call, parts: car.ext.parts, stops: car.ext.stops }),
