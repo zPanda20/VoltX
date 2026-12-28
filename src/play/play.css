@@ -153,8 +153,14 @@ body.playing #map { bottom: 50px; }
   #pit-wall p.note:empty, #pit-wall :is(.near, kbd) { display: none; }
   body.playing #caption { left: 282px; translate: 0 0; max-width: calc(100vw - 646px); height: auto; flex-direction: column; font-size: 0.82rem; }
   body.playing #caption :is(b, span) { height: auto; padding: 4px 8px; white-space: normal; }
+  body.playing #lights { left: 282px; translate: 0 0; }
+  /* Below the forecast, which has two lines at most, or four on the narrowest. */
+  body.playing:has(.forecast:not(:empty)) :is(#caption, #lights) { top: 52px; }
   body.playing :is(#map, #card) { display: none; }
   body.playing #credits { left: 282px; right: auto; bottom: 50px; width: auto; max-width: 24vw; text-align: left; }
+}
+@media (max-height: 500px) and (min-width: 701px) and (max-width: 800px) {
+  body.playing:has(.forecast:not(:empty)) :is(#caption, #lights) { top: 84px; }
 }
 /* Between a phone and a laptop there is no room for a caption beside the pit wall. */
 @media (min-width: 701px) and (max-width: 1100px) and (min-height: 501px) {
