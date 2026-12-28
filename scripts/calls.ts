@@ -30,7 +30,7 @@ const from = Number(option('--from', '1'));
 /** Places on the grid, from 0. All of them follow the recipe in the same race. */
 const cars = option('--cars', '4,10,16').split(',').map(Number);
 const recipes = option('--recipes', 'hold attack,save@3 attack,save@4 attack,hold@4 save,attack@6 save attack').split(' ');
-const { laps } = config.race;
+const laps = Number(option('--laps', String(config.race.laps)));
 
 interface Job {
   recipe: string;
@@ -49,8 +49,8 @@ function follow(ctx: RaceContext, { recipe, seed }: Job): Followed[] {
   const race: Race<StreetCar, StreetRace> = createRace(ctx, standInSetup(seed, laps), { frames: 'none' });
   const script = recipe.split(',').map((part) => part.split('@')).map(([call, lap]) => ({ call: call!, lap: Number(lap ?? 1) }));
   const followed = cars.map((idx) => ({ idx, todo: [...script], seen: { place: 0, places: [], left: 0, emptyAt: null } as Followed }));
-  // Twenty minutes is far longer than it takes.
-  while (!race.finished && race.tick < 60 * 60 * 20) {
+  // Three minutes a lap is far longer than it takes.
+  while (!race.finished && race.tick < 60 * 180 * (laps + 2)) {
     const due = race.t < race.startTime ? [] : followed.filter(({ idx, todo }) => todo[0] && race.cars[idx]!.progress >= (todo[0].lap - 1) * race.lapLength);
     step(race, due.map(({ idx, todo }) => ({ car: idx, type: 'energy', value: todo.shift()!.call })));
     for (const { idx, seen } of followed) {

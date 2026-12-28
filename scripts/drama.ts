@@ -3,6 +3,7 @@
  *
  *   npm run drama                  200 races on Monaco
  *   npm run drama -- --races 24    a quick look
+ *   npm run drama -- --quick       without the races that show what a lean is worth without its push
  *   npm run drama -- --laps 4      a shorter race
  *   npm run drama -- --track tempelhof-clockwise
  *   npm run drama -- --from 1001   other seeds than 1 to 200
@@ -31,6 +32,8 @@ const TRACKS = { monaco, bern, tempelhof, 'tempelhof-clockwise': tempelhofClockw
 /** Luke chose 8 laps (2026-12-26): about 13.6 minutes at Monaco. */
 const LAPS = option<number>('--laps', config.race.laps);
 const TICKS = 60;
+/** Seconds after which a race is given up (s): three minutes a lap is far longer than it takes. */
+const LONGEST = 180 * (LAPS + 2);
 const LOOK = 6;
 /** Braking that starts this close to where a car on its own would brake is for the corner (m). Further back it is for a queue. */
 const NEAR = 50;
@@ -228,8 +231,7 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
   const placeAt = race.cars.map(() => ({ before: 0, after: 0 }));
   const waters: number[] = [];
   let [yellows, slow] = [0, 0];
-  // Twenty minutes is far longer than it takes.
-  while (!race.finished && race.tick < TICKS * 60 * 20) {
+  while (!race.finished && race.tick < TICKS * LONGEST) {
     for (const car of race.cars) {
       if (car.lapTimes.length === timed[car.idx]) continue;
       timed[car.idx] = car.lapTimes.length;
@@ -497,7 +499,7 @@ if (process.send) {
   const from = option<number>('--from', 1);
   const compared: RaceNumbers[] = [];
   const jobs: Job[] = Array.from({ length: total }, (_, i) => ({ seed: from + i, push: true }));
-  jobs.push(...jobs.filter((_, i) => i % COMPARE === 0).map(({ seed }) => ({ seed, push: false })));
+  if (!process.argv.includes('--quick')) jobs.push(...jobs.filter((_, i) => i % COMPARE === 0).map(({ seed }) => ({ seed, push: false })));
   let next = 0;
   await Promise.all(
     Array.from({ length: Math.min(jobs.length, availableParallelism()) }, () =>
