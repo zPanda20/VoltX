@@ -98,7 +98,7 @@ async function start(loading: HTMLElement, note: HTMLElement) {
   const captionBox = el(body, 'div', 'caption');
   const cardBox = el(body, 'div', 'card');
   const mapBox = el(body, 'div', 'map');
-  const controls = el(body, 'div', 'controls', `<button id="pause" title="Pause (space)">Pause</button><span class="sep"></span>${SPEEDS.map((s) => `<button data-speed="${s}" title="Speed (${s})">${s}×</button>`).join('')}<span class="sep"></span><button id="skip" title="Go straight to the result">Skip</button><span class="sep"></span><button id="director" title="Let the director choose the pictures (Esc)">Director</button><span class="sep"></span><select id="track" aria-label="Track"></select><button id="menu" title="Pick a team or just watch">Teams</button><button id="full" title="Full screen">Full screen</button>`);
+  const controls = el(body, 'div', 'controls', `<button id="pause" title="Pause (space)">Pause</button><span class="sep"></span>${SPEEDS.map((s) => `<button data-speed="${s}" title="Speed (${s})">${s}×</button>`).join('')}<span class="sep"></span><button id="skip" title="Go straight to the result">Skip</button><span class="sep"></span><button id="director" title="Let the director choose the pictures (Esc)">Director</button><span class="sep"></span><select id="track" aria-label="Track"></select><button id="menu" title="A new race: watch or run a team, and the rules">Setup</button><button id="full" title="Full screen">Full screen</button>`);
   const pitWallBox = el(body, 'div', 'pit-wall');
   const resultsBox = el(body, 'div', 'results');
   resultsBox.hidden = true;
