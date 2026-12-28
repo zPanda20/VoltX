@@ -8,11 +8,12 @@ import { outfit } from '../../liveries/outfit.ts';
 import type { Scene } from '../../tracks/scenery/monaco.ts';
 import type { Chassis } from '../../assets/cars/cars.ts';
 import { loadChassis, loadPieces } from '../../shared/cars.ts';
-import { unpackParts } from '../../shared/street.ts';
+import { unpackParts, type ModeZone } from '../../shared/street.ts';
 import { TRACKS, type TrackId } from '../../shared/tracks.ts';
 import { DAMP_FROM, flagAt, weatherAt } from './conditions.ts';
 import { SafetyCarView } from './safetyCar.ts';
 import { Weather } from './weather.ts';
+import { paintZone } from './zone.ts';
 
 /**
  * What the director looks for besides the engine's own moments: the things only these rules have.
@@ -167,6 +168,11 @@ export class Picture {
     this.weather.update(sky?.rain ?? 0, sky?.water ?? 0, passed, cut);
     if (draw) stage.renderer.render(stage.scene, stage.camera);
     return next;
+  }
+
+  /** Paint the Attack Mode zone on the road. */
+  markZone(zone: ModeZone): void {
+    this.stage.scene.add(paintZone(this.world.track, zone));
   }
 
   /** Playback jumped: no gliding there, and no smoke from before. */

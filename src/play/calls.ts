@@ -1,6 +1,7 @@
 /** The live calls for one of the player's cars: what has been ordered, and what the race made of it. No page, so the tests can read it. */
-import type { Command, RaceEvent } from 'race-manager-3d-engine';
-import type { Aggression, EnergyCall } from '../../shared/street.ts';
+import type { Car, Command, Race, RaceEvent } from 'race-manager-3d-engine';
+import type { StreetCar, StreetRace } from '../../rules/street/index.ts';
+import { forecast, needsForLap, type Aggression, type BatteryNow, type EnergyCall, type StopPlan } from '../../shared/street.ts';
 
 /** Race seconds a word about what came of a call stays up. */
 const NOTE = 4;
@@ -11,6 +12,10 @@ export class CarCalls {
   box: 'in' | 'stay' | null = null;
   /** It has been told to let its teammate past. */
   swapping = false;
+  /** Told to take Attack Mode the next time round. */
+  mode = false;
+  /** The plan to stay out has made room for the compulsory stop. */
+  private lifted = false;
   /** What was sent and has not been answered yet. A call that is not refused in the next step has been taken. */
   private readonly sent = new Map<Command, { at: number; undo: () => void }>();
   private note = '';
@@ -59,6 +64,21 @@ export class CarCalls {
     this.order('box', this.box === null ? null : this.box === 'in', now, () => Object.assign(this, { box: was, staysOut }));
   }
 
+  /** Attack Mode the next time round, or leave it to the plan again. */
+  toggleMode(now: number): void {
+    this.mode = !this.mode;
+    this.noteUntil = -1;
+    this.order('attack-mode', this.mode ? true : null, now, () => (this.mode = false));
+  }
+
+  /** The compulsory stop is due by the plan. A plan to stay out with damage doesn't mean that one. */
+  stopDue(now: number): void {
+    if (!this.staysOut || this.box !== 'stay' || this.lifted) return;
+    this.lifted = true;
+    this.box = null;
+    this.order('box', null, now, () => {});
+  }
+
   /** Let the teammate past, or call that off. */
   toggleSwap(now: number): void {
     this.swapping = !this.swapping;
@@ -71,6 +91,8 @@ export class CarCalls {
   happened(event: RaceEvent, now: number): void {
     if (event.cars[0] !== this.car) return;
     if (event.type === 'pit-out') this.stopped(now);
+    else if (event.type === 'attack-mode') this.mode = false;
+    else if (event.type === 'attack-mode-missed') this.say(`Missed the zone${this.mode ? ', tries again' : ''}`, now);
     else if (event.type === 'swap') this.swapping = true;
     else if (event.type === 'swap-over') {
       this.swapping = false;
@@ -102,13 +124,14 @@ export class CarCalls {
   /** It has left the pits: that order is done, and the plan holds again. */
   stopped(now: number): void {
     this.box = null;
+    this.lifted = false;
     if (this.staysOut) this.setBox('stay', now);
   }
 
   /** A word about the last call, or ''. */
   words(now: number): string {
     if (now <= this.noteUntil) return this.note;
-    return this.swapping ? 'Letting the teammate past' : '';
+    return this.swapping ? 'Letting the teammate past' : this.mode ? 'Attack Mode next time round' : '';
   }
 
   private say(note: string, now: number): void {
@@ -123,25 +146,52 @@ export class CarCalls {
   }
 }
 
+/**
+ * A driver told to go round once more saves harder than the forecast has it: at the way into the pits there is this much more
+ * in the battery, and a bit for each lap from here to there. Measured in races at Monaco, Tempelhof and Bern.
+ */
+const SAVES = { always: 0.015, aLap: 0.028 };
+/** Closer than this (share of the battery) it could go either way. */
+const UNSURE = 0.01;
+/**
+ * Before a change of cars: does the battery last if the car goes round once more? When it doesn't, the rules bring the car in,
+ * whatever the team says. Null when it is too close to tell.
+ */
+export function lastsLonger(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>, call: EnergyCall, now: BatteryNow, stop: StopPlan): boolean | null {
+  // Told to go on, it saves for one more lap from now.
+  const longer = forecast(race.state.energy!, car.ext.plan, race.setup.laps, call, now, { ...stop, at: Math.max(stop.at, car.lap + 1) });
+  const toPits = Math.max(0, car.lap - 1 + stop.out - now.work);
+  const left = now.energy - (longer.laps[car.lap - 1]! * toPits) / Math.max(toPits, car.lap - now.work);
+  const over = left + SAVES.always + SAVES.aLap * toPits - needsForLap(race, car);
+  return Math.abs(over) < UNSURE ? null : over > 0;
+}
+
 const MARKS = 20;
 
 /** What each lap has taken from a car's battery. */
 export class BatteryUse {
   /** Battery left as the car passed each twentieth of a lap. */
   private readonly marks: number[] = [];
+  /** What stops have put in: the marks count on without it. */
+  private given = 0;
+  private last = 1;
 
   /**
    * @param energy share of the battery left
    * @param laps driven so far
    */
   update(energy: number, laps: number): void {
+    // Braking wins back a little. This much at once is a charge, or another car.
+    if (energy > this.last + 0.03) this.given += energy - this.last;
+    this.last = energy;
     const at = Math.floor(laps * MARKS);
-    if (at >= 0) this.marks[at] ??= energy;
+    if (at >= 0) this.marks[at] ??= energy - this.given;
   }
 
   /** What this lap has taken so far, with `energy` left now. */
   since(lap: number, energy: number): number {
-    return Math.max(0, (this.marks[lap * MARKS] ?? energy) - energy);
+    const left = energy - this.given;
+    return Math.max(0, (this.marks[lap * MARKS] ?? left) - left);
   }
 
   /** What this lap took, from 0, or null if it was not seen whole. */

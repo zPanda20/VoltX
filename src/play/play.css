@@ -17,6 +17,7 @@ body.race { --mine: #e9ff5a; }
 #start .options { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; padding: 0 20px 12px; }
 #start select { height: 34px; margin-left: 6px; padding: 0 8px; border: 0; background: var(--panel-2); color: #fff; }
 #start input { width: 17px; height: 17px; vertical-align: -3px; accent-color: var(--volt); }
+#start .rules { flex-basis: 100%; min-height: 1.3em; margin: 0; color: var(--dim); font-size: 0.88rem; }
 #start .teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 8px; }
 #start .teams button { position: relative; display: grid; gap: 4px; justify-items: start; padding: 10px 12px 10px 20px; border: 0; background: var(--panel-2); color: #fff; text-align: left; cursor: pointer; }
 #start .teams .bar { position: absolute; left: 0; top: 0; width: 7px; height: 100%; }
@@ -56,6 +57,11 @@ body.race { --mine: #e9ff5a; }
 #plan .chart .strip i { height: 18px; overflow: hidden; text-align: center; font-style: normal; font-size: 0.76rem; line-height: 18px; font-weight: 700; color: #0b0f16; }
 #plan .chart .foot { display: flex; gap: 2px; }
 #plan .chart .foot span { flex: 1; min-width: 0; text-align: center; }
+/* What else happens on a lap: the stop, and Attack Mode. */
+#plan .chart .marks { align-items: center; min-height: 18px; }
+#plan .marks b, #pit-wall .ahead b { display: block; font-size: 0.7rem; line-height: 16px; font-weight: 700; text-align: center; background: #fff; color: #0b0f16; }
+#plan .marks b + b { margin-top: 2px; }
+#plan .marks .on-mode, #pit-wall .ahead b.on-mode { background: var(--mode); }
 #plan label > span { flex: 1; }
 #plan label .strip { margin-top: 5px; }
 
@@ -96,6 +102,15 @@ body.race { --mine: #e9ff5a; }
 #pit-wall .ahead .now { box-shadow: 0 2px 0 #fff; }
 #pit-wall .ahead .now i { opacity: 0.75; }
 #pit-wall .ahead em { position: absolute; left: 0; right: 0; height: 0; border-top: 2px solid #fff; }
+/* Marks on the small chart: planned ones are outlined, what has happened is solid. */
+#pit-wall .ahead:has(b) { height: 44px; }
+#pit-wall .ahead b { position: absolute; left: 0; right: 0; top: 0; font-size: 0.62rem; line-height: 11px; }
+#pit-wall .ahead b + b { top: 12px; }
+#pit-wall .ahead b:not(.done) { background: rgb(9, 13, 22); box-shadow: inset 0 0 0 1px #fff; color: #fff; }
+#pit-wall .ahead b.on-mode:not(.done) { background: rgb(9, 13, 22); box-shadow: inset 0 0 0 1px var(--mode); }
+#pit-wall .power { padding: 0 6px 4px; }
+#pit-wall .power button { width: 100%; height: 28px; font-size: 0.86rem; font-weight: 600; box-shadow: inset 3px 0 0 var(--mode); }
+#pit-wall .power button[aria-pressed='true'], #pit-wall .power button.on { background: var(--mode); color: #0b0f16; opacity: 1; }
 #pit-wall :is(.orders, .temper) button { height: 28px; font-weight: 500; }
 #pit-wall button:not(:disabled):hover { filter: brightness(1.25); }
 #pit-wall button:disabled { opacity: 0.4; cursor: default; }
@@ -124,6 +139,7 @@ body.playing #map { bottom: 50px; }
   #pit-wall :is(.energy, .orders, .temper) { padding: 4px 4px 0; gap: 2px; }
   #pit-wall :is(.energy, .orders, .temper) button { height: 34px; padding: 0 1px; font-size: 0.74rem; white-space: normal; line-height: 1.05; }
   #plan .chart .strip i { font-size: 0.6rem; letter-spacing: -0.03em; }
+  #plan .marks b { font-size: 0.55rem; letter-spacing: -0.04em; }
   body.race.playing { --clear: 372px; --most: 8; }
   body.playing #card { display: none; }
   /* Two lines, always: the panel must not jump as the words grow. */
@@ -142,15 +158,26 @@ body.playing #map { bottom: 50px; }
   #pit-wall .forecast { position: absolute; top: 0; right: calc(100% + 6px); width: max-content; max-width: calc(100vw - 668px); white-space: normal; }
   #pit-wall section { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #pit-wall section > :is(p, .who, .ahead) { grid-column: 1 / -1; }
-  #pit-wall .who { height: 26px; margin-bottom: 1px; }
+  #pit-wall .who { height: 24px; margin-bottom: 1px; }
   /* What the driver is doing stands beside the last row. */
   #pit-wall section > .note { grid-column: 2; align-self: center; white-space: normal; }
-  #pit-wall .ahead { height: 18px; }
-  #pit-wall :is(.energy, .orders, .temper) { padding: 2px 1px 3px; gap: 2px; }
-  #pit-wall :is(.energy, .orders, .temper) button { height: 34px; padding: 0 1px; font-size: 0.74rem; white-space: normal; line-height: 1.05; }
+  #pit-wall .ahead { height: 18px; margin-top: 1px; }
+  #pit-wall :is(.energy, .orders, .temper) { padding: 1px 1px 2px; gap: 2px; }
+  #pit-wall :is(.energy, .orders, .temper) button { height: 31px; padding: 0 1px; font-size: 0.74rem; white-space: normal; line-height: 1.05; }
   #pit-wall p { font-size: 0.74rem; }
   #pit-wall p.note { padding-bottom: 2px; }
   #pit-wall p.note:empty, #pit-wall :is(.near, kbd) { display: none; }
+  /* Low marks, and with Attack Mode its button takes the note's place: the note goes beside the battery. */
+  #pit-wall .ahead:has(b) { height: 26px; }
+  #pit-wall .ahead b { line-height: 9px; font-size: 0.55rem; }
+  #pit-wall .ahead b + b { top: 10px; }
+  #pit-wall .power { padding: 1px 6px 2px 1px; }
+  #pit-wall .power button { height: 31px; font-size: 0.74rem; }
+  #pit-wall section:has(.power) > .battery { grid-column: 1; grid-row: 3; }
+  #pit-wall section:has(.power) > .tires { grid-column: 1; grid-row: 3; margin-top: 0; }
+  #pit-wall section:has(.power) > .note { grid-column: 2; grid-row: 3; white-space: nowrap; text-align: right; padding-bottom: 0; }
+  /* Its place stays, or the buttons would jump up beside the battery whenever there is nothing to say. */
+  #pit-wall section:has(.power) > .note:empty { display: block; }
   body.playing #caption { left: 282px; translate: 0 0; max-width: calc(100vw - 646px); height: auto; flex-direction: column; font-size: 0.82rem; }
   body.playing #caption :is(b, span) { height: auto; padding: 4px 8px; white-space: normal; }
   body.playing #lights { left: 282px; translate: 0 0; }
@@ -165,4 +192,10 @@ body.playing #map { bottom: 50px; }
 /* Between a phone and a laptop there is no room for a caption beside the pit wall. */
 @media (min-width: 701px) and (max-width: 1100px) and (min-height: 501px) {
   body.playing #caption { top: auto; bottom: 130px; }
+}
+
+/* A phone held sideways: the choices take the whole height, so everything scrolls together. */
+@media (max-height: 500px) {
+  #start .sheet { overflow: auto; }
+  #start .scroll { overflow: visible; }
 }

@@ -12,6 +12,7 @@ body.race {
   --warn: #ffc63a;
   --best: #c58bff;
   --hot: #ff8a2a;
+  --mode: #b45cff;
   --row: 24px;
   /* Room the tower leaves under itself. */
   --clear: 8px;
@@ -33,6 +34,8 @@ body.race [hidden] { display: none !important; }
 .cell.coast i { background: var(--good); }
 .cell.attack { border-color: var(--hot); }
 .cell.attack i { background: var(--hot); }
+.cell.mode { border-color: var(--mode); box-shadow: 0 0 5px var(--mode); }
+.cell.mode i { background: var(--mode); }
 
 /* Header and timing tower: one column, top left. */
 #timing { position: absolute; left: 16px; top: 14px; width: 286px; }
@@ -85,6 +88,8 @@ body.race [hidden] { display: none !important; }
 #tower li.onair .cell.coast i { background: #12a150; }
 #tower li.onair .cell.attack { border-color: #d9620a; }
 #tower li.onair .cell.attack i { background: #f07416; }
+#tower li.onair .cell.mode { border-color: #8a2be2; }
+#tower li.onair .cell.mode i { background: #8a2be2; }
 #tower li.onair .moved { color: #0a7d3e; }
 #tower li.onair .moved.lost { color: #c22121; }
 #tower li.onair .gap.pit { color: #8a5a00; }
@@ -138,6 +143,7 @@ body.race [hidden] { display: none !important; }
 #map .road { stroke: #fff; }
 #map .branch { stroke: rgba(255, 255, 255, 0.55); }
 #map .line { stroke: var(--volt); }
+#map .zone { fill: var(--mode); }
 #map .ring { fill: none; }
 #map .onair .ring { fill: #0b0f16; stroke: #fff; stroke-width: 2px; vector-effect: non-scaling-stroke; }
 #map .out { opacity: 0.3; }

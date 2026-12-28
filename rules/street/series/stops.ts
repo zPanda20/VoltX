@@ -102,7 +102,7 @@ export function staysOut(race: R, car: C): void {
  * What has to be in the battery to go round once more, as a share of it: what a lap takes at the very least. To a lap that is
  * further than a battery reaches with all the saving there is, it takes `enough` times that.
  */
-function needsForLap(race: R, car: C): number {
+export function needsForLap(race: R, car: C): number {
   const { shares, lap, battery } = race.state.energy!;
   const least = (shares.at(-1)! * lap) / battery;
   return least * car.ext.uses * ((car.lap + outOf(race)) * least > 1 ? carSwap.enough : 1);

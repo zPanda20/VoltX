@@ -1,13 +1,14 @@
 /** The small track map: every car as a dot in its team's colours. */
 import { FLAG, sampleCar, type CarSample, type Entry, type TimelineView, type Track, type TrackPath } from 'race-manager-3d-engine';
 import { makeOf } from '../../../data/makes.ts';
+import type { ModeZone } from '../../../shared/street.ts';
 import { esc, setClass } from './dom.ts';
 
 export class TrackMap {
   private readonly dots: SVGGElement[];
   private readonly sample = {} as CarSample;
 
-  constructor(host: HTMLElement, track: Track, entries: readonly Entry[]) {
+  constructor(host: HTMLElement, track: Track, entries: readonly Entry[], zone: ModeZone | null = null) {
     const [x0, z0, x1, z1] = track.bounds();
     // Lying down, whichever way the circuit is longer.
     const turned = z1 - z0 > x1 - x0;
@@ -23,6 +24,8 @@ export class TrackMap {
     const main = track.paths.main;
     const branches = Object.entries(track.paths).filter(([id]) => id !== 'main');
     const road = size / 44;
+    // Longer than it is, or it would not show.
+    const [zx, zz] = zone ? main.pointAt((zone.from + zone.to) / 2) : [0, 0];
     const [ax, az] = main.pointAt(0, -main.width);
     const [bx, bz] = main.pointAt(0, main.width);
     // Last on the grid first, so the front runners are drawn on top.
@@ -40,6 +43,7 @@ export class TrackMap {
         ${branches.map(([, path]) => `<path class="branch" d="${line(path)}" stroke-width="${road * 0.55}"/>`).join('')}
         <path class="road" d="${line(main)}" stroke-width="${road}"/>
         <path class="line" d="M${ax} ${az}L${bx} ${bz}" stroke-width="${road * 0.8}"/>
+        ${zone ? `<circle class="zone" cx="${zx}" cy="${zz}" r="${road * 0.9}"/>` : ''}
       </g><g class="dots">${dots}</g></g></svg>`;
     this.dots = entries.map((_, i) => host.querySelector<SVGGElement>(`[data-car="${i}"]`)!);
   }

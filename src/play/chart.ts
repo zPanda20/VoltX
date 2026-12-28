@@ -18,7 +18,8 @@ export interface LapBar {
   done: boolean;
 }
 
-const kindOf = (use: number, laps: number): LapKind => (use * laps > 1 + EVEN ? 'attack' : use * laps < 1 - EVEN ? 'save' : 'even');
+/** `even`: what an even share of the battery is. With a compulsory stop there is more than one battery to share out. */
+const kindOf = (use: number, even: number): LapKind => (use > even * (1 + EVEN) ? 'attack' : use < even * (1 - EVEN) ? 'save' : 'even');
 
 /** Running dry this close to the flag (laps) is within what a forecast can miss by. */
 const CLOSE = 0.15;
@@ -26,19 +27,19 @@ const CLOSE = 0.15;
 export const dryLap = ({ laps, dry }: Forecast): number | null => (dry !== null && dry < laps.length - CLOSE ? Math.floor(dry) + 1 : null);
 
 /** @param plan what the plan gives each lap (`planLaps`) */
-export const planBars = (plan: readonly number[]): LapBar[] => plan.map((use) => ({ use, kind: kindOf(use, plan.length), done: false }));
+export const planBars = (plan: readonly number[], batteries = 1): LapBar[] => plan.map((use) => ({ use, kind: kindOf(use, batteries / plan.length), done: false }));
 
 /**
  * The race so far, and what the present call makes of the rest.
  * @param driven laps done, and what each took where it was seen
  */
-export function raceBars(plan: readonly number[], ahead: Forecast, call: EnergyCall, driven: readonly (number | null)[]): LapBar[] {
+export function raceBars(plan: readonly number[], ahead: Forecast, call: EnergyCall, driven: readonly (number | null)[], batteries = 1): LapBar[] {
   const dry = dryLap(ahead) ?? Infinity;
-  return planBars(plan).map((planned, lap) => {
+  return planBars(plan, batteries).map((planned, lap) => {
     if (lap < driven.length) {
       // One that was not seen shows its plan.
       const use = driven[lap] ?? planned.use;
-      return { use, kind: kindOf(use, plan.length), done: true };
+      return { use, kind: kindOf(use, batteries / plan.length), done: true };
     }
     // To come: a lap is for what the call says, and where that has ended for what the plan says.
     const kind = lap + 1 >= dry ? 'empty' : ahead.called[lap] && call !== 'hold' ? call : planned.kind;
@@ -75,24 +76,37 @@ export const strip = (bars: readonly LapBar[], words = false): string =>
     .map(({ kind, from, to }) => `<i class="${kind}" style="flex-grow:${to - from + 1}">${words ? KIND_WORDS[kind] : ''}</i>`)
     .join('')}</span>`;
 
+/** Something other than the battery that happens on a lap, from 1. */
+export interface Mark {
+  lap: number;
+  kind: 'stop' | 'mode';
+  /** Short: it stands under one lap. */
+  word: string;
+  title: string;
+  done?: boolean;
+}
+const chips = (marks: readonly Mark[], lap: number): string => marks.filter((mark) => mark.lap === lap).map(({ kind, word, title, done }) => `<b class="on-${kind}${done ? ' done' : ''}" title="${title}">${word}</b>`).join('');
+
 /** More laps than this leave no room for a number on each. */
 const NUMBERED = 12;
 
 /**
  * The plan before the race.
  * @param flatOut share of the battery a lap takes with no lifting at all: the height of the chart
+ * @param end what is left after each lap, where it isn't simply what the bars leave
  */
-export function planChart(bars: readonly LapBar[], flatOut: number): string {
+export function planChart(bars: readonly LapBar[], flatOut: number, marks: readonly Mark[] = [], end?: readonly number[]): string {
   const top = Math.max(flatOut, ...bars.map(({ use }) => use));
   const numbers = bars.length <= NUMBERED;
   let left = 1;
-  const after = bars.map(({ use }) => Math.max(0, (left -= use)));
+  const after = end ?? bars.map(({ use }) => Math.max(0, (left -= use)));
   const row = (cells: string[]) => `<div class="foot">${cells.map((cell) => `<span>${cell}</span>`).join('')}</div>`;
   const whole = (share: number) => `${Math.round(share * 100)}%`;
   const columns = bars.map(({ use, kind }) => `<span><i class="${kind}" style="height:${percent(use / top)}">${numbers ? whole(use) : ''}</i></span>`);
   return `<div class="chart" role="img" aria-label="${phaseWords(phases(bars))}">
     <b>Used</b><div class="bars"><em style="bottom:${percent(flatOut / top)}"><u>Flat out</u></em>${columns.join('')}</div>
     <b></b>${strip(bars, true)}
+    ${marks.length ? `<b>Plan</b><div class="foot marks">${bars.map((_, i) => `<span>${chips(marks, i + 1)}</span>`).join('')}</div>` : ''}
     <b>Lap</b>${row(bars.map((_, i) => (numbers || (i + 1) % 5 === 0 ? String(i + 1) : '')))}
     ${numbers ? `<b>Left</b>${row(after.map(whole))}` : ''}</div>`;
 }
@@ -101,10 +115,10 @@ export function planChart(bars: readonly LapBar[], flatOut: number): string {
  * The same during the race, small: laps done are solid, laps to come are what the present call makes of them.
  * @param plan what each lap takes by the plan: a line across its bar
  */
-export function raceChart(bars: readonly LapBar[], plan: readonly number[], flatOut: number): string {
+export function raceChart(bars: readonly LapBar[], plan: readonly number[], flatOut: number, marks: readonly Mark[] = []): string {
   const top = Math.max(flatOut, ...bars.map(({ use }) => use));
   const now = bars.findIndex(({ done }) => !done);
   return bars
-    .map(({ use, kind, done }, i) => `<span class="${done ? 'done' : i === now ? 'now' : ''}"><i class="${kind}" style="height:${percent(kind === 'empty' ? 1 : use / top)}"></i><em style="bottom:${percent((plan[i] ?? 0) / top)}"></em></span>`)
+    .map(({ use, kind, done }, i) => `<span class="${done ? 'done' : i === now ? 'now' : ''}"><i class="${kind}" style="height:${percent(kind === 'empty' ? 1 : use / top)}"></i><em style="bottom:${percent((plan[i] ?? 0) / top)}"></em>${chips(marks, i + 1)}</span>`)
     .join('');
 }

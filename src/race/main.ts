@@ -4,18 +4,19 @@
  * so that the director can cut to something just before it happens.
  *
  * ?track=bern&seed=7&laps=8 picks the event. ?from=race runs qualifying without showing it.
+ * ?rules=attackMode,pitBoost switches the series' rules on (carSwap is the third).
  * ?yellows=1 (or safety, for a safety car as well), ?rain=showers (or wet, any) and ?wear=1 switch these on for the race.
  * ?team=ashcombe runs that team (src/play/), ?team=none only watches. Without it the first screen asks.
  * Space pauses, 1, 2 and 4 set the speed, Escape gives the picture back to the director.
  */
 import './race.css';
-import { createRace, createRaceContext, initPhysics, leaderLap, standingsAt, step, Track, type Race, type RaceContext, type RaceEvent } from 'race-manager-3d-engine';
+import { createRace, createRaceContext, initPhysics, leaderLap, standingsAt, step, TICK, Track, type Race, type RaceContext, type RaceEvent } from 'race-manager-3d-engine';
 import config from '../../config/street.json' with { type: 'json' };
 import { street, type StreetCar, type StreetRace } from '../../rules/street/index.ts';
-import { gridOf, lapsOf, nextSession, qualifying, type EnergyMap, type EventSetup, type QualifyingLap, type Session } from '../../shared/street.ts';
+import { gridOf, lapsOf, nextSession, outOf, qualifying, type EnergyMap, type EventSetup, type QualifyingLap, type Session, type StreetSetup } from '../../shared/street.ts';
 import { TRACKS, trackId } from '../../shared/tracks.ts';
 import { MAKES } from '../../data/makes.ts';
-import { entryCalls, type CarPlan } from '../play/choices.ts';
+import { decidesAt, entryCalls, seriesFrom, seriesWords, type CarPlan } from '../play/choices.ts';
 import { PitWall } from '../play/panel.ts';
 import { askPlan, showStart } from '../play/screens.ts';
 import { standInSetup } from '../viewer/standIn.ts';
@@ -76,12 +77,13 @@ interface Show {
 
 /** The team the viewer runs, or null for watching only. */
 const team = MAKES.find(({ id }) => id === params.get('team'))?.id ?? null;
+const series = seriesFrom(params.get('rules'));
 
 async function start(loading: HTMLElement, note: HTMLElement) {
   const track = trackId(params.get('track'));
   if (team === null && params.get('team') !== 'none') {
     loading.hidden = true;
-    return showStart(document.body, standInSetup(0, 1).entries, TRACKS, track, (chosen) => goTo({ team: chosen.team ?? 'none', track: chosen.track, from: chosen.qualifying ? '' : 'race', ...addressOf(chosen.conditions) }), conditionsIn(params));
+    return showStart(document.body, standInSetup(0, 1).entries, TRACKS, track, (chosen) => goTo({ team: chosen.team ?? 'none', track: chosen.track, rules: seriesWords(chosen.series), from: chosen.qualifying ? '' : 'race', ...addressOf(chosen.conditions) }), series, conditionsIn(params));
   }
   const entry = { ...TRACKS[track], name: TRACK_NAMES[track] ?? TRACKS[track].label };
   // Until the season says who drives: the stand-in field, in any order. Qualifying sets the grid.
@@ -165,13 +167,15 @@ async function start(loading: HTMLElement, note: HTMLElement) {
   /** The viewer's cars, as places in a session's entries: the first car of the team first. */
   const placesOf = ({ entries }: Session): number[] => (team === null ? [] : event.entries.flatMap(({ driver }, i) => (driver.team === team && entries.includes(i) ? [entries.indexOf(i)] : [])));
 
-  /** What the track takes from the battery, as the rules work it out in their first step. */
-  function energyMap({ setup }: Session): EnergyMap {
+  /** What the track takes from the battery, as the rules work it out in their first step, and how far round the lap the pit lane begins. */
+  function energyMap({ setup }: Session): { map: EnergyMap; out: number; zone: number | undefined } {
     const race = createRace(contextFor('street'), setup, { frames: 'none' });
     step(race);
-    const map = (race as Race<StreetCar, StreetRace>).state.energy!;
+    const street = race as Race<StreetCar, StreetRace>;
+    const zone = street.state.series?.zone;
+    const found = { map: street.state.energy!, out: race.track.branch('pit') ? outOf(street) : 1, zone: zone ? decidesAt(zone, race.lapLength) : undefined };
     race.dispose();
-    return map;
+    return found;
   }
 
   /** A session without a picture, in slices, so that the page stays alive. */
@@ -204,6 +208,10 @@ async function start(loading: HTMLElement, note: HTMLElement) {
     const delay = playing ? DELAY_PLAYING : DELAY;
     const live = new LiveRace(contextFor(session.rules), setup);
     const view = live.buffer;
+    // Where the zone is, the rules know after their first step.
+    if (!timed && series.attackMode) live.runTo(TICK);
+    const zone = (live.race as Race<StreetCar, StreetRace>).state.series?.zone ?? null;
+    if (zone) picture.markZone(zone);
     await picture.show(setup, view, mine);
     // "Shootout" stands right below it, in the status line.
     setText($('session'), session.kind === 'shootout' ? 'Qualifying' : session.label);
@@ -217,10 +225,10 @@ async function start(loading: HTMLElement, note: HTMLElement) {
     };
     pick(null);
     const tower = new Tower($('tower'), entries, pick, mine);
-    pitWall = playing ? new PitWall(pitWallBox, live, entries, mine, plans, road.lapLength, pick) : null;
+    pitWall = playing ? new PitWall(pitWallBox, live, entries, mine, plans, road.lapLength, pick, series) : null;
     setClass(body, 'playing', playing);
     setText($('gap-mode'), 'Gap');
-    const map = new TrackMap(mapBox, road, entries);
+    const map = new TrackMap(mapBox, road, entries, zone);
     const captions = new Captions(captionBox, entries);
     const drivers = entries.map((e) => e.driver);
     const queue = new CaptionQueue(timed ? (e) => timedCaptionFor(e, drivers, view.events, session.kind === 'shootout') : (e) => captionFor(e, drivers, setup.laps));
@@ -441,6 +449,7 @@ async function start(loading: HTMLElement, note: HTMLElement) {
   for (;;) {
     const session = nextSession(event, done);
     if (!session) break;
+    if (session.kind === 'race') (session.setup as StreetSetup).series = series;
     if (quiet && session.kind !== 'race') {
       done.push(await runQuietly(session));
       continue;
@@ -450,9 +459,9 @@ async function start(loading: HTMLElement, note: HTMLElement) {
     if (session.kind === 'race' && mine.length > 0) {
       waiting('The race plan', show !== null);
       await nextFrame();
-      const map = energyMap(session);
+      const { map, out, zone } = energyMap(session);
       loading.hidden = true;
-      plans = await askPlan(body, `Race at ${entry.name}`, event.laps, map, mine.map((car) => ({ car, entry: session.setup.entries[car]! })));
+      plans = await askPlan(body, `Race at ${entry.name}`, event.laps, map, mine.map((car) => ({ car, entry: session.setup.entries[car]! })), series, out, zone);
       plans.forEach((plan, i) => (session.setup.entries[mine[i]!]!.calls = { ...entryCalls(plan) }));
     }
     const played = await play(session, done, plans);
