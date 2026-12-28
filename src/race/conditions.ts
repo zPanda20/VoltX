@@ -6,7 +6,8 @@ import { RAINS, type RainCall, type RainReport, type StreetConditions } from '..
 export function conditionsIn(params: URLSearchParams): StreetConditions | undefined {
   const rain = params.get('rain') as RainCall | null;
   const asked: StreetConditions = {
-    ...(params.get('yellows') === '1' && { yellows: true }),
+    ...((params.get('yellows') === '1' || params.get('yellows') === 'safety') && { yellows: true }),
+    ...(params.get('yellows') === 'safety' && { safetyCar: true }),
     ...(rain && rain !== 'dry' && RAINS.includes(rain) && { rain }),
     ...(params.get('wear') === '1' && { wear: true }),
   };
@@ -14,13 +15,15 @@ export function conditionsIn(params: URLSearchParams): StreetConditions | undefi
 }
 
 /** The other way round: an empty text takes a part out of the address. */
-export const addressOf = ({ yellows, rain, wear }: StreetConditions): Record<'yellows' | 'rain' | 'wear', string> => ({ yellows: yellows ? '1' : '', rain: rain === 'dry' ? '' : (rain ?? ''), wear: wear ? '1' : '' });
+export const addressOf = ({ yellows, safetyCar, rain, wear }: StreetConditions): Record<'yellows' | 'rain' | 'wear', string> => ({ yellows: yellows ? (safetyCar ? 'safety' : '1') : '', rain: rain === 'dry' ? '' : (rain ?? ''), wear: wear ? '1' : '' });
 
 export interface Flag {
   /** Called and not yet in force, in force, or about to go green. */
   phase: 'coming' | 'out' | 'ending';
   /** Whole seconds until it holds, or until green. 0 while it is out. */
   seconds: number;
+  /** Is it a safety car that leads them? */
+  safety: boolean;
 }
 
 /** The yellow at time `t`, or null when they race. */
@@ -28,12 +31,18 @@ export function flagAt(events: readonly RaceEvent[], t: number): Flag | null {
   let last: RaceEvent | null = null;
   for (const e of events) if (e.t <= t && (e.type === 'yellow' || e.type === 'yellow-ends' || e.type === 'green') && (!last || e.t >= last.t)) last = e;
   if (!last || last.type === 'green') return null;
+  const { t: since } = last;
+  const green = Math.max(-1, ...events.filter((e) => e.type === 'green' && e.t <= since).map((e) => e.t));
+  const safety = events.some((e) => e.type === 'safety-car' && e.t > green && e.t <= t);
   const left = Math.ceil(last.t + (last.value ?? 0) - t);
-  if (last.type === 'yellow-ends') return { phase: 'ending', seconds: Math.max(1, left) };
-  return left > 0 ? { phase: 'coming', seconds: left } : { phase: 'out', seconds: 0 };
+  if (last.type === 'yellow-ends') return { phase: 'ending', seconds: Math.max(1, left), safety };
+  return left > 0 ? { phase: 'coming', seconds: left, safety } : { phase: 'out', seconds: 0, safety };
 }
 
-export const flagWords = ({ phase, seconds }: Flag): string => (phase === 'coming' ? `Full course yellow in ${seconds}` : phase === 'ending' ? `Green in ${seconds}` : 'Full course yellow');
+export const flagWords = ({ phase, seconds, safety }: Flag): string => {
+  const what = safety ? 'Safety car' : 'Full course yellow';
+  return phase === 'coming' ? `${what} in ${seconds}` : phase === 'ending' ? `Green in ${seconds}` : what;
+};
 
 const read = new WeakMap<RaceEvent, RainReport>();
 

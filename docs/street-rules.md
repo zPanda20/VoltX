@@ -180,7 +180,21 @@ Three things a race can be asked for in `setup.conditions` (or `conditions` in a
 | `greenBase`, `greenSpread` | How long a driver takes to react to the green. Good starters are quicker |
 | `holds`, `gives` | Nobody passes. A car that has come beside or past one that was ahead of it, up to `holds` metres, drives at `gives` of that car's speed until the order is right. Dives and leans under way are over |
 
-Gaps in metres stay about as they are, so a gap in seconds grows and nobody loses a lead. A lap under a yellow takes almost nothing from the battery, so everyone has more for the rest and lifts less. Going to the pits is allowed, but in the pit lane and on the way out a car is no faster than the others, or a stop would win it places. On a track where the pit lane is the shorter way, like Tempelhof, it also waits for the cars that were ahead of it (at `waits` of their speed). It joins the line where it comes out. A stop still costs less time than while the others race. Drivers don't reckon with that yet: `pits.ts` gets it with the Series rules. A safety car that bunches the field needs a change in the engine and comes later.
+Gaps in metres stay about as they are, so a gap in seconds grows and nobody loses a lead. A lap under a yellow takes almost nothing from the battery, so everyone has more for the rest and lifts less. Going to the pits is allowed, but in the pit lane and on the way out a car is no faster than the others, or a stop would win it places. On a track where the pit lane is the shorter way, like Tempelhof, it also waits for the cars that were ahead of it (at `waits` of their speed). It joins the line where it comes out. A stop still costs less time than while the others race. Drivers don't reckon with that yet: `pits.ts` gets it with the Series rules.
+
+**Safety car.** With `safetyCar` as well as `yellows`, one comes out for `share` of the cars that stop, as long as the leader has more than `lastLaps` laps to go. It takes away every lead. The warning is that of a yellow.
+
+| Numbers | What they do |
+|---|---|
+| `ahead` | It joins this far ahead of the leader (m), from a marshals' post. From the pits it could take the leader most of a slow lap to reach it |
+| `speed`, `gap` | How fast it drives, and how far behind it the leader stays. It waits for a leader who has fallen back in a slow corner |
+| `catches`, `slows`, `queue` | The others close up at no more than `catches` m/s, brake gently (m/s²) and keep `queue` metres. At 32 behind a safety car doing 20, stragglers were still 100 to 500 m back after 110 s; 42 and 16 do it in 45 to 90 |
+| `closedUp`, `longest` | It goes in once the track is clear and no gap is over `closedUp` metres, or after `longest` seconds. Never before the track is clear |
+| `ends`, `leaves` | Its lamps go out this many seconds before the green, and it drives away |
+
+It isn't a car of the engine's, only a place and a speed in the race's state, so the engine needed no change. The field queues with the same rules as under a yellow: no passing.
+
+The end of the pit lane is shut from when it leads the field until the last car of the line has gone by, also when it goes green meanwhile. So a stop puts a car at the back of the line, on every track. Without that a leader who stopped at Tempelhof, where the pit lane is a short cut, came out ahead of the safety car and lost nothing.
 
 **Rain.** `dry`, `showers`, `wet`, or `any`, which stays dry in `dryShare` of the races and is a shower in `showersShare` of the others. A shower comes and goes, or has just stopped at the start; a wet race never dries. The plan is drawn by share of the leader's race.
 
