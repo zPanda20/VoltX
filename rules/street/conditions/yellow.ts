@@ -10,7 +10,7 @@ import { TICK, type Car, type DriveTarget, type Race } from 'race-manager-3d-eng
 import config from '../../../config/street.json' with { type: 'json' };
 import type { StreetCar, StreetRace } from '../index.ts';
 import { asked, drawn } from './index.ts';
-import { behindSafetyCar, comesOut, leadsField, type SafetyCar } from './safetyCar.ts';
+import { behindSafetyCar, comesOut, leadsField, OPEN, type SafetyCar } from './safetyCar.ts';
 
 const { yellow: numbers } = config.conditions;
 
@@ -29,6 +29,8 @@ export interface Yellow {
   order: number[] | null;
   /** There when a safety car leads the field instead of the low speed for all. Then `until` is only known once it goes in. */
   safety?: SafetyCar;
+  /** For each car in the pit lane: the ones that were ahead of it when it went in, or when the yellow came. */
+  inPits: Record<number, number[]>;
 }
 
 export interface YellowState {
@@ -38,12 +40,14 @@ export interface YellowState {
   /** Numbers drawn so far. */
   draws: number;
   now: Yellow | null;
+  /** One called for since the last went green: it gets its turn when that one is over. */
+  next: Yellow | null;
 }
 
 type R = Race<StreetCar, StreetRace>;
 type C = Car<StreetCar>;
 
-export const newYellows = (): YellowState => ({ seen: [], broken: [], draws: 0, now: null });
+export const newYellows = (): YellowState => ({ seen: [], broken: [], draws: 0, now: null, next: null });
 
 /** The yellow that is out or has been called, or null. */
 export const underYellow = (race: R): Yellow | null => {
@@ -82,7 +86,7 @@ export function watch(race: R, state: YellowState): void {
     race.event('yellow', [now.car], now.from - race.t, now.why);
     if (now.safety) race.event('safety-car', [now.car], now.from - race.t);
   }
-  if (now.safety && now.told === 'called' && race.t >= now.from) leadsField(race, now, now.safety);
+  if (now.safety && (now.told === 'called' || now.told === 'ends') && race.t >= now.from) leadsField(race, now, now.safety);
   if (now.told === 'called' && race.t >= now.until - (now.safety ? config.conditions.safety.ends : numbers.ends)) {
     now.told = 'ends';
     race.event('yellow-ends', [], now.until - race.t);
@@ -91,10 +95,24 @@ export function watch(race: R, state: YellowState): void {
     now.told = 'green';
     race.event('green', []);
   }
-  if (now.told === 'green' && race.t >= now.until + 1) state.now = null;
+  if (now.told === 'green' && race.t >= now.until + 1) {
+    state.now = state.next;
+    state.next = null;
+  }
   if (!neutral(race)) return;
   now.order ??= race.order.filter((idx) => race.racing(race.cars[idx]!) && race.cars[idx]!.path === 'main');
   now.order = now.order.filter((idx) => race.cars[idx]!.path === 'main' && race.racing(race.cars[idx]!));
+  // Back from the pits a car joins the line where it comes out.
+  for (const car of race.cars) {
+    if (car.path !== 'main' || !race.racing(car)) {
+      now.inPits[car.idx] ??= now.order.filter((idx) => race.cars[idx]!.progress > car.progress);
+      continue;
+    }
+    delete now.inPits[car.idx];
+    if (now.order.includes(car.idx)) continue;
+    const behind = now.order.findIndex((idx) => race.cars[idx]!.progress < car.progress);
+    now.order.splice(behind < 0 ? now.order.length : behind, 0, car.idx);
+  }
   for (const { ext } of race.cars) {
     // Nobody starts leaning on another car, and nobody has a place to win back from before.
     ext.calm = Math.max(ext.calm, race.t + 1);
@@ -110,18 +128,27 @@ function call(race: R, state: YellowState, car: C, why: Yellow['why'], draw: () 
   if (late(race) || race.t < race.startTime) return;
   const calledAt = race.t + between(numbers.reacts);
   const until = calledAt + numbers.counts + between(numbers.lasts);
-  // One more to clear while the first is still out: it takes longer. Once it is ending, it is a new one.
-  if (state.now && (state.now.told === 'nothing' || state.now.told === 'called')) state.now.until = Math.max(state.now.until, until);
-  else state.now = { calledAt: Math.max(calledAt, state.now ? state.now.until + 2 : 0), from: 0, until, car: car.idx, why, told: 'nothing', order: null };
   const { now } = state;
-  if (now.told === 'nothing') {
-    now.from = now.calledAt + numbers.counts;
-    now.until = Math.max(now.until, now.from + numbers.lasts[0]!);
+  const out = now && now.told !== 'green' ? now : state.next;
+  if (!out) {
+    const yellow: Yellow = { calledAt, from: calledAt + numbers.counts, until, car: car.idx, why, told: 'nothing', order: null, inPits: {} };
     if (asked(race.setup).safetyCar && why === 'stopped' && comesOut(race, draw())) {
-      now.safety = { at: null, v: 0, called: now.until };
-      now.until = Infinity;
+      yellow.safety = { at: null, v: 0, cleared: until };
+      yellow.until = OPEN;
     }
+    if (now) state.next = yellow;
+    else state.now = yellow;
+    return;
   }
+  // One more to clear while the first is still out: it takes longer.
+  if (out.safety) {
+    out.safety.cleared = Math.max(out.safety.cleared, until);
+    out.until = OPEN;
+  } else out.until = Math.max(out.until, until);
+  if (out.told !== 'ends') return;
+  // Green was seconds away, but it stays yellow.
+  out.told = 'called';
+  race.event('yellow', [car.idx], 0, why);
 }
 
 /** Seconds after green until this driver goes: better for good starters. */
@@ -159,6 +186,23 @@ export function drivesUnderYellow(race: R, car: C, target: DriveTarget): boolean
     target.v = Math.min(target.v, other.v * numbers.gives);
   }
   return true;
+}
+
+/** In `drive`, for a car in the pit lane: no faster than those on the lap, also on its way out, or a stop would win places. */
+export function pitsUnderYellow(race: R, car: C, target: DriveTarget): void {
+  const now = underYellow(race);
+  if (!now) return;
+  // Behind a safety car the others hurry to catch up.
+  const usual = now.safety ? config.conditions.safety.catches : numbers.speed;
+  const most = race.t < now.from ? numbers.speed + numbers.slows * (now.from - race.t) : Math.max(usual, car.v - numbers.slows * TICK);
+  target.v = Math.min(target.v, most);
+  // On some tracks the pit lane is the shorter way. There it waits for whoever was ahead.
+  for (const idx of now.inPits[car.idx] ?? []) {
+    const other = race.cars[idx]!;
+    if (other.path !== 'main' || !race.racing(other) || crawls(other)) continue;
+    const ahead = other.progress - car.progress;
+    if (ahead < config.vehicle.length + 1 && ahead > -numbers.holds * 5) target.v = Math.min(target.v, other.v * numbers.waits);
+  }
 }
 
 /** A car that others may go round, yellow or not. */

@@ -8,7 +8,7 @@ import { street, type StreetCar, type StreetRace } from '../rules/street/index.t
 import { nextSession, type QualifyingLap } from '../rules/street/qualifying.ts';
 import { addressOf, conditionsIn, flagAt, flagWords, forecastWords, weatherAt, weatherWords } from '../src/race/conditions.ts';
 import { standInSetup } from '../src/viewer/standIn.ts';
-import { monaco } from '../tracks/index.ts';
+import { monaco, tempelhof } from '../tracks/index.ts';
 
 type StreetRun = Race<StreetCar, StreetRace>;
 let ctx: RaceContext;
@@ -18,8 +18,8 @@ before(async () => {
 });
 
 const { yellow, rain, wear } = config.conditions;
-const start = (seed: number, laps: number, conditions?: StreetConditions): StreetRun =>
-  createRace(ctx, { ...standInSetup(seed, laps), ...(conditions && { conditions }) }, { frames: 'none' });
+const start = (seed: number, laps: number, conditions?: StreetConditions, on = ctx): StreetRun =>
+  createRace(on, { ...standInSetup(seed, laps), ...(conditions && { conditions }) }, { frames: 'none' });
 /** Drive until `done`, or to the end. `each` sees every step. */
 function drive(race: StreetRun, done: (race: StreetRun) => boolean = () => false, each?: (events: RaceEvent[]) => void): StreetRun {
   while (!race.finished && !done(race)) {
@@ -53,8 +53,8 @@ test('a race with everything on comes out the same again, and as a replay', () =
 
 describe('full course yellow', () => {
   /** A race in which a car stops on the track after a minute. */
-  function stopped(seed: number, laps = 5) {
-    const race = start(seed, laps, { yellows: true });
+  function stopped(seed: number, laps = 5, on = ctx) {
+    const race = start(seed, laps, { yellows: true }, on);
     drive(race, (r) => r.t > 60);
     const car = someone(race, 15);
     race.fail(car, 'retired');
@@ -98,6 +98,56 @@ describe('full course yellow', () => {
       const until = race.t + 8;
       drive(race, (r) => r.t > until);
       assert.ok(speeds() > yellow.speed + 10, 'and they race again');
+      race.dispose();
+    }
+  });
+
+  test('a car that stops when the green is near keeps it yellow, and one after the green gets a yellow of its own', () => {
+    for (const late of ['ending', 'just green'] as const) {
+      const { race } = stopped(6);
+      const said: string[] = [];
+      const hear = (events: RaceEvent[]) => void said.push(...events.filter((e) => ['yellow', 'yellow-ends', 'green'].includes(e.type)).map((e) => e.type));
+      const now = () => race.state.conditions!.yellow!.now;
+      drive(race, () => now()?.told === (late === 'ending' ? 'ends' : 'green'), hear);
+      const second = someone(race, 12);
+      race.fail(second, 'retired');
+      const at = race.t;
+      let held = true;
+      drive(race, (r) => r.t > at + yellow.lasts[0]!, (events) => {
+        hear(events);
+        if (race.t > at + yellow.reacts[1]! + yellow.counts + 0.1 || late === 'ending') held &&= neutral(race);
+      });
+      assert.ok(held, `${late}: they race while a car stands on the track`);
+      drive(race, () => now() === null, hear);
+      assert.deepEqual(said, late === 'ending' ? ['yellow', 'yellow-ends', 'yellow', 'yellow-ends', 'green'] : ['yellow', 'yellow-ends', 'green', 'yellow', 'yellow-ends', 'green']);
+      race.dispose();
+    }
+  });
+
+  test('a stop wins no places: a car in the pits is no faster than the others, and joins the line where it comes out', () => {
+    // The pit lane at Tempelhof is a short cut.
+    const short = createRaceContext(new Track(tempelhof), street);
+    for (const [seed, on] of [[5004, ctx], [5004, short], [5005, short]] as const) {
+      const { race } = stopped(seed, 5, on);
+      const now = () => race.state.conditions!.yellow!.now!;
+      drive(race, () => neutral(race));
+      const car = someone(race, 8);
+      const place = race.order.indexOf(car.idx);
+      step(race, [{ car: car.idx, type: 'box', value: true }]);
+      // For as long as the stop takes.
+      let fastest = 0;
+      const pits = () => {
+        now().until = race.t + 30;
+        if (neutral(race) && race.t > now().from + 10) fastest = Math.max(fastest, car.v);
+      };
+      drive(race, () => car.path === 'pit', pits);
+      drive(race, () => car.path === 'main', pits);
+      const out = race.t;
+      drive(race, () => race.t > out + 8, pits);
+      // Off the brakes into the lane it can be a little over.
+      assert.ok(car.ext.stops === 1 && fastest <= yellow.speed + 1, `${fastest} m/s with a stop`);
+      assert.ok(now().order!.includes(car.idx));
+      assert.ok(race.order.indexOf(car.idx) >= place, `from place ${place + 1} to ${race.order.indexOf(car.idx) + 1}`);
       race.dispose();
     }
   });

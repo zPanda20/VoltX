@@ -10,6 +10,9 @@ import config from '../../../config/street.json' with { type: 'json' };
 import type { StreetCar, StreetRace } from '../index.ts';
 import type { Yellow } from './yellow.ts';
 
+/** `until` of a yellow whose safety car isn't going in yet. A number, because the race's state has to survive JSON. */
+export const OPEN = 1e9;
+
 const { safety: numbers } = config.conditions;
 
 export interface SafetyCar {
@@ -17,7 +20,7 @@ export interface SafetyCar {
   at: number | null;
   v: number;
   /** When the marshals have cleared the track. */
-  called: number;
+  cleared: number;
 }
 
 type R = Race<StreetCar, StreetRace>;
@@ -44,7 +47,7 @@ export function leadsField(race: R, now: Yellow, safety: SafetyCar): void {
     const wants = Math.min(numbers.speed, Math.max(0, numbers.speed + 2 - gap * 0.15));
     safety.v += Math.max(-4 * TICK, Math.min(4 * TICK, wants - safety.v));
     const together = queue.every((car, i) => i === 0 || queue[i - 1]!.progress - car.progress < numbers.closedUp) && gap < numbers.closedUp;
-    if (now.until === Infinity && ((together && race.t >= safety.called) || race.t >= now.from + numbers.longest)) now.until = race.t + numbers.ends;
+    if (now.until === OPEN && ((together && race.t >= safety.cleared) || race.t >= now.from + numbers.longest)) now.until = race.t + numbers.ends;
   }
   safety.at += safety.v * TICK;
 }
