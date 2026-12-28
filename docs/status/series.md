@@ -10,7 +10,7 @@ Attack Mode, pit boost and car swaps, in `rules/street/series/`. Milestone 4.
 
 ## Next
 - The screens: switches when a race is picked, both plans, the live button, marks on the strategy chart, the zone on the road, a sign in the tower.
-- `rules/street/forecast.ts` does not know the compulsory stop or Attack Mode yet. The battery chart needs that before the switches can be offered.
+- `rules/street/forecast.ts` knows the compulsory stop (`planOf`, and the last argument of `forecast`). It leaves out what Attack Mode takes: the driver lifts more to make up for it.
 
 ## Good to know
 - `car.lap` counts from 1 during the race.
