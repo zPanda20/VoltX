@@ -47,6 +47,7 @@ body.race [hidden] { display: none !important; }
 #lap.flag { background: repeating-conic-gradient(#fff 0 25%, #0b0f16 0 50%) 0 0 / 10px 10px; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 2px #000; }
 #clock { padding: 0 11px; color: var(--dim); }
 #weather { padding: 0 9px; color: var(--volt); font-size: 0.76rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#weather .short { display: none; }
 /* Over the header, so that the tower doesn't jump. */
 #flag { position: absolute; left: 0; right: 0; top: 0; display: none; height: 48px; font-size: 1.05rem; place-items: center; background: var(--warn); color: #0b0f16; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; }
 #flag.show { display: grid; }
@@ -214,8 +215,9 @@ body.idle { cursor: none; }
   #titles { padding: 4px 7px; }
   #clock { display: none; }
   #flag { height: 42px; font-size: 0.86rem; text-align: center; }
-  #weather { padding: 0 6px; font-size: 0.7rem; }
-  #gap-mode { padding: 0 6px; }
+  #weather { padding: 0 4px; font-size: 0.7rem; }
+  #lap { padding: 0 6px; }
+  #gap-mode { padding: 0 5px; }
   #map { width: 110px; top: 46px; bottom: auto; right: 6px; }
   /* The front three and the cars around the one in the picture: the whole field would hide the race. */
   body.race { --clear: 160px; --most: 10; }
@@ -232,6 +234,10 @@ body.idle { cursor: none; }
   body.idle #controls:not(:focus-within, :hover) { opacity: 1; pointer-events: auto; }
 }
 /* A phone on its side: the tower beside the picture has little height. */
+@media (max-width: 700px), (max-height: 500px) {
+  #weather .full { display: none; }
+  #weather .short { display: inline; }
+}
 @media (max-height: 500px) {
   body.race { --row: 18px; --clear: 16px; }
   #credits { max-width: 24vw; font-size: 8px; }
