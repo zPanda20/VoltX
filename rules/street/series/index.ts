@@ -6,6 +6,7 @@
  */
 import type { Race, RaceSetup } from 'race-manager-3d-engine';
 import config from '../../../config/street.json' with { type: 'json' };
+import { saves } from '../energy.ts';
 import type { StreetCar, StreetRace } from '../index.ts';
 import { findZone, modes, planModes, type ModeUse, type ModeZone } from './attackMode.ts';
 import { planStops, type StopKind, type StopState, stopWindow } from './stops.ts';
@@ -55,7 +56,9 @@ export function startSeries(race: Race<StreetCar, StreetRace>): void {
     stop: canStop ? { kind, ...stopWindow(race.setup.laps) } : null,
   };
   // From here on the battery is the one a car starts with.
-  if (canStop) race.state.energy!.battery *= config.series[pitBoost ? 'pitBoost' : 'carSwap'].battery;
+  const energy = race.state.energy!;
+  const share = (canStop ? config.series[pitBoost ? 'pitBoost' : 'carSwap'].battery : 1) * (race.state.series.zone ? config.series.attackMode.battery : 1);
+  Object.assign(energy, saves(energy.lap * race.setup.laps, energy.battery * share));
   for (const car of race.cars) car.ext.series = { mode: null, stop: null };
   if (race.state.series.zone) planModes(race);
   if (canStop) planStops(race);

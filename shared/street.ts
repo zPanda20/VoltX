@@ -13,7 +13,8 @@ export { AGGRESSIONS, type Aggression } from '../rules/street/orders.ts';
 export { PARTS, type Level, type Part, type Parts } from '../rules/street/damage.ts';
 /** The series rules a race can switch on, in its setup's `series`, and what the race then keeps: the zone and the window for the stop. */
 export { TIMINGS, type SeriesCar, type SeriesRace, type SeriesSwitches, type StreetSetup, type Timing } from '../rules/street/series/index.ts';
-export { stopWindow } from '../rules/street/series/stops.ts';
+export type { ModeZone } from '../rules/street/series/attackMode.ts';
+export { batteries, outOf, stopOf, stopWindow, tankOf, type StopPlan } from '../rules/street/series/stops.ts';
 
 /**
  * The numbers each frame carries for a car, in this order (the engine's `channels`).
@@ -138,7 +139,7 @@ export interface StreetResult {
  * For the plan and the pit wall: what a battery will do to the flag under a call, the laps a car has done counted in work, and
  * whether its driver wants to come in for repairs. They only read a race.
  */
-export { forecast, planLaps, type BatteryNow, type Forecast } from '../rules/street/forecast.ts';
+export { forecast, planLaps, planOf, type BatteryNow, type Forecast } from '../rules/street/forecast.ts';
 export { workDone, type EnergyMap } from '../rules/street/energy.ts';
 export { wouldStop } from '../rules/street/pits.ts';
 

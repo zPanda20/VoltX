@@ -4,7 +4,7 @@
  */
 import type { Car, Race } from 'race-manager-3d-engine';
 import config from '../../../config/street.json' with { type: 'json' };
-import type { EnergyMap } from '../energy.ts';
+import { saves, type EnergyMap } from '../energy.ts';
 import type { StreetCar, StreetRace } from '../index.ts';
 import { TIMINGS, type Timing } from './index.ts';
 
@@ -105,8 +105,8 @@ export function served(race: R, car: C, work: number): void {
   if (!serves(car)) return;
   const e = car.ext;
   const { kind } = race.state.series!.stop!;
-  if (kind === 'swap') Object.assign(e, { energy: 1, attacked: 0, owes: false });
-  else e.energy += pitBoost.gain;
+  e.energy = refilled(kind, e.energy);
+  if (kind === 'swap') Object.assign(e, { attacked: 0, owes: false });
   e.empty = false;
   Object.assign(e.series!.stop!, { made: work, serves: false });
   race.event(kind === 'swap' ? 'car-swap' : 'pit-boost', [car.idx], e.series!.stop!.at);
@@ -127,27 +127,41 @@ export interface Tank {
 
 /** The same track with another battery for another distance. `finale`: does it end with the race? */
 function stretch(map: EnergyMap, battery: number, laps: number, last: boolean): EnergyMap {
-  const flat = Math.max(1, (map.lap * laps) / battery);
-  return { ...map, battery, flat, saving: Math.max(config.energy.leastSaving, 1 - 1 / flat), finale: last ? config.energy.finale : 0 };
+  return { ...map, ...saves(map.lap * laps, battery), finale: last ? config.energy.finale : 0 };
 }
+
+/** A compulsory stop as far as planning goes. `out`: how far round the lap the way into the pits begins, as a share of it. */
+export interface StopPlan extends Pick<StopState, 'at' | 'made'> {
+  kind: StopKind;
+  out: number;
+}
+/** This car's stop, or null when the race has none. */
+export function stopOf(race: R, car: C): StopPlan | null {
+  const stop = car.ext.series?.stop;
+  return stop ? { kind: race.state.series!.stop!.kind, at: stop.at, made: stop.made, out: outOf(race) } : null;
+}
+/** How far round the lap the pit lane begins. */
+export const outOf = (race: R): number => race.track.branch('pit')!.out.mainS / race.lapLength;
 
 /**
  * - Without a compulsory stop: the battery and the race.
  * - A charge counts from the start: a driver knows it is coming.
  * - With a second car there are two batteries, one to the stop and one from there to the flag. What is left in the first car is lost.
  */
-export function tankOf(race: R, car: C, work: number): Tank {
-  const map = race.state.energy!;
-  const { laps } = race.setup;
-  const { energy: left } = car.ext;
-  const stop = car.ext.series?.stop;
+export function tankAt(map: EnergyMap, laps: number, stop: StopPlan | null, left: number, work: number): Tank {
   if (!stop) return { left, done: work, laps, map };
-  if (race.state.series!.stop!.kind === 'boost') {
+  if (stop.kind === 'boost') {
     const all = 1 + pitBoost.gain;
     return { left: (left + (stop.made === null ? pitBoost.gain : 0)) / all, done: work, laps, map: stretch(map, map.battery * all, laps, true) };
   }
   if (stop.made !== null) return { left, done: work - stop.made, laps: laps - stop.made, map: stretch(map, map.battery, laps - stop.made, true) };
   // The way into the pits begins before the line.
-  const to = Math.max(work + 0.03, stop.at - 1 + race.track.branch('pit')!.out.mainS / race.lapLength);
+  const to = Math.max(work + 0.03, stop.at - 1 + stop.out);
   return { left, done: work, laps: to, map: stretch(map, map.battery, to, false) };
 }
+export const tankOf = (race: R, car: C, work: number): Tank => tankAt(race.state.energy!, race.setup.laps, stopOf(race, car), car.ext.energy, work);
+
+/** What is in the battery after the stop, from what was in it before. */
+export const refilled = (kind: StopKind, left: number): number => (kind === 'swap' ? 1 : left + pitBoost.gain);
+/** Batteries a race takes. */
+export const batteries = (stop: StopPlan | null): number => (stop === null ? 1 : stop.kind === 'swap' ? 2 : 1 + pitBoost.gain);

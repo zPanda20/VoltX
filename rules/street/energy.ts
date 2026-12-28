@@ -209,8 +209,12 @@ export function mapEnergy(line: RacingLine, laps: number): EnergyMap {
     if (k === 0) whole = seconds;
     loses.push(seconds - whole);
   }
-  const flat = Math.max(1, (lap * laps) / battery);
-  return { zones, lap, battery, flat, saving: Math.max(numbers.leastSaving, 1 - 1 / flat), shares, spent, loses };
+  return { zones, lap, ...saves(lap * laps, battery), shares, spent, loses };
+}
+/** How much a battery makes a car save over a distance that takes `flatOut` without any lifting. */
+export function saves(flatOut: number, battery: number): Pick<EnergyMap, 'battery' | 'flat' | 'saving'> {
+  const flat = Math.max(1, flatOut / battery);
+  return { battery, flat, saving: Math.max(numbers.leastSaving, 1 - 1 / flat) };
 }
 
 /**
