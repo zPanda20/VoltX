@@ -33,14 +33,14 @@ export function showStart(host: HTMLElement, entries: readonly Entry[], tracks: 
     });
     return `<button data-team="${esc(make.id)}">${teamBar(make.colors)}<strong>${esc(make.name)}</strong><small>${SHAPES[make.chassis]}</small>${drivers.join('')}</button>`;
   });
-  box.innerHTML = `<div class="sheet"><header><span>VoltX</span><h2>Pick your team</h2><p>You run both cars: set the plan, then make the calls while they race.</p></header>
+  box.innerHTML = `<div class="sheet"><header><span>VoltX</span><h2>Watch a race or run a team</h2><p>These settings count for both.</p></header>
     <div class="options"><label>Track <select id="start-track"></select></label><label><input type="checkbox" id="start-qualifying" checked> Show qualifying first</label></div>
     <div class="options"><label title="${SERIES.attackMode.hint}"><input type="checkbox" id="start-mode"${series.attackMode ? ' checked' : ''}> Attack Mode</label>
       <label>Pit stop <select id="start-stop"><option value="">Only for repairs</option>${(['pitBoost', 'carSwap'] as const).map((kind) => `<option value="${kind}"${series[kind] ? ' selected' : ''}>${SERIES[kind].label}</option>`).join('')}</select></label>
       <p class="rules"></p></div>
     <div class="options"><label>Weather <select id="start-rain"></select></label><label>Yellows <select id="start-yellows"></select></label><label><input type="checkbox" id="start-wear"> Tire wear</label></div>
-    <div class="scroll"><div class="teams">${teams.join('')}</div></div>
-    <footer><button class="watch">Just watch the race</button></footer></div>`;
+    <div class="scroll"><button class="watch"><strong>Watch as a spectator</strong><small>No team, no plan and no calls. The AI runs all ${entries.length} cars, and the picture follows the best of the action.</small></button>
+      <h3>Or run a team</h3><p>You run both cars: set the plan, then make the calls while they race.</p><div class="teams">${teams.join('')}</div></div></div>`;
   const menu = box.querySelector<HTMLSelectElement>('#start-track')!;
   menu.append(...Object.entries(tracks).map(([id, { label }]) => new Option(label, id, id === track, id === track)));
   const qualifying = box.querySelector<HTMLInputElement>('#start-qualifying')!;
