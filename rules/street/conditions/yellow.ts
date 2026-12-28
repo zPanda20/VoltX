@@ -201,7 +201,8 @@ const exitOf = (race: R): number => (race.track.def.data as { pitLimit: { to: nu
 /** In `drive`, for a car in the pit lane: no faster than those on the lap, also on its way out, or a stop would win places. */
 export function pitsUnderYellow(race: R, car: C, target: DriveTarget): void {
   const exit = exitOf(race);
-  if (race.state.conditions?.yellow?.shut?.includes(car.idx) && car.s < exit + 1) {
+  const shut = race.state.conditions?.yellow?.shut;
+  if (shut?.includes(car.idx)) {
     const waits = mustWait(race, car);
     // Standing there, or behind one that does, isn't a jam.
     if (car.ext.stop !== null && car.ext.stop <= 0) car.parked = waits && car.v < 0.2;
@@ -209,6 +210,8 @@ export function pitsUnderYellow(race: R, car: C, target: DriveTarget): void {
       target.v = Math.min(target.v, car.s > exit - 0.3 ? 0 : Math.max(1.5, race.brakingSpeed(car, exit - car.s)));
       return;
     }
+    // At the exit with a free road: go, and don't stop again on the way out. Until then it is held, also when those behind have nudged it over the line.
+    if (car.s > exit - 5) shut.splice(shut.indexOf(car.idx), 1);
   }
   const now = underYellow(race);
   if (!now) return;

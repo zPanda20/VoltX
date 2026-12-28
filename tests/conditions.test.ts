@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { before, describe, test } from 'node:test';
-import { createRace, createRaceContext, initPhysics, raceChecksum, raceRecord, replayRace, step, Track, type Race, type RaceContext, type RaceEvent } from 'race-manager-3d-engine';
+import { createRace, createRaceContext, initPhysics, raceChecksum, raceRecord, replayRace, step, Track, type Car, type Race, type RaceContext, type RaceEvent } from 'race-manager-3d-engine';
 import config from '../config/street.json' with { type: 'json' };
 import { drawn, forecastRain, neutral, tiresHold, type RainReport, type StreetConditions } from '../rules/street/conditions/index.ts';
 import { drawRain, gripIn } from '../rules/street/conditions/rain.ts';
@@ -208,21 +208,21 @@ describe('safety car', () => {
 
   /** A race in which a safety car has just come out for a stopped car. */
   function led(seed: number, on = ctx) {
-    for (let k = seed; ; k += 100) {
-      const race = start(k, 8, { yellows: true, safetyCar: true }, on);
-      drive(race, (r) => r.t > 200 && !r.state.conditions!.yellow!.now);
-      race.fail(someone(race, 15), 'retired');
-      drive(race, () => neutral(race));
-      if (race.state.conditions!.yellow!.now!.safety) return race;
-      race.dispose();
-    }
+    const race = start(seed, 8, { yellows: true, safetyCar: true }, on);
+    drive(race, (r) => r.t > 200 && !r.state.conditions!.yellow!.now);
+    const { share } = safety;
+    safety.share = 1;
+    race.fail(someone(race, 15), 'retired');
+    drive(race, () => neutral(race));
+    safety.share = share;
+    assert.ok(race.state.conditions!.yellow!.now!.safety);
+    return race;
   }
 
   test('a stop is not free: whoever was in the pits comes out behind the line, also when it is green by then', () => {
     // At Tempelhof the pit lane is a short cut: without this the leader comes out ahead of the safety car.
     const short = createRaceContext(new Track(tempelhof), street);
-    const seen = new Set<string>();
-    for (const [seed, place] of [[1, 0], [2, 8], [3, 0], [4, 8]] as const) {
+    for (const [seed, place] of [[1, 0], [2, 8], [5, 0]] as const) {
       const race = led(seed, short);
       const { yellow: state } = race.state.conditions!;
       const wait = race.t + 3;
@@ -230,19 +230,37 @@ describe('safety car', () => {
       const car = race.cars[state!.now!.order![place]!]!;
       step(race, [{ car: car.idx, type: 'box', value: true }]);
       drive(race, () => car.path === 'pit');
-      if (!neutral(race)) {
-        race.dispose();
-        continue;
-      }
+      assert.ok(neutral(race));
       const line = state!.now!.order!.map((i) => race.cars[i]!).filter((c) => c !== car);
       drive(race, () => car.path === 'main');
-      seen.add(neutral(race) ? 'yellow' : 'green');
       assert.equal(car.ext.stops, 1);
       for (const c of line) if (race.racing(c) && c.path === 'main' && !c.ext.empty) assert.ok(c.progress > car.progress, `seed ${seed}: from place ${place + 1} it comes out ahead of car ${c.idx}`);
       drive(race, () => !car.parked && car.v > safety.speed / 2);
       race.dispose();
     }
-    assert.ok(seen.size > 0, 'nobody got to the pits in time');
+  });
+
+  test('nor when eight cars queue at the end of the pit lane, and those behind push', () => {
+    const race = led(2, createRaceContext(new Track(tempelhof), street));
+    const now = race.state.conditions!.yellow!.now!;
+    const line = now.order!.map((i) => race.cars[i]!);
+    const teams = [...new Set(line.map((c) => c.entry.driver.team))].slice(0, 4);
+    const called = line.filter((c) => teams.includes(c.entry.driver.team));
+    step(race, called.map((c) => ({ car: c.idx, type: 'box', value: true })));
+    const until = race.t + 120;
+    const held = new Set<Car>();
+    let out = 0;
+    drive(race, () => race.t > until, () => {
+      for (const car of called) {
+        if (car.path === 'pit' && neutral(race)) held.add(car);
+        if (car.path === 'pit' || !held.delete(car)) continue;
+        out++;
+        const early = race.cars.filter((c) => c.path === 'main' && race.racing(c) && !c.ext.empty && c.ext.stops === 0 && c.progress < car.progress);
+        assert.equal(early.length, 0, `car ${car.idx} comes out ahead of ${early.length} cars of the line`);
+      }
+    });
+    assert.ok(out >= 4, `only ${out} cars stopped`);
+    race.dispose();
   });
 
   test('it never goes in before the track is clear, however long it has been out', () => {
