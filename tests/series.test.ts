@@ -186,7 +186,9 @@ test('the forecast knows the stop: a plan that is held gets home, and the batter
     const stop = stopOf(race, race.cars[2]!)!;
     const { uses, left } = planOf(map, 'even', 8, stop);
     assert.equal(stop.at, 4);
-    assert.ok(Math.abs(uses.reduce((a, b) => a + b) + left.at(-1)! - batteries(stop)) < 0.03, 'what is there is what it uses');
+    // The first of two cars goes back with a little in hand.
+    const inHand = series.carSwap ? numbers.carSwap.margin * uses[stop.at - 1]! : 0;
+    assert.ok(Math.abs(uses.reduce((a, b) => a + b) + left.at(-1)! + inHand - batteries(stop)) < 0.03, 'what is there is what it uses');
     assert.ok(series.pitBoost ? left[stop.at - 1]! > left[stop.at - 2]! - uses[stop.at - 1]! + 0.09 : left[stop.at - 1]! > 0.9);
     const ahead = forecast(map, 'even', 8, 'hold', { work: 0, energy: 1, uses: 1, attacked: 0 }, stop);
     assert.equal(ahead.dry, null);
