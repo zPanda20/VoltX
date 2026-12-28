@@ -11,7 +11,7 @@ import { drawRain, newRain, runRain, type RainCall, type RainState } from './rai
 import { wearTires } from './wear.ts';
 import { newYellows, watch, type YellowState } from './yellow.ts';
 
-export { drivesUnderYellow, neutral, underYellow, type Yellow } from './yellow.ts';
+export { drivesUnderYellow, neutral, pitsUnderYellow, underYellow, type Yellow } from './yellow.ts';
 export { forecastRain, RAINS, type RainCall, type RainReport } from './rain.ts';
 export { tiresHold } from './wear.ts';
 
