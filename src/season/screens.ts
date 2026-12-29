@@ -93,7 +93,7 @@ export function showSeason(host: HTMLElement, season: Season, on: SeasonButtons)
 
   box.innerHTML = `<div class="sheet"><header><span>Season ${season.number}, ${over ? 'final standings' : `round ${season.rounds.length + 1} of ${ROUNDS.length}`}</span><h2>${over ? `${esc(champion)} is champion` : `Next: ${esc(roundName(next!))}`}</h2><p>${esc(facts)}</p></header>
     <div class="scroll"><section class="calendar"><h3>Calendar${season.moves.length ? '<button data-moves>Transfers</button>' : ''}</h3><ol>${calendar}</ol></section><div class="tables">${standings}</div></div>
-    <footer><button data-do="leave">Single races</button><button data-do="restart">New season</button><i></i>${
+    <footer><button data-do="leave">Single races</button><button data-do="restart">New season</button><a href="garage.html?from=season">Garage</a><i></i>${
       over
         ? `<button class="primary" data-do="next">${season.team === null ? `Start season ${season.number + 1}` : season.winter ? 'Back to the off-season' : 'On to the off-season'}</button>`
         : '<button data-do="result" title="The round is run without a picture. Your drivers make their own plans">Only the result</button><button data-do="race" title="Qualifying is run without a picture">Straight to the race</button><button class="primary" data-do="all">Start with qualifying</button>'

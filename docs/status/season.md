@@ -12,13 +12,14 @@ Milestone 5. `src/season/`, `data/drivers.json`, `data/season.json`, `data/marke
 - **The off-season** (`src/season/market.ts`, `winterScreen.ts`): when the last round is done, contracts end and drivers move, with the deals of `race-manager-3d-engine/market`. The player talks to their own drivers first, then has four rounds to sign free agents, or lets the team decide. A spectator goes straight to the next season. The transfers open with the new season.
 - **Careers** (`src/season/careers.ts`): everyone gets a year older. The young get faster, the old slower, some retire, and newcomers with made-up names take their places, so there are always 34 drivers, ten of them without a seat.
 - `npx tsx scripts/market.ts` plays 40 careers of 20 seasons with made-up results, in about ten seconds, and shows how the market behaves.
+- **The garage** (`garage.html`, `src/garage/`): every team's two cars in 3D, to turn and look at, one or both. The 12 teams on the grid, and the six makes that never race (`garageOnly` in `data/makes.json`, `GARAGE_ONLY` in `data/makes.ts`; `MAKES` stays the grid). Reached from the first page and the season's screen. It saves nothing. `garage.html#ashcombe/51` is one car.
 
 ## Chosen by Claude, for Luke to overrule
 - The six circuits: Hong Kong, Marrakesh, Monaco, Bern, Berlin (its second race clockwise) and Seoul. The three invented ones are not built, so three of Parc Fermé's ePrix tracks stand in.
 - The drivers' names.
 - A season starts with Attack Mode, yellows with a safety car, weather by chance and tire wear on, and no compulsory stop. All can be changed before it begins, and then hold for every round.
 - Leaving a round before its flag starts it again from the beginning, the same one.
-
+- The garage only makes' chassis (two on each), colors and race numbers. They have no paintings, so they show their colors, like six of the teams.
 - The off-season: contracts of one or two seasons. Money is only a budget for the two drivers, set by the team's place in the championship; nothing is saved up. At the start each team has one contract that ends after the first season. All numbers are in `data/market.json`.
 - The ten spare drivers and the names of the newcomers.
 - The player keeps the same team for good.
@@ -26,7 +27,7 @@ Milestone 5. `src/season/`, `data/drivers.json`, `data/season.json`, `data/marke
 ## Next
 - Oil partners: the engine's market has them, and VoltX would need real brands and something they do in a race. For now every team has one that pays nothing and is never shown.
 - Changes of driver during a season, which the engine's market also has.
-- The garage.
+- The garage, if Luke wants more than looking: a make from the garage taking a place on the grid, or another chassis for a team.
 
 ## Good to know
 - The saved season is `format` 2. One in format 1 is read and goes on, with contracts dealt out. Who drives where comes from the season (`seatsOf`, `teamOf(season, driver)`), never from the file.
