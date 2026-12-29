@@ -12,7 +12,8 @@ Full course yellows, rain and tire wear, in `rules/street/conditions/`. Mileston
 - **Races that are wet from start to flag**, at 20 laps (rules version 27). Drivers roll into the slower corners too, as in the dry, and whoever falls short of the plan makes up for it sooner: nobody runs dry any more (it was 6 to 7% at Bern and Marrakesh). Raced 48 times each at Monaco, Tempelhof, Bern, Seoul and Marrakesh: every target met, but at Monaco lifting costs 113 s over a full race where 120 is the least. Luke is asked whether that will do in the wet.
 
 ## Next
-Longer races (Luke wants 20 laps, 2026-12-28): the sums of a stop go by laps that are left, so they carry over, but were set with races of 8. New tires bring more there and may be worth a stop by themselves under a yellow.
+1. Monaco in the wet with Attack Mode or car swaps: drivers are off the power 26 and 24 m before a braking zone, where 30 is the target (24 and 18 m before version 27). Everything else is met there, but for one plan that won 54% of 24 races with Attack Mode.
+2. Longer races (Luke wants 20 laps, 2026-12-28): the sums of a stop go by laps that are left, so they carry over, but were set with races of 8. New tires bring more there and may be worth a stop by themselves under a yellow.
 
 ## Good to know
 - Not from these rules, seen on the way: with car swaps on, cars touch 10 to 20 times a race on the way into, in and out of the pit lane, with or without a yellow.
