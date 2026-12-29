@@ -422,6 +422,8 @@ const share = (list: boolean[]) => (100 * list.filter(Boolean).length) / list.le
 function report(races: RaceNumbers[], compared: RaceNumbers[], flats: number[]) {
   // Luke, 2026-12-27: counted on clean laps over a full race of about 30 laps at Monaco. First 13 to 20 s; shown what that does to the
   // pack, Luke chose about 110 s, and then said 120 to 160 s is fine if the racing is better for it. Other tracks have no target.
+  // In a race that is wet all the way 110 s is enough (Luke, 2026-12-29): with a smaller battery there were fewer passes.
+  const least = rain === 'wet' ? 110 : 120;
   const fullRace = (config.energy.raceKm * 1000) / new Track(track).paths.main!.length;
   const flat = flats[0]!;
   const flatIn = (water: number) => {
@@ -453,7 +455,7 @@ function report(races: RaceNumbers[], compared: RaceNumbers[], flats: number[]) 
     [`Cars out of their grid place ${START} s after the lights`, '', avg('moved').toFixed(1), null],
     ['Cars side by side at any moment, from lap 2 on', '', avg('beside').toFixed(1), null],
     ['Off power before a braking zone', '30 m or more', `${avg('lift').toFixed(0)} m`, avg('lift') >= 30],
-    ['A clean race lap against a lap flat out, over a full race distance', asked === 'monaco' ? '120 to 160 s' : '', `${lost.toFixed(0)} s (${(lost / fullRace).toFixed(2)} s a lap of ${flat.toFixed(1)} s, ${fullRace.toFixed(0)} laps)`, asked === 'monaco' ? lost >= 120 && lost <= 160 : null],
+    ['A clean race lap against a lap flat out, over a full race distance', asked === 'monaco' ? `${least} to 160 s` : '', `${lost.toFixed(0)} s (${(lost / fullRace).toFixed(2)} s a lap of ${flat.toFixed(1)} s, ${fullRace.toFixed(0)} laps)`, asked === 'monaco' ? lost >= least && lost <= 160 : null],
     ['The same, before every braking zone', '', `${avg('liftAll').toFixed(0)} m`, null],
     ['Braking on a clear road without a corner', '', avg('early').toFixed(1), null],
     ['Overtakes on cars in trouble', '', avg('easy').toFixed(1), null],
