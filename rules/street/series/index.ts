@@ -9,14 +9,14 @@ import config from '../../../config/street.json' with { type: 'json' };
 import { saves, type EnergyMap } from '../energy.ts';
 import type { StreetCar, StreetRace } from '../index.ts';
 import { findZone, modes, planModes, type ModeUse, type ModeZone } from './attackMode.ts';
-import { planStops, type StopKind, type StopState, stopWindow } from './stops.ts';
+import { batteryOf, planStops, type StopKind, type StopState, stopWindow, type StopWindow } from './stops.ts';
 
 export interface SeriesSwitches {
   /** A zone off the racing line gives more power for a while. */
   attackMode?: boolean;
   /** Everyone stops once to charge. Not together with `carSwap`. */
   pitBoost?: boolean;
-  /** Everyone changes once to a second car, charged for the laps that are left. */
+  /** Everyone changes once to a second car, with a full battery and new tires. */
   carSwap?: boolean;
 }
 /** How early in the race a team wants something done. Left out, the driver picks. */
@@ -31,7 +31,7 @@ export interface SeriesCar {
 /** State per race, likewise. */
 export interface SeriesRace {
   zone: ModeZone | null;
-  stop: { kind: StopKind; from: number; to: number } | null;
+  stop: ({ kind: StopKind } & StopWindow) | null;
   /** Share of the usual battery that a car has in it at the start. */
   battery: number;
 }
@@ -52,8 +52,8 @@ export function startSeries(race: Race<StreetCar, StreetRace>): void {
   const zone = attackMode ? findZone(race) : null;
   race.state.series = {
     zone,
-    stop: canStop ? { kind, ...stopWindow(race.setup.laps) } : null,
-    battery: (canStop ? config.series[pitBoost ? 'pitBoost' : 'carSwap'].battery : 1) * (zone ? config.series.attackMode.battery : 1),
+    stop: canStop ? { kind, ...stopWindow(race.setup.laps, kind) } : null,
+    battery: (canStop ? batteryOf(race.setup.laps, kind) : 1) * (zone ? config.series.attackMode.battery : 1),
   };
   race.state.energy = ownBattery(race, race.state.energy!);
   for (const car of race.cars) car.ext.series = { mode: null, stop: null };

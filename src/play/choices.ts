@@ -1,26 +1,33 @@
 /** What a team decides before the race, and the words for it. No page, so the tests can read it. */
 import config from '../../config/street.json' with { type: 'json' };
-import { PARTS, type Aggression, type EnergyCall, type EnergyPlan, type ModeZone, type Part, type Parts, type SeriesSwitches, type StreetCalls, type Timing, type Wheel } from '../../shared/street.ts';
+import { chargeOf, CHARGES, PARTS, type Aggression, type Charge, type EnergyCall, type EnergyPlan, type ModeZone, type Part, type Parts, type SeriesSwitches, type StopWindow, type StreetCalls, type Timing, type Wheel } from '../../shared/street.ts';
 
 export interface CarPlan {
   energy: EnergyPlan;
   aggression: Aggression;
   /** Who decides about a stop for repairs. */
   repairs: 'driver' | 'never';
-  /** When it takes Attack Mode and makes the compulsory stop, in a race that has them. */
+  /** When it takes Attack Mode, in a race that has it. */
   attackMode: Timing;
-  stop: Timing;
+  /** At the end of which lap it makes the compulsory stop. Null in a race without one. */
+  stop: number | null;
+  /** How long it charges there. */
+  charge: Charge;
 }
-/** @param second the team's second car. With a charge the two share a box, so it comes in earlier. */
-export const newPlan = (second = false): CarPlan => ({ energy: 'even', aggression: 'balanced', repairs: 'driver', attackMode: 'middle', stop: second ? 'early' : 'late' });
+export const newPlan = (stop: number | null = null): CarPlan => ({ energy: 'even', aggression: 'balanced', repairs: 'driver', attackMode: 'middle', stop, charge: 'medium' });
+/** The laps to begin with. To charge, the two cars of a team share a box, so they come in on different laps. */
+export function firstStops({ from, drivers }: StopWindow, shareBox: boolean): [number, number] {
+  const at = Math.round((drivers.from + drivers.to) / 2);
+  return [at, shareBox ? Math.max(from, at - 1) : at];
+}
 /** The part of a plan the rules take with the entry. The rest is ordered as the race begins. */
-export const entryCalls = (plan: CarPlan): StreetCalls => ({ plan: plan.energy, aggression: plan.aggression, attackMode: plan.attackMode, stop: plan.stop });
+export const entryCalls = (plan: CarPlan): StreetCalls => ({ plan: plan.energy, aggression: plan.aggression, attackMode: plan.attackMode, ...(plan.stop !== null && { stop: plan.stop, charge: plan.charge }) });
 
 /** The rules a race can switch on, in words. */
 export const SERIES: Record<keyof SeriesSwitches, { label: string; hint: string }> = {
   attackMode: { label: 'Attack Mode', hint: `A zone off the racing line gives ${config.series.attackMode.power} kW more for ${config.series.attackMode.seconds} seconds. Every car takes it twice.` },
-  pitBoost: { label: 'Pit boost', hint: 'Every car stops once to charge.' },
-  carSwap: { label: 'Car swap', hint: 'Every car changes once to a second car, charged for the laps that are left.' },
+  pitBoost: { label: 'Pit boost', hint: `Every car stops once to charge, for ${config.series.pitBoost.seconds.slice(0, -1).join(', ')} or ${config.series.pitBoost.seconds.at(-1)} seconds.` },
+  carSwap: { label: 'Car swap', hint: 'Every car changes once to a second car, with a full battery and new tires.' },
 };
 /** What the address says after `rules=`: "attackMode,pitBoost". A race has only one kind of stop. */
 export function seriesFrom(words: string | null): SeriesSwitches {
@@ -84,6 +91,13 @@ export const AGGRESSION: Choice<Aggression>[] = [
   { value: 'balanced', label: 'Balanced', hint: "The driver's own way of racing." },
   { value: 'hard', label: 'Elbows out', hint: 'Tries more passes, dives and leans on others, and makes more mistakes and damage.' },
 ];
+/** How many laps a charge is worth. `lap`: what one takes in the race, as a share of the battery. */
+const lapsWorth = (gain: number, lap: number): string => (Math.round((gain / lap) * 10) / 10).toFixed(1);
+export const chargeChoices = (lap: number): Choice<Charge>[] =>
+  CHARGES.map((value) => {
+    const { seconds, gain } = chargeOf(value);
+    return { value, label: `${seconds} seconds`, hint: `${Math.round(gain * 100)}% of the battery, about ${lapsWorth(gain, lap)} laps.` };
+  });
 export const REPAIRS: Choice<CarPlan['repairs']>[] = [
   { value: 'driver', label: 'Driver decides', hint: 'Comes in when the damage would cost more time than the stop.' },
   { value: 'never', label: 'Stay out', hint: 'Keeps going with broken parts. You can still call the car in.' },

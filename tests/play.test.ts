@@ -3,12 +3,12 @@ import { before, test } from 'node:test';
 import { createRaceContext, initPhysics, step, Track, type Command, type Race, type RaceEvent, type RaceContext } from 'race-manager-3d-engine';
 import { repairTime, whole } from '../rules/street/damage.ts';
 import { wantsRepair } from '../rules/street/pits.ts';
-import { forecast, planLaps, PLANS, stopOf, workDone, wouldStop } from '../shared/street.ts';
+import { forecast, planLaps, PLANS, stopOf, stopWindow, workDone, wouldStop } from '../shared/street.ts';
 import { street, type StreetCar, type StreetRace } from '../rules/street/index.ts';
 import config from '../config/street.json' with { type: 'json' };
 import { BatteryUse, CarCalls, lastsLonger } from '../src/play/calls.ts';
 import { dryLap, phases, phaseWords, planBars, raceBars } from '../src/play/chart.ts';
-import { damageWords, entryCalls, modeLaps, modesAhead, newPlan, seriesFrom, seriesWords, ordinal, planWords, standsFor, tireWords } from '../src/play/choices.ts';
+import { damageWords, entryCalls, firstStops, modeLaps, modesAhead, newPlan, seriesFrom, seriesWords, ordinal, planWords, standsFor, tireWords } from '../src/play/choices.ts';
 import { LiveRace } from '../src/race/live.ts';
 import { standInSetup, standInTrack } from '../src/viewer/standIn.ts';
 import { monaco } from '../tracks/index.ts';
@@ -91,7 +91,11 @@ test('a call the rules refuse is taken back and explained', () => {
 });
 
 test('the plan goes in with the entry, and staying out holds from the grid and after a stop', () => {
-  assert.deepEqual(entryCalls({ ...newPlan(), energy: 'late' }), { plan: 'late', aggression: 'balanced', attackMode: 'middle', stop: 'late' });
+  assert.deepEqual(entryCalls({ ...newPlan(), energy: 'late' }), { plan: 'late', aggression: 'balanced', attackMode: 'middle' });
+  assert.deepEqual(entryCalls({ ...newPlan(13), charge: 'long' }), { plan: 'even', aggression: 'balanced', attackMode: 'middle', stop: 13, charge: 'long' });
+  // To charge, a team's cars share a box.
+  const [first, second] = firstStops(stopWindow(20, 'boost'), true);
+  assert.notEqual(first, second);
   assert.equal(entryCalls({ ...newPlan(), aggression: 'hard' }).aggression, 'hard');
   const { live, calls, run, ext } = playing(7, 3, true);
   run(1);

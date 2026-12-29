@@ -1,12 +1,13 @@
 /**
- * The compulsory stop: a charge (pit boost), or a change to a second car. It has to be made within a window after half distance.
- * When exactly is the team's or the driver's choice; at the end of the window every driver comes in.
+ * The compulsory stop: a charge (pit boost), or a change to a second car. It has to be made within a window. On which lap of
+ * it is the team's choice, and with a charge how long the car stands for it. Drivers without a team's word pick a lap just
+ * after half distance; at the end of the window every driver comes in.
  */
 import type { Car, Race } from 'race-manager-3d-engine';
 import config from '../../../config/street.json' with { type: 'json' };
 import { saves, type EnergyMap } from '../energy.ts';
 import type { StreetCar, StreetRace } from '../index.ts';
-import { TIMINGS, type Timing } from './index.ts';
+import { TIMINGS } from './index.ts';
 
 const { stop: numbers, pitBoost, carSwap } = config.series;
 
@@ -21,29 +22,58 @@ export interface StopState {
   made: number | null;
   /** On its way through the pits to make it. */
   serves: boolean;
+  /** Pit boost: how long it charges. */
+  charge: Charge;
 }
 
+/** How long a car stands to charge. The longer, the more it gets, but the first seconds bring the most. */
+export const CHARGES = ['short', 'medium', 'long'] as const;
+export type Charge = (typeof CHARGES)[number];
+/** Seconds in the box for each, and what they put in the battery, as a share of it. */
+export const chargeOf = (charge: Charge): { seconds: number; gain: number } => {
+  const i = CHARGES.indexOf(charge);
+  return { seconds: pitBoost.seconds[i]!, gain: pitBoost.gain[i]! };
+};
+
 /** The laps at whose end the stop can be made. */
-export function stopWindow(laps: number): { from: number; to: number } {
-  const from = Math.max(2, Math.ceil(numbers.opens * laps));
-  return { from, to: Math.max(from, Math.min(laps - 1, Math.floor(numbers.closes * laps))) };
+export interface StopWindow {
+  from: number;
+  to: number;
+  /** The part of it that drivers pick from by themselves. */
+  drivers: { from: number; to: number };
+}
+export function stopWindow(laps: number, kind: StopKind): StopWindow {
+  const { opens, closes, drivers } = kind === 'boost' ? pitBoost : carSwap;
+  const from = Math.max(2, Math.ceil(opens * laps));
+  const to = Math.max(from, Math.min(laps - 1, Math.floor(closes * laps)));
+  const first = Math.max(from, Math.min(to, Math.ceil(drivers[0]! * laps)));
+  return { from, to, drivers: { from: first, to: Math.max(first, Math.min(to, Math.floor(drivers[1]! * laps))) } };
+}
+/** The battery the cars have in them, as a share of the usual one. In a short race one car does well over half of the laps, and gets more. */
+export const batteryOf = (laps: number, kind: StopKind): number => (kind === 'boost' ? pitBoost.battery : carSwap.battery * Math.max(1, stopWindow(laps, kind).drivers.to / laps / carSwap.drivers[1]!));
+/** The lap a team asked for: a lap of the window, or early, middle or late among those the drivers pick from. */
+export function lapAsked(asked: unknown, { from, to, drivers }: StopWindow): number | null {
+  if (typeof asked === 'number') return Math.max(from, Math.min(to, Math.round(asked)));
+  const timing = TIMINGS.find((t) => t === asked);
+  return timing ? { early: drivers.from, middle: Math.round((drivers.from + drivers.to) / 2), late: drivers.to }[timing] : null;
 }
 
 /** Everyone gets a lap. The cars of a team share a box, so for a charge they come in on different laps. */
 export function planStops(race: R): void {
-  const { kind, from, to } = race.state.series!.stop!;
-  const lapOf: Record<Timing, number> = { early: from, middle: Math.round((from + to) / 2), late: to };
+  const window = race.state.series!.stop!;
+  const { kind, drivers: { from, to } } = window;
   const taken = new Map<string, number>();
   for (const car of race.cars) {
     const drawn = race.rng();
-    const asked = (car.entry.calls as { stop?: unknown } | undefined)?.stop;
-    const timing = TIMINGS.find((t) => t === asked);
+    const asked = car.entry.calls as { stop?: unknown; charge?: unknown } | undefined;
+    const lap = lapAsked(asked?.stop, window);
     const { team } = car.entry.driver;
     const mate = taken.get(team);
-    let at = timing ? lapOf[timing] : kind === 'swap' && drawn < numbers.middle ? lapOf.middle : from + Math.floor(drawn * (to - from + 1) * 0.999);
-    if (!timing && kind === 'boost' && at === mate) at = at < to ? at + 1 : Math.max(from, at - 1);
+    let at = lap ?? from + Math.floor(drawn * (to - from + 1) * 0.999);
+    if (lap === null && kind === 'boost' && at === mate) at = at < to || at === window.from ? Math.min(window.to, at + 1) : at - 1;
     taken.set(team, at);
-    car.ext.series!.stop = { at, made: null, serves: false };
+    const picks = CHARGES[Math.floor(race.rng() * CHARGES.length)]!;
+    car.ext.series!.stop = { at, made: null, serves: false, charge: CHARGES.find((c) => c === asked?.charge) ?? picks };
   }
 }
 
@@ -74,8 +104,8 @@ export const stopDue = (car: C): boolean => car.ext.series?.stop != null && car.
 /** Laps from here to the end of the first one on which it can make its stop: what is broken can wait for that. Null when no stop is due. */
 export const untilStop = (race: R, car: C): number | null => (stopDue(car) ? Math.max(0, race.state.series!.stop!.from - car.progress / race.lapLength) : null);
 
-/** The pit entry comes up. Does it come in for its compulsory stop? `slower`: what is broken costs it this share of its speed. `cheap`: is a stop far cheaper now than later? */
-export function wantsStop(race: R, car: C, told: 'box' | 'stay' | null, slower: number, cheap: () => boolean): boolean {
+/** The pit entry comes up. Does it come in for its compulsory stop? `costs`: seconds that what is broken costs over so many laps. `cheap`: is a stop far cheaper now than later? */
+export function wantsStop(race: R, car: C, told: 'box' | 'stay' | null, costs: (laps: number) => number, cheap: () => boolean): boolean {
   if (!stopDue(car)) return false;
   const { from, to, kind } = race.state.series!.stop!;
   const stop = car.ext.series!.stop!;
@@ -87,7 +117,7 @@ export function wantsStop(race: R, car: C, told: 'box' | 'stay' | null, slower: 
   if (cheap()) return true;
   const mate = race.cars.some((c) => c !== car && c.entry.driver.team === car.entry.driver.team && (c.path === 'pit' || (race.racing(c) && c.ext.series!.stop!.at === lap && c.branchDecided.pit === c.lap && c.lap === car.lap)));
   // A teammate in the box: once round again. For a change of cars both can stand there.
-  return (slower >= numbers.hurt || lap >= stop.at) && !(mate && kind === 'boost');
+  return (lap >= stop.at || costs(stop.at - lap) >= numbers.pays) && !(mate && kind === 'boost');
 }
 
 /** Told to come in before the window opens: the stop would not count, so it waits for the first lap on which it does. */
@@ -121,23 +151,17 @@ export const swapsCar = (race: R, car: C): boolean => serves(car) && race.state.
 
 /** Seconds the car stands, when `repairs` is what mending it takes with the stop's own few seconds. */
 export function stands(race: R, car: C, repairs: number): number {
-  return serves(car) ? compulsory(race, repairs) : repairs;
+  return serves(car) ? compulsory(race, car, repairs) : repairs;
 }
 /** The same for the compulsory stop, made or still to come. */
-export const compulsory = (race: R, repairs: number): number => (race.state.series!.stop!.kind === 'swap' ? carSwap.stand : Math.max(repairs, chargeTime(race)));
-
-/** A charge gives `gain` of the race's battery, at the charger's power. So it takes as long for its race as a real one for a full race. */
-export const chargeTime = (race: R): number => {
-  const { usable, raceKm } = config.energy;
-  return config.pit.stand + (pitBoost.gain * usable * 3600 * race.setup.laps * race.lapLength) / (raceKm * 1000) / pitBoost.kilowatts;
-};
+export const compulsory = (race: R, car: C, repairs: number): number => (race.state.series!.stop!.kind === 'swap' ? carSwap.stand : Math.max(repairs, chargeOf(car.ext.series!.stop!.charge).seconds));
 
 /** The stop is over: the battery is fuller, or it is another car. `work`: laps done, counted in work. */
 export function served(race: R, car: C, work: number): void {
   if (!serves(car)) return;
   const e = car.ext;
   const { kind } = race.state.series!.stop!;
-  e.energy = refilled(kind, e.energy, race.setup.laps - work, race.setup.laps);
+  e.energy = refilled({ kind, gain: chargeOf(e.series!.stop!.charge).gain }, e.energy);
   if (kind === 'swap') Object.assign(e, { attacked: 0, owes: false });
   e.empty = false;
   Object.assign(e.series!.stop!, { made: work, serves: false });
@@ -166,11 +190,13 @@ function stretch(map: EnergyMap, battery: number, laps: number, last: boolean): 
 export interface StopPlan extends Pick<StopState, 'at' | 'made'> {
   kind: StopKind;
   out: number;
+  /** What a charge puts in, as a share of the battery. 0 for a change of cars. */
+  gain: number;
 }
 /** This car's stop, or null when the race has none. */
 export function stopOf(race: R, car: C): StopPlan | null {
   const stop = car.ext.series?.stop;
-  return stop ? { kind: race.state.series!.stop!.kind, at: stopsAt(race, car), made: stop.made, out: outOf(race) } : null;
+  return stop ? { kind: race.state.series!.stop!.kind, at: stopsAt(race, car), made: stop.made, out: outOf(race), gain: race.state.series!.stop!.kind === 'boost' ? chargeOf(stop.charge).gain : 0 } : null;
 }
 /** How far round the lap the pit lane begins. */
 export const outOf = (race: R): number => race.track.branch('pit')!.out.mainS / race.lapLength;
@@ -179,18 +205,17 @@ export const outOf = (race: R): number => race.track.branch('pit')!.out.mainS / 
  * - Without a compulsory stop: the battery and the race.
  * - A charge counts from the start: a driver knows it is coming.
  * - With a second car there are two batteries, one to the stop and one from there to the flag. What is left in the first car is lost,
- *   and the second one is charged for the laps that are left.
+ *   and the second one starts full.
  */
 export function tankAt(map: EnergyMap, laps: number, stop: StopPlan | null, left: number, work: number): Tank {
   if (!stop) return { left, done: work, laps, map };
   if (stop.kind === 'boost') {
-    const all = 1 + pitBoost.gain;
-    return { left: (left + (stop.made === null ? pitBoost.gain : 0)) / all, done: work, laps, map: stretch(map, map.battery * all, laps, true) };
+    const all = 1 + stop.gain;
+    return { left: (left + (stop.made === null ? stop.gain : 0)) / all, done: work, laps, map: stretch(map, map.battery * all, laps, true) };
   }
   if (stop.made !== null) {
     const togo = laps - stop.made;
-    const charge = secondCar(togo, laps);
-    return { left: left / charge, done: work - stop.made, laps: togo, map: stretch(map, map.battery * charge, togo, true) };
+    return { left, done: work - stop.made, laps: togo, map: stretch(map, map.battery, togo, true) };
   }
   // The way into the pits begins before the line. A little more than that, or a car that has fought rolls the last metres.
   const to = Math.max(work + 0.03, stop.at - 1 + stop.out + carSwap.margin);
@@ -198,9 +223,26 @@ export function tankAt(map: EnergyMap, laps: number, stop: StopPlan | null, left
 }
 export const tankOf = (race: R, car: C, work: number): Tank => tankAt(race.state.energy!, race.setup.laps, stopOf(race, car), car.ext.energy, work);
 
-/** What is in the second car, as a share of the battery: enough for the laps that are left, with as much saving to do as in the first car. */
-const secondCar = (togo: number, laps: number): number => Math.min(1, (carSwap.charge * togo) / laps);
-/** What is in the battery after the stop, from what was in it before. `togo`: laps from there to the flag, of the race's `laps`. */
-export const refilled = (kind: StopKind, left: number, togo: number, laps: number): number => (kind === 'swap' ? secondCar(togo, laps) : left + pitBoost.gain);
+/** What is in the battery after the stop, from what was in it before. It can't be more than full. */
+export const refilled = ({ kind, gain }: Pick<StopPlan, 'kind' | 'gain'>, left: number): number => (kind === 'swap' ? 1 : Math.min(1, left + gain));
 /** Batteries a race takes. */
-export const batteries = (stop: StopPlan | null, laps: number): number => 1 + (stop ? refilled(stop.kind, 0, laps - (stop.made ?? stop.at - 1 + stop.out), laps) : 0);
+export const batteries = (stop: StopPlan | null): number => (!stop ? 1 : stop.kind === 'swap' ? 2 : 1 + stop.gain);
+
+/** The live call about the lap of the stop: at the end of which one, in the window and still to come. */
+export function callStopLap(race: R, car: C, value: unknown): true | string {
+  if (!stopDue(car)) return 'it has no stop to come';
+  const { from, to } = race.state.series!.stop!;
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < Math.max(from, nextChance(race, car)) || value > to) return `lap ${Math.max(from, nextChance(race, car))} to ${to}`;
+  car.ext.series!.stop!.at = value;
+  return true;
+}
+
+/** The live call about how long to charge. */
+export function callCharge(car: C, value: unknown): true | string {
+  const stop = car.ext.series?.stop;
+  if (!stop || stop.made !== null) return 'it has no charge to come';
+  const asked = CHARGES.find((c) => c === value);
+  if (!asked) return 'short, medium or long';
+  stop.charge = asked;
+  return true;
+}

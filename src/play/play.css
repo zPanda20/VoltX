@@ -42,6 +42,8 @@ body.race { --mine: #e9ff5a; }
 #plan label:hover { background: rgba(255, 255, 255, 0.05); }
 #plan label:has(:checked) { background: rgba(31, 217, 255, 0.14); }
 #plan input { flex: none; width: 17px; height: 17px; margin: 1px 0 0; accent-color: var(--volt); }
+#plan .stop-lap label { background: rgba(31, 217, 255, 0.14); cursor: default; }
+#plan .stop-lap input { display: block; width: 100%; height: 26px; margin: 2px 0 0; cursor: pointer; }
 #plan small { display: block; margin-top: 2px; color: var(--dim); font-size: 0.84rem; line-height: 1.35; }
 
 /* The battery over the race. The colours are the battery's everywhere: orange spends, green saves. */
@@ -53,7 +55,7 @@ body.race { --mine: #e9ff5a; }
 :is(.chart, .strip, .ahead) .empty { --kind: var(--empty); }
 .strip { display: flex; gap: 2px; }
 .strip i { flex: 1 1 0; min-width: 0; height: 5px; }
-#plan .chart { display: grid; grid-template-columns: 2.4rem minmax(0, 1fr); gap: 4px 6px; margin-top: 12px; font-size: 0.8rem; }
+#plan .chart { display: grid; grid-template-columns: 2.9rem minmax(0, 1fr); gap: 4px 6px; margin-top: 12px; font-size: 0.8rem; }
 #plan .chart > b { color: var(--dim); font-weight: 400; text-align: right; align-self: end; }
 #plan .chart .bars { position: relative; display: flex; gap: 2px; height: 92px; margin-top: 14px; background: rgba(255, 255, 255, 0.04); }
 #plan .chart .bars span { flex: 1; display: flex; align-items: end; }
@@ -65,8 +67,8 @@ body.race { --mine: #e9ff5a; }
 #plan .chart .foot span { flex: 1; min-width: 0; text-align: center; }
 /* What else happens on a lap: the stop, and Attack Mode. */
 #plan .chart .marks { align-items: center; min-height: 18px; }
+#plan .chart .marks b { margin: 0 -7px; white-space: nowrap; }
 #plan .marks b, #pit-wall .ahead b { display: block; font-size: 0.7rem; line-height: 16px; font-weight: 700; text-align: center; background: #fff; color: #0b0f16; }
-#plan .marks b + b { margin-top: 2px; }
 #plan .marks .on-mode, #pit-wall .ahead b.on-mode { background: var(--mode); }
 #plan label > span { flex: 1; }
 #plan label .strip { margin-top: 5px; }
@@ -110,13 +112,18 @@ body.race { --mine: #e9ff5a; }
 #pit-wall .ahead em { position: absolute; left: 0; right: 0; height: 0; border-top: 2px solid #fff; }
 /* Marks on the small chart: planned ones are outlined, what has happened is solid. */
 #pit-wall .ahead:has(b) { height: 44px; }
-#pit-wall .ahead b { position: absolute; left: 0; right: 0; top: 0; font-size: 0.62rem; line-height: 11px; }
-#pit-wall .ahead b + b { top: 12px; }
+#pit-wall .ahead b { position: absolute; left: -3px; right: -3px; top: 0; font-size: 0.62rem; line-height: 11px; white-space: nowrap; }
+#pit-wall .ahead b.on-stop { top: 12px; left: -5px; right: -5px; z-index: 1; }
 #pit-wall .ahead b:not(.done) { background: rgb(9, 13, 22); box-shadow: inset 0 0 0 1px #fff; color: #fff; }
 #pit-wall .ahead b.on-mode:not(.done) { background: rgb(9, 13, 22); box-shadow: inset 0 0 0 1px var(--mode); }
 #pit-wall .power { padding: 0 6px 4px; }
 #pit-wall .power button { width: 100%; height: 28px; font-size: 0.86rem; font-weight: 600; box-shadow: inset 3px 0 0 var(--mode); }
 #pit-wall .power button[aria-pressed='true'], #pit-wall .power button.on { background: var(--mode); color: #0b0f16; opacity: 1; }
+/* The compulsory stop: its lap, and how long it charges. Gone once it is made. */
+#pit-wall .plan-stop { display: flex; gap: 2px; align-items: center; padding: 0 6px 4px; }
+#pit-wall .plan-stop[hidden] { display: none; }
+#pit-wall .plan-stop b { flex: 0 0 4.9rem; text-align: center; font-size: 0.84rem; white-space: nowrap; }
+#pit-wall .plan-stop button { flex: 1; white-space: nowrap; height: 26px; padding: 0 2px; font-size: 0.84rem; font-weight: 500; }
 #pit-wall :is(.orders, .temper) button { height: 28px; font-weight: 500; }
 #pit-wall button:not(:disabled):hover { filter: brightness(1.25); }
 #pit-wall button:disabled { opacity: 0.4; cursor: default; }
@@ -144,6 +151,12 @@ body.playing #map { bottom: 50px; }
   #pit-wall p { padding: 0 6px; font-size: 0.74rem; }
   #pit-wall :is(.energy, .orders, .temper) { padding: 4px 4px 0; gap: 2px; }
   #pit-wall :is(.energy, .orders, .temper) button { height: 34px; padding: 0 1px; font-size: 0.74rem; white-space: normal; line-height: 1.05; }
+  /* Room for all five buttons beside the lap. */
+  #pit-wall .plan-stop { padding: 0 4px 4px; }
+  #pit-wall .plan-stop b { flex-basis: 2.7rem; font-size: 0.78rem; }
+  #pit-wall .plan-stop b span { display: none; }
+  #pit-wall .plan-stop b::first-letter { text-transform: uppercase; }
+  #pit-wall .plan-stop button { padding: 0; font-size: 0.74rem; }
   #plan .chart .strip i { font-size: 0.6rem; letter-spacing: -0.03em; }
   #plan .marks b { font-size: 0.55rem; letter-spacing: -0.04em; }
   body.race.playing { --clear: 372px; --most: 8; }
@@ -156,6 +169,11 @@ body.playing #map { bottom: 50px; }
   /* The forecast takes a line more. */
   body.race.playing:has(.forecast:not(:empty)) { --clear: 402px; }
   body.playing:has(.forecast:not(:empty)) :is(#caption, #lights) { bottom: 402px; }
+  /* And so does the row for the stop. */
+  body.race.playing:has(.plan-stop) { --clear: 402px; }
+  body.playing:has(.plan-stop) :is(#caption, #lights) { bottom: 402px; }
+  body.race.playing:has(.plan-stop):has(.forecast:not(:empty)) { --clear: 432px; }
+  body.playing:has(.plan-stop):has(.forecast:not(:empty)) :is(#caption, #lights) { bottom: 432px; }
 }
 @media (max-height: 500px) and (min-width: 701px) {
   /* All six calls in one row, so that both cars end above the controls. */
@@ -176,8 +194,11 @@ body.playing #map { bottom: 50px; }
   /* Low marks, and with Attack Mode its button takes the note's place: the note goes beside the battery. */
   #pit-wall .ahead:has(b) { height: 26px; }
   #pit-wall .ahead b { line-height: 9px; font-size: 0.55rem; }
-  #pit-wall .ahead b + b { top: 10px; }
+  #pit-wall .ahead b.on-stop { top: 10px; }
   #pit-wall .power { padding: 1px 6px 2px 1px; }
+  #pit-wall .plan-stop { grid-column: 1 / -1; padding: 0 1px 2px; }
+  #pit-wall .plan-stop button { height: 23px; font-size: 0.74rem; }
+  #pit-wall .plan-stop b { font-size: 0.74rem; }
   #pit-wall .power button { height: 31px; font-size: 0.74rem; }
   #pit-wall section:has(.power) > .battery { grid-column: 1; grid-row: 3; }
   #pit-wall section:has(.power) > .tires { grid-column: 1; grid-row: 3; margin-top: 0; }
@@ -204,4 +225,9 @@ body.playing #map { bottom: 50px; }
 @media (max-height: 500px) {
   #start .sheet { overflow: auto; }
   #start .scroll { overflow: visible; }
+}
+@media (max-height: 500px) and (max-width: 700px) {
+  #pit-wall :is(.energy, .orders, .temper) button { height: 28px; }
+  #pit-wall :is(.power, .plan-stop) button { height: 24px; }
+  #pit-wall p.battery { min-height: 1.35em; }
 }
