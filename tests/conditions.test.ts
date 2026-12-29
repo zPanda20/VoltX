@@ -6,6 +6,7 @@ import { drawn, forecastRain, neutral, punctureChance, tiresHold, type RainRepor
 import { drawRain, gripIn } from '../rules/street/conditions/rain.ts';
 import { riskPuncture } from '../rules/street/conditions/punctures.ts';
 import { breakPart, repairTime, whole } from '../rules/street/damage.ts';
+import { sameCorner } from '../rules/street/energy.ts';
 import { cheapNow, choice, wouldStop } from '../rules/street/pits.ts';
 import { street, type StreetCar, type StreetRace } from '../rules/street/index.ts';
 import { nextSession, type QualifyingLap } from '../rules/street/qualifying.ts';
@@ -322,6 +323,26 @@ describe('rain', () => {
     assert.equal(dry.reports.length, 0);
     assert.ok(wet.reports.length > 0 && wet.reports[0]!.laps.length === 3 && wet.reports[0]!.water > 0.3);
     assert.ok(gripIn(0) === 1 && gripIn(1) < gripIn(0.5));
+  });
+
+  test('a wet road changes no corner into one that is not worth rolling into, and leaves as little energy as a dry one', () => {
+    const on = (conditions?: StreetConditions) => {
+      const race = start(1, 20, conditions);
+      drive(race, (r) => r.t > 1);
+      const { energy } = race.state;
+      race.dispose();
+      return energy!;
+    };
+    const [dry, wet] = [on(), on({ rain: 'wet' })];
+    const pairs = wet.zones.flatMap((zone) => dry.zones.filter((z) => sameCorner(z, zone)).map((z) => [zone, z] as const));
+    assert.ok(pairs.length > dry.zones.length / 2);
+    for (const [zone, before] of pairs) {
+      assert.ok(zone.speed < before.speed);
+      assert.ok(Math.abs(zone.worth - before.worth) < 1e-9, `${zone.worth} at ${zone.brake} m, ${before.worth} on a dry road`);
+    }
+    assert.ok(wet.battery < dry.battery && Math.abs(wet.flat / dry.flat - 1) < 0.1, `${wet.flat} and ${dry.flat} batteries flat out`);
+    // Whoever falls short makes up for it sooner, but only in a race that is wet all the way.
+    assert.ok(wet.owes! > 1 && dry.owes === undefined && on({ rain: 'showers' }).owes === undefined);
   });
 
   test('the forecast is right about now and less sure of later', () => {

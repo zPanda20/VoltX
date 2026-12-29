@@ -9,10 +9,10 @@ Full course yellows, rain and tire wear, in `rules/street/conditions/`. Mileston
 - **Fresh tires** at every stop, and drivers who know that a stop is cheap under a yellow and costs every place behind a safety car (rules version 21; `docs/street-rules.md`, Conditions). The safety car was raced together with charging and car swaps, called at six moments around the window: nobody got stuck, missed the stop or came out ahead of the line.
 - **Punctures** with tire wear on (`punctures.ts`, rules version 23, Luke 2026-12-28): from worn tires, from bad luck, and more of both on a bent wheel hub. The pit wall says from when on the tires are in danger, and names a bent hub.
 - Events for the pages: `hub`, `yellow`, `yellow-ends`, `green`, `weather` (`shared/street.ts`).
+- **Races that are wet from start to flag**, at 20 laps (rules version 27). Drivers roll into the slower corners too, as in the dry, and whoever falls short of the plan makes up for it sooner: nobody runs dry any more (it was 6 to 7% at Bern and Marrakesh). Raced 48 times each at Monaco, Tempelhof, Bern, Seoul and Marrakesh: every target met, but at Monaco lifting costs 113 s over a full race where 120 is the least. Luke is asked whether that will do in the wet.
 
 ## Next
-1. Tune races that are wet from start to flag.
-2. Longer races (Luke wants 20 laps, 2026-12-28): the sums of a stop go by laps that are left, so they carry over, but nothing here has been raced over more than 8. New tires bring more there and may be worth a stop by themselves under a yellow.
+Longer races (Luke wants 20 laps, 2026-12-28): the sums of a stop go by laps that are left, so they carry over, but were set with races of 8. New tires bring more there and may be worth a stop by themselves under a yellow.
 
 ## Good to know
 - Not from these rules, seen on the way: with car swaps on, cars touch 10 to 20 times a race on the way into, in and out of the pit lane, with or without a yellow.
