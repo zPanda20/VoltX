@@ -6,20 +6,24 @@
  * ?track=bern&seed=7&laps=8 picks the event. ?from=race runs qualifying without showing it.
  * ?rules=attackMode,pitBoost switches the series' rules on (carSwap is the third).
  * ?yellows=1 (or safety, for a safety car as well), ?rain=showers (or wet, any) and ?wear=1 switch these on for the race.
+ * ?season=home is the season's screen, and ?season=race with the season's seed (of) and the round is
+ * its next round: track, team and rules are then the season's (src/season/).
  * ?team=ashcombe runs that team (src/play/), ?team=none only watches. Without it the first screen asks.
  * Space pauses, 1, 2 and 4 set the speed, Escape gives the picture back to the director.
  */
 import './race.css';
-import { createRace, createRaceContext, initPhysics, leaderLap, standingsAt, step, TICK, Track, type Race, type RaceContext, type RaceEvent } from 'race-manager-3d-engine';
+import { createRace, createRaceContext, initPhysics, leaderLap, raceResults, standingsAt, step, TICK, Track, type CarResult, type Race, type RaceContext, type RaceEvent } from 'race-manager-3d-engine';
 import config from '../../config/street.json' with { type: 'json' };
 import { street, type StreetCar, type StreetRace } from '../../rules/street/index.ts';
 import { gridOf, lapsOf, nextSession, outOf, qualifying, type EnergyMap, type EventSetup, type QualifyingLap, type Session, type StreetSetup } from '../../shared/street.ts';
 import { TRACKS, trackId } from '../../shared/tracks.ts';
+import { field } from '../../data/drivers.ts';
 import { MAKES } from '../../data/makes.ts';
 import { decidesAt, entryCalls, seriesFrom, seriesWords, type CarPlan } from '../play/choices.ts';
 import { PitWall } from '../play/panel.ts';
-import { askPlan, showStart } from '../play/screens.ts';
-import { standInSetup } from '../viewer/standIn.ts';
+import { askPlan, showStart, type Start } from '../play/screens.ts';
+import { addressOfRound, eventOf, goOn, isOver, isRoundAt, load, newSeason, nextRound, pointsOf, record, resultOf, ROUNDS, roundName, save, SEEDS } from '../season/season.ts';
+import { showSeason } from '../season/screens.ts';
 import { Captions } from './graphics/captions.ts';
 import { el, setClass, setText } from './graphics/dom.ts';
 import { Lights } from './graphics/lights.ts';
@@ -59,6 +63,9 @@ function goTo(change: Record<string, string | number>): void {
   location.href = address.href;
 }
 
+/** Another page, with only this in its address. */
+const visit = (address: Record<string, string>): void => location.assign(`?${new URLSearchParams(address)}`);
+
 const clockWords = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 const nextFrame = () => new Promise(requestAnimationFrame);
 
@@ -75,19 +82,69 @@ interface Show {
   info(): Record<string, unknown>;
 }
 
+/** Reading `localStorage` throws where the browser is told to keep nothing. */
+const store: Pick<Storage, 'getItem' | 'setItem'> = {
+  getItem: (key) => localStorage.getItem(key),
+  setItem: (key, value) => localStorage.setItem(key, value),
+};
+const kept = load(store);
+/** The season this page races a round of, or null for a single race. */
+const season = kept && isRoundAt(kept, params) ? kept : null;
 /** The team the viewer runs, or null for watching only. */
-const team = MAKES.find(({ id }) => id === params.get('team'))?.id ?? null;
-const series = seriesFrom(params.get('rules'));
+const team = season ? season.team : (MAKES.find(({ id }) => id === params.get('team'))?.id ?? null);
+const series = season ? season.series : seriesFrom(params.get('rules'));
+
+/** The season's screen, or the choices for a new one. */
+function seasonScreen(): void {
+  if (kept && !params.has('new')) {
+    return showSeason(document.body, kept, {
+      race: (from) => visit({ ...addressOfRound(kept), ...(from && { from }) }),
+      next: () => {
+        // If another tab has gone on already, the screen shows that season.
+        goOn(store, kept);
+        visit({ season: 'home' });
+      },
+      restart: () => visit({ season: 'home', new: '1' }),
+      leave: () => visit({}),
+    });
+  }
+  showStart(document.body, field(), TRACKS, 'monaco', begin, {
+    series: kept?.series ?? { attackMode: true },
+    conditions: kept?.conditions ?? { yellows: true, safetyCar: true, rain: 'any', wear: true },
+    newSeason: { rounds: ROUNDS.length, replaces: kept ? `Season ${kept.number} is deleted once you pick a team or follow it as a spectator.` : '' },
+  });
+}
+function begin({ team, series, conditions }: Start): void {
+  if (save(store, newSeason(Date.now() % SEEDS, team, series, conditions))) return visit({ season: 'home' });
+  const words = document.querySelector('#start header p')!;
+  words.setAttribute('role', 'alert');
+  words.className = 'problem';
+  setText(words, 'This browser does not let the page save anything, so a season cannot be kept. Allow it in the browser\'s settings and pick again. Single races work without it.');
+}
 
 async function start(loading: HTMLElement, note: HTMLElement) {
-  const track = trackId(params.get('track'));
-  if (team === null && params.get('team') !== 'none') {
+  if (params.has('season') && !season) {
     loading.hidden = true;
-    return showStart(document.body, standInSetup(0, 1).entries, TRACKS, track, (chosen) => goTo({ team: chosen.team ?? 'none', track: chosen.track, rules: seriesWords(chosen.series), from: chosen.qualifying ? '' : 'race', ...addressOf(chosen.conditions) }), series, conditionsIn(params));
+    return seasonScreen();
+  }
+  const round = season && nextRound(season)!;
+  const track = trackId(round ? round.track : params.get('track'));
+  if (!season && team === null && params.get('team') !== 'none') {
+    loading.hidden = true;
+    const onStart = (chosen: Start) => goTo({ team: chosen.team ?? 'none', track: chosen.track, rules: seriesWords(chosen.series), from: chosen.qualifying ? '' : 'race', ...addressOf(chosen.conditions) });
+    return showStart(document.body, field(), TRACKS, track, onStart, {
+      series,
+      conditions: conditionsIn(params),
+      season: {
+        label: kept ? `Go on with season ${kept.number}` : 'Start a season',
+        hint: kept ? (isOver(kept) ? 'It is over: see the final standings.' : `Round ${kept.rounds.length + 1} of ${ROUNDS.length} is next: ${roundName(nextRound(kept)!)}.`) : `${ROUNDS.length} rounds on ${ROUNDS.length / 2} circuits, with points for drivers and teams.`,
+        open: () => visit({ season: 'home' }),
+      },
+    });
   }
   const entry = { ...TRACKS[track], name: TRACK_NAMES[track] ?? TRACKS[track].label };
-  // Until the season says who drives: the stand-in field, in any order. Qualifying sets the grid.
-  const event: EventSetup = { seed: wholeNumber('seed', 7, 0, 2 ** 27), laps: wholeNumber('laps', config.race.laps, 1, 50), entries: standInSetup(0, 1).entries, conditions: conditionsIn(params) };
+  const laps = wholeNumber('laps', config.race.laps, 1, 50);
+  const event: EventSetup = season ? eventOf(season, laps) : { seed: wholeNumber('seed', 7, 0, 2 ** 27), laps, entries: field(), conditions: conditionsIn(params) };
   setText(note, `Loading ${entry.name}`);
 
   const body = document.body;
@@ -132,7 +189,13 @@ async function start(loading: HTMLElement, note: HTMLElement) {
   const menu = $<HTMLSelectElement>('track');
   menu.append(...Object.entries(TRACKS).map(([id, { label }]) => new Option(label, id, id === track, id === track)));
   menu.onchange = () => goTo({ track: menu.value });
-  $('menu').onclick = () => goTo({ team: '', from: '' });
+  // In a season the calendar picks the track.
+  menu.hidden = season !== null;
+  $('menu').onclick = () => (season ? visit({ season: 'home' }) : goTo({ team: '', from: '' }));
+  if (season) {
+    setText($('menu'), 'Season');
+    $('menu').title = 'Back to the season. This round then starts again from the beginning';
+  }
   const full = $('full');
   full.hidden = !document.fullscreenEnabled;
   full.onclick = () => void (document.fullscreenElement ? document.exitFullscreen() : body.requestFullscreen());
@@ -153,8 +216,6 @@ async function start(loading: HTMLElement, note: HTMLElement) {
   // Building the town and working out the racing lines take a few seconds: let the page say so first.
   await nextFrame();
   const road = new Track(entry.def);
-  // A big track's scenery may be fetched first.
-  const picture = new Picture(canvas, track, await entry.build());
   const contexts: Partial<Record<Session['rules'], RaceContext>> = {};
   const contextFor = (rules: Session['rules']) => (contexts[rules] ??= createRaceContext(road, rules === 'street' ? street : qualifying));
 
@@ -178,8 +239,11 @@ async function start(loading: HTMLElement, note: HTMLElement) {
     return found;
   }
 
+  /** Where a race without a picture has got to. */
+  const lapOf = (race: Race): string => `Racing to the flag: lap ${Math.min(race.setup.laps, Math.max(1, race.cars[race.order[0]!]!.lap))} of ${race.setup.laps}`;
+
   /** A session without a picture, in slices, so that the page stays alive. */
-  async function runQuietly(session: Session): Promise<QualifyingLap[]> {
+  async function runQuietly(session: Session): Promise<{ laps: QualifyingLap[]; results: CarResult[] }> {
     waiting(`${session.label}: on track`, true);
     await nextFrame();
     const race = createRace(contextFor(session.rules), session.setup, { frames: 'none' });
@@ -187,11 +251,38 @@ async function start(loading: HTMLElement, note: HTMLElement) {
     while (!race.finished) {
       const until = performance.now() + BUDGET.skip;
       while (!race.finished && performance.now() < until) for (let i = 0; i < 32 && !race.finished; i++) events.push(...step(race).events);
+      if (session.kind === 'race') setText(note, lapOf(race));
       await nextFrame();
     }
+    const results = raceResults(race);
     race.dispose();
-    return lapsOf(session, events);
+    return { laps: lapsOf(session, events), results };
   }
+
+  /** The race of a round is over: into the season with it. */
+  function recordRound({ setup }: Session, results: readonly CarResult[]): { kept: boolean; points: number[] } {
+    const drivers = setup.entries.map(({ driver }) => driver.id);
+    const result = resultOf(drivers, results);
+    const points = pointsOf(result);
+    return { kept: record(store, season!, result), points: drivers.map((id) => points.get(id) ?? 0) };
+  }
+  const NOT_KEPT = 'This result could not be saved in the season';
+
+  // Only the result: no town, no picture.
+  if (season && params.get('from') === 'result') {
+    const done: QualifyingLap[][] = [];
+    for (let session; (session = nextSession(event, done)); ) {
+      if (session.kind === 'race') (session.setup as StreetSetup).series = series;
+      const { laps, results } = await runQuietly(session);
+      done.push(laps);
+      if (session.kind === 'race' && !recordRound(session, results).kept) return waiting(NOT_KEPT, false);
+    }
+    // Not a page to come back to.
+    return location.replace('?season=home');
+  }
+
+  // A big track's scenery may be fetched first.
+  const picture = new Picture(canvas, track, await entry.build());
 
   /**
    * Show one session. Comes back with its laps when the viewer moves on, and with `quiet` if the rest of qualifying
@@ -261,12 +352,16 @@ async function start(loading: HTMLElement, note: HTMLElement) {
         card.hide();
         if (!timed) {
           const winner = entries[view.results[0]!.car]!.driver.name;
-          showResults(resultsBox, `${winner} wins at ${entry.name}`, `${session.label}, ${setup.laps} laps`, entries, view.results, {
-            // The next one starts with its qualifying again.
-            'Next event': () => goTo({ seed: event.seed + 1, from: '' }),
-            'Race again': () => goTo({ from: 'race' }),
-            ...look,
-          });
+          const scored = season && recordRound(session, view.results);
+          const where = season ? `Round ${season.rounds.length + 1} of ${ROUNDS.length}, ${roundName(round!)}` : session.label;
+          const buttons: ResultButtons = season
+            ? { 'Season standings': () => visit({ season: 'home' }) }
+            : {
+                // The next one starts with its qualifying again.
+                'Next event': () => goTo({ seed: event.seed + 1, from: '' }),
+                'Race again': () => goTo({ from: 'race' }),
+              };
+          showResults(resultsBox, `${winner} wins at ${entry.name}`, `${where}, ${setup.laps} laps${scored && !scored.kept ? `. ${NOT_KEPT}` : ''}`, entries, view.results, { ...buttons, ...look }, scored?.points);
           return markMine(view.results.map((result) => result.car));
         }
         const laps = lapsOf(session, view.events);
@@ -300,8 +395,7 @@ async function start(loading: HTMLElement, note: HTMLElement) {
             tower.settle();
             over = LINGER;
           } else {
-            const leader = live.race.cars[live.race.order[0]!]!;
-            return waiting(timed ? `${session.label}: on track` : `Racing to the flag: lap ${Math.min(setup.laps, Math.max(1, leader.lap))} of ${setup.laps}`, true);
+            return waiting(timed ? `${session.label}: on track` : lapOf(live.race), true);
           }
         } else if (!paused) {
           const target = time + real * speed;
@@ -451,7 +545,7 @@ async function start(loading: HTMLElement, note: HTMLElement) {
     if (!session) break;
     if (session.kind === 'race') (session.setup as StreetSetup).series = series;
     if (quiet && session.kind !== 'race') {
-      done.push(await runQuietly(session));
+      done.push((await runQuietly(session)).laps);
       continue;
     }
     const mine = placesOf(session);
@@ -461,7 +555,7 @@ async function start(loading: HTMLElement, note: HTMLElement) {
       await nextFrame();
       const { map, out, zone } = energyMap(session);
       loading.hidden = true;
-      plans = await askPlan(body, `Race at ${entry.name}`, event.laps, map, mine.map((car) => ({ car, entry: session.setup.entries[car]! })), series, out, zone);
+      plans = await askPlan(body, round ? `Round ${season!.rounds.length + 1}: ${roundName(round)}` : `Race at ${entry.name}`, event.laps, map, mine.map((car) => ({ car, entry: session.setup.entries[car]! })), series, out, zone);
       plans.forEach((plan, i) => (session.setup.entries[mine[i]!]!.calls = { ...entryCalls(plan) }));
     }
     const played = await play(session, done, plans);

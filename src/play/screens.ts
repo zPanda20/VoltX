@@ -23,8 +23,18 @@ export interface Start {
   conditions: StreetConditions;
 }
 
-/** The first screen. `onStart` loads the event. `series` and `conditions`: what is switched on to begin with. */
-export function showStart(host: HTMLElement, entries: readonly Entry[], tracks: Record<string, { label: string }>, track: string, onStart: (start: Start) => void, series: SeriesSwitches = {}, conditions: StreetConditions = {}): void {
+export interface StartLook {
+  /** What is switched on to begin with. */
+  series?: SeriesSwitches | undefined;
+  conditions?: StreetConditions | undefined;
+  /** The way to the season, above everything else. */
+  season?: { label: string; hint: string; open: () => void };
+  /** Pick a team and the rules for a new season instead: no track to choose, and no qualifying. `replaces`: what it puts an end to. */
+  newSeason?: { rounds: number; replaces: string };
+}
+
+/** The first screen. `onStart` loads the event. */
+export function showStart(host: HTMLElement, entries: readonly Entry[], tracks: Record<string, { label: string }>, track: string, onStart: (start: Start) => void, { series = {}, conditions = {}, season, newSeason }: StartLook = {}): void {
   const box = el(host, 'div', 'start');
   const teams = MAKES.map((make) => {
     const drivers = entries.filter((e) => e.driver.team === make.id).map(({ driver }) => {
@@ -33,13 +43,14 @@ export function showStart(host: HTMLElement, entries: readonly Entry[], tracks: 
     });
     return `<button data-team="${esc(make.id)}">${teamBar(make.colors)}<strong>${esc(make.name)}</strong><small>${SHAPES[make.chassis]}</small>${drivers.join('')}</button>`;
   });
-  box.innerHTML = `<div class="sheet"><header><span>VoltX</span><h2>Watch a race or run a team</h2><p>These settings count for both.</p></header>
-    <div class="options"><label>Track <select id="start-track"></select></label><label><input type="checkbox" id="start-qualifying" checked> Show qualifying first</label></div>
+  box.innerHTML = `<div class="sheet"><header><span>VoltX</span><h2>${newSeason ? 'A new season' : 'Watch a race or run a team'}</h2><p>${newSeason ? `${newSeason.rounds} rounds. These rules count for all of them. ${esc(newSeason.replaces)}` : season ? 'Race a whole season, or a single race with the settings below.' : 'These settings count for both.'}</p></header>
+    ${season ? `<button class="season"><strong>${esc(season.label)}</strong><small>${esc(season.hint)}</small></button>` : ''}
+    <div class="options"${newSeason ? ' hidden' : ''}><label>Track <select id="start-track"></select></label><label><input type="checkbox" id="start-qualifying" checked> Show qualifying first</label></div>
     <div class="options"><label title="${SERIES.attackMode.hint}"><input type="checkbox" id="start-mode"${series.attackMode ? ' checked' : ''}> Attack Mode</label>
       <label>Pit stop <select id="start-stop"><option value="">Only for repairs</option>${(['pitBoost', 'carSwap'] as const).map((kind) => `<option value="${kind}"${series[kind] ? ' selected' : ''}>${SERIES[kind].label}</option>`).join('')}</select></label>
       <p class="rules"></p></div>
     <div class="options"><label>Weather <select id="start-rain"></select></label><label>Yellows <select id="start-yellows"></select></label><label><input type="checkbox" id="start-wear"> Tire wear</label></div>
-    <div class="scroll"><button class="watch"><strong>Watch as a spectator</strong><small>No team, no plan and no calls. The AI runs all ${entries.length} cars, and the picture follows the best of the action.</small></button>
+    <div class="scroll"><button class="watch"><strong>${newSeason ? 'Follow it as a spectator' : 'Watch as a spectator'}</strong><small>No team, no plan and no calls. The AI runs all ${entries.length} cars, and the picture follows the best of the action.</small></button>
       <h3>Or run a team</h3><p>You run both cars: set the plan, then make the calls while they race.</p><div class="teams">${teams.join('')}</div></div></div>`;
   const menu = box.querySelector<HTMLSelectElement>('#start-track')!;
   menu.append(...Object.entries(tracks).map(([id, { label }]) => new Option(label, id, id === track, id === track)));
@@ -61,6 +72,7 @@ export function showStart(host: HTMLElement, entries: readonly Entry[], tracks: 
   const start = (team: string | null) => onStart({ team, track: menu.value, qualifying: qualifying.checked, series: chosen(), conditions: { rain: rain.value as RainCall, yellows: yellows.value !== 'none', safetyCar: yellows.value === 'safety', wear: wear.checked } });
   for (const button of box.querySelectorAll<HTMLElement>('[data-team]')) button.onclick = () => start(button.dataset.team!);
   box.querySelector<HTMLElement>('.watch')!.onclick = () => start(null);
+  if (season) box.querySelector<HTMLElement>('.season')!.onclick = season.open;
 }
 
 export interface PlannedCar {

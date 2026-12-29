@@ -174,7 +174,8 @@ body.idle { cursor: none; }
 #results .pos { width: 30px; text-align: center; font-weight: 700; }
 #results .driver { display: flex; align-items: center; gap: 7px; }
 #results .team, #results .stops { color: var(--dim); }
-#results :is(th, td):is(.time, .best, .energy, .stops) { text-align: right; }
+#results :is(th, td):is(.time, .best, .energy, .stops, .points) { text-align: right; }
+#results td.points { font-weight: 700; }
 #results .time small { display: block; color: var(--bad); font-size: 0.7rem; }
 #results .best.fastest { color: var(--best); font-weight: 700; }
 #results .moved { margin-left: 6px; font-size: 0.76rem; color: var(--good); }

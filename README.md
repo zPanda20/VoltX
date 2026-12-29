@@ -16,5 +16,6 @@ npm run dev        # http://localhost:5173
 | `npm run typecheck` | Types |
 | `npm test` | Tests |
 | `npm run drama` | Races 200 seeds at Monaco (about half an hour) and checks them against the targets of milestone 1 |
+| `npx tsx scripts/season.ts` | Runs a whole season without a picture (about a minute and a half) and prints how the championships went |
 | `npm run cars` | Writes the car models in `assets/cars/` again, after a change to their code |
 | `npm run build` | The page, into `dist/` |
