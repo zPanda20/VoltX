@@ -47,6 +47,15 @@ export interface Zone {
   room: number;
 }
 
+/** Within this many metres two braking zones can be for the same corner. */
+const SAME = 40;
+/** The zone among these for the same corner as this one, on a wetter or drier road. Corners can be close together, so it is the nearest. */
+export function sameCorner(zones: Zone[], { brake, end }: Pick<Zone, 'brake' | 'end'>): Zone | undefined {
+  const off = (zone: Zone): number => Math.abs(zone.brake - brake) + Math.abs(zone.end - end);
+  const near = zones.filter((zone) => Math.abs(zone.brake - brake) < SAME && Math.abs(zone.end - end) < SAME);
+  return near.sort((a, b) => off(a) - off(b))[0];
+}
+
 /** What driving this track costs, for one set of lifts. */
 export interface EnergyMap {
   zones: Zone[];
@@ -65,6 +74,8 @@ export interface EnergyMap {
   loses: number[];
   /** Laps at the end in which everyone races with what is left. Left out: `finale` of the config. 0 when a battery only has to last to a stop. */
   finale?: number;
+  /** How many times as much further than usual a driver who is short of the plan rolls (`owesLift`). Left out: once. */
+  owes?: number;
 }
 
 const SLOWER = 0.05;
@@ -167,7 +178,8 @@ const lapOf = (line: RacingLine, zones: Zone[], lift: number, each?: (i: number,
 /** The battery for a race of this many metres (m²/s² for each kilogram): the real one's share for that part of a full race. */
 export const batteryFor = (metres: number): number => (((numbers.usable * 3.6e6) / vehicle.mass) * (metres / (numbers.raceKm * 1000))) / numbers.thirst;
 
-export function mapEnergy(line: RacingLine, laps: number): EnergyMap {
+/** `dry`: on a wet road, the zones of the dry one. Cars come to every corner slower there, but a corner is as good to roll into as it was. */
+export function mapEnergy(line: RacingLine, laps: number, dry?: Zone[]): EnergyMap {
   const h = line.path.length / line.vCap.length;
   const speeds: number[] = [];
   const braking: boolean[] = [];
@@ -182,8 +194,9 @@ export function mapEnergy(line: RacingLine, laps: number): EnergyMap {
     let end = i;
     while (braking[end % count] && end < i + count) end++;
     const speed = speeds[end % count]!;
-    const worth = Math.max(0, Math.min(1, (speeds[i]! - numbers.liftFrom) / (numbers.liftFull - numbers.liftFrom)));
-    if (speeds[i]! - speed > numbers.zoneDrop) zones.push({ brake: i * h, end: (end % count) * h, speed, drop: speeds[i]! - speed, worth, room: 0 });
+    const at = { brake: i * h, end: (end % count) * h };
+    const worth = (dry && sameCorner(dry, at))?.worth ?? Math.max(0, Math.min(1, (speeds[i]! - numbers.liftFrom) / (numbers.liftFull - numbers.liftFrom)));
+    if (speeds[i]! - speed > numbers.zoneDrop) zones.push({ ...at, speed, drop: speeds[i]! - speed, worth, room: 0 });
   }
   const length = line.path.length;
   zones.forEach((zone, k) => {
@@ -423,7 +436,7 @@ function mostRolled(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): num
   // So it is for anyone who is short.
   if (attacksOn(car)) return numbers.liftShare;
   const lapsLeft = Math.max(0.5, lapsOfBattery(race, car));
-  return Math.min(numbers.owesMost, numbers.liftShare + (numbers.owesLift * Math.max(0, -car.ext.spare)) / forLaps(race.setup.laps) / lapsLeft);
+  return Math.min(numbers.owesMost, numbers.liftShare + (numbers.owesLift * (race.state.energy!.owes ?? 1) * Math.max(0, -car.ext.spare)) / forLaps(race.setup.laps) / lapsLeft);
 }
 
 /** How far it is to the next braking zone worth a pass (m). */

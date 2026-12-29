@@ -264,10 +264,13 @@ The end of the pit lane is shut from when it leads the field until the last car 
 | `grip`, `steps` | The share of the dry grip for each amount of water, taken in steps. There is one tire for all weather, as in Formula E, so nobody has to stop. With 0.7 on a soaked road (now 0.76) there was far less passing |
 | `wheelspin` | How much likelier a poor start is on a wet road |
 | `maps` | The energy a lap takes is worked out for this many amounts of water, and mixed in between |
-| `lessEnergy` | A race that is wet all the way gets a smaller battery, by this share of what a wet lap saves. Corners are slower in the wet, so braking and pulling away take less. With a full battery nobody has to save, and then nobody passes. With 1 instead of 0.8, 7% of the cars ran dry. A shower takes nothing off: nobody knew |
+| `lessEnergy` | A race that is wet all the way gets a smaller battery, by this share of what a wet lap saves. Corners are slower in the wet, so braking and pulling away take less. With a full battery nobody has to save, and then nobody passes. At 1 the battery is good for as many laps flat out as in the dry: that costs Monaco 121 s of lifting over a full race instead of 113, but there were fewer passes on every track and about one car fewer close to the leader (48 races each). A shower takes nothing off: nobody knew |
+| `owes` | In such a race a driver who falls short of the plan rolls this many times as much further for it (see `owesLift`). Lifting saves less on a wet road, and a driver of a thirsty car fell a little further behind every lap and made up for it only at the end: 6 to 7% of the cars ran dry within sight of the flag at Bern and Marrakesh |
 | `drift`, `reportEvery` | Teams get a forecast lap by lap. It is right about now, and up to `drift` too early or too late about later |
 
 A wet road makes a mistake turn into a spin more often: the engine does that under 0.8 of the grip.
+
+A corner is as good to roll into on a wet road as on a dry one (`worth` of a zone, in `mapEnergy`). Drivers judge that by the speed they arrive at, and in the wet they arrive slower everywhere. So they hardly lifted for the slower corners, and at Monaco they were off the power for 30 m before braking, against 53 m in the dry.
 
 **Tire wear.** At 1 a set is worn out, which an average driver reaches at the flag, whatever the distance. A worn set takes `loses` of the speed in the corners. An attack wears it `attack` times as fast, saving `save` times, racing side by side or going for a pass `fights` times. A steady driver is easier on it (`consistency`), a wet road too (`wet`), and a slide leaves a `flatSpot`.
 

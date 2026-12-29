@@ -7,7 +7,7 @@
  */
 import { TICK, type Race, type SurfaceGrip } from 'race-manager-3d-engine';
 import config from '../../../config/street.json' with { type: 'json' };
-import { mapEnergy, type EnergyMap, type Zone } from '../energy.ts';
+import { mapEnergy, sameCorner, type EnergyMap, type Zone } from '../energy.ts';
 import type { StreetCar, StreetRace } from '../index.ts';
 import { ownBattery } from '../series/index.ts';
 
@@ -147,22 +147,23 @@ const known = new WeakMap<object, Map<number, EnergyMap[]>>();
  * Working that out takes too long to do in the middle of a race. So it is done before the start for a few amounts of water, and what lies between them is mixed.
  *
  * With a full battery a wet race would hardly need saving, and then there is no reason to sit in a tow or to pass. So for a
- * race that is wet all the way (`counts`) every car gets less, by `lessEnergy` of what a wet lap takes less than a dry one: lifting
- * saves less in the wet, so with all of it cars run dry.
+ * race that is wet all the way (`counts`) every car gets less, by `lessEnergy` of what a wet lap takes less than a dry one. Lifting
+ * saves less in the wet, so there whoever falls short of the plan also makes up for it sooner (`owes`), or cars run dry.
  */
 function mapIn(race: R, water: number, counts: number): EnergyMap {
   const car = race.cars[0]!;
   const own = car.grip;
-  const mapWith = (grip: SurfaceGrip): EnergyMap => {
+  const mapWith = (grip: SurfaceGrip, dry?: EnergyMap): EnergyMap => {
     race.setGrip(car, grip);
-    return mapEnergy(car.lines.lines.main!, race.setup.laps);
+    return mapEnergy(car.lines.lines.main!, race.setup.laps, dry?.zones);
   };
   const key = race.ctx.lines.main!;
   const byLaps = known.get(key) ?? new Map<number, EnergyMap[]>();
   known.set(key, byLaps);
   let maps = byLaps.get(race.setup.laps);
   if (!maps) {
-    maps = Array.from({ length: numbers.maps }, (_, i) => mapWith({ asphalt: gripIn(i / (numbers.maps - 1)) }));
+    const dry = mapWith({ asphalt: gripIn(0) });
+    maps = [dry, ...Array.from({ length: numbers.maps - 1 }, (_, i) => mapWith({ asphalt: gripIn((i + 1) / (numbers.maps - 1)) }, dry))];
     byLaps.set(race.setup.laps, maps);
     race.setGrip(car, own);
   }
@@ -174,7 +175,7 @@ function mapIn(race: R, water: number, counts: number): EnergyMap {
   if (!counts) return map;
   const battery = map.battery * mix(1, between(counts * (maps.length - 1)).lap / maps[0]!.lap, numbers.lessEnergy);
   const flat = Math.max(1, (map.lap * race.setup.laps) / battery);
-  return { ...map, battery, flat, saving: Math.max(config.energy.leastSaving, 1 - 1 / flat) };
+  return { ...map, battery, flat, owes: numbers.owes, saving: Math.max(config.energy.leastSaving, 1 - 1 / flat) };
 }
 
 function mixed(a: EnergyMap, b: EnergyMap, share: number): EnergyMap {
@@ -191,13 +192,10 @@ function mixed(a: EnergyMap, b: EnergyMap, share: number): EnergyMap {
   };
 }
 
-/** Within this many metres two braking zones are for the same corner. */
-const SAME = 40;
-
 /** The braking zones of the nearer map, each moved towards the same one of the other: on a wetter road cars brake earlier. */
 const mixedZones = (near: EnergyMap, far: EnergyMap, share: number): Zone[] =>
   near.zones.map((zone) => {
-    const other = far.zones.find((z) => Math.abs(z.end - zone.end) < SAME && Math.abs(z.brake - zone.brake) < SAME);
+    const other = sameCorner(far.zones, zone);
     if (!other) return zone;
     const both = (key: keyof Zone): number => mix(zone[key], other[key], share);
     return { brake: both('brake'), end: both('end'), speed: both('speed'), drop: both('drop'), worth: both('worth'), room: both('room') };
