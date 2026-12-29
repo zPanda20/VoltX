@@ -115,7 +115,17 @@ export function load(store: Store): Season | null {
   try {
     const season = JSON.parse(store.getItem(KEY) ?? 'null') as Season | null;
     const known = (id: string) => DRIVERS.some((driver) => driver.id === id);
-    const good = season?.format === 1 && (season.team === null || MAKES.some(({ id }) => id === season.team)) && season.rounds.every((r) => [...r.classified, ...r.out, r.pole].every(known));
+    const team = (id: string) => MAKES.some((make) => make.id === id);
+    const object = (value: unknown) => typeof value === 'object' && value !== null;
+    const good =
+      season?.format === 1 &&
+      Number.isInteger(season.number) &&
+      Number.isInteger(season.seed) &&
+      (season.team === null || team(season.team)) &&
+      object(season.series) &&
+      object(season.conditions) &&
+      season.rounds.every((r) => [...r.classified, ...r.out, r.pole].every(known) && (r.fastest === null || known(r.fastest))) &&
+      season.champions.every((c) => known(c.driver) && team(c.team));
     return good ? season : null;
   } catch {
     return null;
@@ -132,12 +142,21 @@ export function save(store: Store, season: Season): boolean {
   }
 }
 
+/** Is this still the season the browser keeps, as far along? Another tab may have gone on with it, or begun a new one. */
+export function isCurrent(store: Store, season: Season): boolean {
+  const kept = load(store);
+  return kept !== null && kept.seed === season.seed && kept.number === season.number && kept.rounds.length === season.rounds.length;
+}
+
 /**
- * Add a round's result to the season and keep it. A result counts once: another tab may have raced this round already.
+ * Add a round's result to the season and keep it. A result counts once.
  * @param season as it was before the race
  */
-export function record(store: Store, season: Season, result: RoundResult): boolean {
-  const kept = load(store);
-  if (!kept || kept.seed !== season.seed || kept.number !== season.number || kept.rounds.length !== season.rounds.length) return false;
-  return save(store, { ...kept, rounds: [...kept.rounds, result] });
-}
+export const record = (store: Store, season: Season, result: RoundResult): boolean => isCurrent(store, season) && save(store, { ...season, rounds: [...season.rounds, result] });
+
+/** Begin the season after this one, unless this one is no longer the season that is kept. */
+export const goOn = (store: Store, season: Season): boolean => isOver(season) && isCurrent(store, season) && save(store, seasonAfter(season));
+
+/** What a race's address says, so that it races this round and never a later one: an old address, or a reload, finds its round done. */
+export const addressOfRound = ({ seed, rounds }: Season): { season: string; of: string; round: string } => ({ season: 'race', of: String(seed), round: String(rounds.length + 1) });
+export const isRoundAt = (season: Season, address: URLSearchParams): boolean => !isOver(season) && Object.entries(addressOfRound(season)).every(([name, value]) => address.get(name) === value);

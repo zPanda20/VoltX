@@ -6,7 +6,8 @@
  * ?track=bern&seed=7&laps=8 picks the event. ?from=race runs qualifying without showing it.
  * ?rules=attackMode,pitBoost switches the series' rules on (carSwap is the third).
  * ?yellows=1 (or safety, for a safety car as well), ?rain=showers (or wet, any) and ?wear=1 switch these on for the race.
- * ?season=home is the season's screen, and ?season=race its next round: track, team and rules are then the season's (src/season/).
+ * ?season=home is the season's screen, and ?season=race with the season's seed (of) and the round is
+ * its next round: track, team and rules are then the season's (src/season/).
  * ?team=ashcombe runs that team (src/play/), ?team=none only watches. Without it the first screen asks.
  * Space pauses, 1, 2 and 4 set the speed, Escape gives the picture back to the director.
  */
@@ -21,7 +22,7 @@ import { MAKES } from '../../data/makes.ts';
 import { decidesAt, entryCalls, seriesFrom, seriesWords, type CarPlan } from '../play/choices.ts';
 import { PitWall } from '../play/panel.ts';
 import { askPlan, showStart, type Start } from '../play/screens.ts';
-import { eventOf, isOver, load, newSeason, nextRound, pointsOf, record, resultOf, ROUNDS, roundName, save, seasonAfter, SEEDS, type Season } from '../season/season.ts';
+import { addressOfRound, eventOf, goOn, isOver, isRoundAt, load, newSeason, nextRound, pointsOf, record, resultOf, ROUNDS, roundName, save, SEEDS } from '../season/season.ts';
 import { showSeason } from '../season/screens.ts';
 import { Captions } from './graphics/captions.ts';
 import { el, setClass, setText } from './graphics/dom.ts';
@@ -63,7 +64,7 @@ function goTo(change: Record<string, string | number>): void {
 }
 
 /** Another page, with only this in its address. */
-const visit = (address: Record<string, string>): void => void (location.search = `?${new URLSearchParams(address)}`);
+const visit = (address: Record<string, string>): void => location.assign(`?${new URLSearchParams(address)}`);
 
 const clockWords = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 const nextFrame = () => new Promise(requestAnimationFrame);
@@ -88,7 +89,7 @@ const store: Pick<Storage, 'getItem' | 'setItem'> = {
 };
 const kept = load(store);
 /** The season this page races a round of, or null for a single race. */
-const season = params.get('season') === 'race' && kept && !isOver(kept) ? kept : null;
+const season = kept && isRoundAt(kept, params) ? kept : null;
 /** The team the viewer runs, or null for watching only. */
 const team = season ? season.team : (MAKES.find(({ id }) => id === params.get('team'))?.id ?? null);
 const series = season ? season.series : seriesFrom(params.get('rules'));
@@ -97,21 +98,28 @@ const series = season ? season.series : seriesFrom(params.get('rules'));
 function seasonScreen(): void {
   if (kept && !params.has('new')) {
     return showSeason(document.body, kept, {
-      race: (from) => visit({ season: 'race', ...(from && { from }) }),
-      next: () => keep(seasonAfter(kept)),
+      race: (from) => visit({ ...addressOfRound(kept), ...(from && { from }) }),
+      next: () => {
+        // If another tab has gone on already, the screen shows that season.
+        goOn(store, kept);
+        visit({ season: 'home' });
+      },
       restart: () => visit({ season: 'home', new: '1' }),
       leave: () => visit({}),
     });
   }
-  showStart(document.body, field(), TRACKS, 'monaco', (chosen) => keep(newSeason(Date.now() % SEEDS, chosen.team, chosen.series, chosen.conditions)), {
+  showStart(document.body, field(), TRACKS, 'monaco', begin, {
     series: kept?.series ?? { attackMode: true },
     conditions: kept?.conditions ?? { yellows: true, safetyCar: true, rain: 'any', wear: true },
     newSeason: { rounds: ROUNDS.length, replaces: kept ? `Season ${kept.number} is deleted once you pick a team or follow it as a spectator.` : '' },
   });
 }
-function keep(next: Season): void {
-  if (!save(store, next)) throw new Error('The browser does not keep the season');
-  visit({ season: 'home' });
+function begin({ team, series, conditions }: Start): void {
+  if (save(store, newSeason(Date.now() % SEEDS, team, series, conditions))) return visit({ season: 'home' });
+  const words = document.querySelector('#start header p')!;
+  words.setAttribute('role', 'alert');
+  words.className = 'problem';
+  setText(words, 'This browser does not let the page save anything, so a season cannot be kept. Allow it in the browser\'s settings and pick again. Single races work without it.');
 }
 
 async function start(loading: HTMLElement, note: HTMLElement) {
@@ -269,7 +277,8 @@ async function start(loading: HTMLElement, note: HTMLElement) {
       done.push(laps);
       if (session.kind === 'race' && !recordRound(session, results).kept) return waiting(NOT_KEPT, false);
     }
-    return visit({ season: 'home' });
+    // Not a page to come back to.
+    return location.replace('?season=home');
   }
 
   // A big track's scenery may be fetched first.

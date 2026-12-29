@@ -14,6 +14,7 @@ body.race { --mine: #e9ff5a; }
 :is(#start, #plan, #season) footer button.primary { background: var(--volt); color: #06121a; }
 :is(#start, #plan, #season) button:hover { filter: brightness(1.15); }
 
+#start header .problem { color: var(--bad); }
 #start .options { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; padding: 0 20px 12px; }
 #start select { height: 34px; margin-left: 6px; padding: 0 8px; border: 0; background: var(--panel-2); color: #fff; }
 #start input { width: 17px; height: 17px; vertical-align: -3px; accent-color: var(--volt); }

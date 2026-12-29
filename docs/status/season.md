@@ -7,7 +7,7 @@ Milestone 5. `src/season/`, `data/drivers.json`, `data/season.json`.
 - **Calendar and points** (`data/season.json`): twelve rounds, six double-headers. 25-18-15-12-10-8-6-4-2-1, 3 for pole, 1 for the fastest lap if that driver is in the top ten.
 - **The season** (`src/season/season.ts`): results by driver id, from which both tables are worked out. Equal points go to the better places. It lives in the browser's `localStorage` (`voltx-season`), and a round counts once, also with two tabs open.
 - **Screens** (`src/season/screens.ts`): calendar with winners, drivers, teams, the result of any round. The next round starts with qualifying, straight at the race, or gives only its result (no picture; the player's drivers then make their own plans). The first page has the way in.
-- `?season=home` is that screen, `?season=race` the next round. Add `&laps=3` to the second for a quick check.
+- `?season=home` is that screen. A race's address names its season and round (`?season=race&of=<seed>&round=3`), so an old one or a reload opens the season's screen instead of a later round. Add `&laps=3` to it for a quick check.
 - `npx tsx scripts/season.ts --seeds 2` runs whole seasons on every core.
 
 ## Chosen by Claude, for Luke to overrule
