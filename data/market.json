@@ -4,7 +4,7 @@
   "atLeast": 6,
   "maxSeasons": 2,
   "bidRounds": 4,
-  "restless": 0.25,
+  "restless": 0.15,
   "form": 1.5,
   "homes": {
     "aurelle": "FRA", "ashcombe": "GBR", "eisenwald": "GER", "orsay": "FRA", "vayu": "IND", "isarwerk": "GER",
