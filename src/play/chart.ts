@@ -94,6 +94,9 @@ export interface Mark {
 }
 const chips = (marks: readonly Mark[], lap: number): string => marks.filter((mark) => mark.lap === lap).map(({ kind, word, title, done }) => `<b class="on-${kind}${done ? ' done' : ''}" title="${title}">${word}</b>`).join('');
 
+/** Each kind has a row of its own: with many laps a word is wider than its lap. */
+const MARK_ROWS = [['mode', 'Attack'], ['stop', 'Stop']] as const;
+
 /** More laps than this leave no room for a number on each. */
 const NUMBERED = 12;
 
@@ -113,7 +116,7 @@ export function planChart(bars: readonly LapBar[], flatOut: number, marks: reado
   return `<div class="chart" role="img" aria-label="${phaseWords(phases(bars))}">
     <b>Used</b><div class="bars"><em style="bottom:${percent(flatOut / top)}"><u>Flat out</u></em>${columns.join('')}</div>
     <b></b>${strip(bars, true)}
-    ${marks.length ? `<b>Plan</b><div class="foot marks">${bars.map((_, i) => `<span>${chips(marks, i + 1)}</span>`).join('')}</div>` : ''}
+    ${MARK_ROWS.map(([kind, name]) => [name, marks.filter((mark) => mark.kind === kind)] as const).filter(([, some]) => some.length).map(([name, some]) => `<b>${name}</b><div class="foot marks">${bars.map((_, i) => `<span>${chips(some, i + 1)}</span>`).join('')}</div>`).join('')}
     <b>Lap</b>${row(bars.map((_, i) => (numbers || (i + 1) % 5 === 0 ? String(i + 1) : '')))}
     ${numbers ? `<b>Left</b>${row(after.map(whole))}` : ''}</div>`;
 }

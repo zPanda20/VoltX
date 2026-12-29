@@ -7,6 +7,7 @@ import type { EnergyCall, EnergyPlan } from '../rules/street/energy.ts';
 import type { Aggression } from '../rules/street/orders.ts';
 import type { StreetConditions } from '../rules/street/conditions/index.ts';
 import type { SeriesSwitches, Timing } from '../rules/street/series/index.ts';
+import type { Charge } from '../rules/street/series/stops.ts';
 import { bentHubs, type Wheel } from '../rules/street/conditions/index.ts';
 import { HUBS, PARTS, type Level, type Part, type Parts } from '../rules/street/damage.ts';
 
@@ -16,7 +17,7 @@ export { PARTS, type Level, type Part, type Parts } from '../rules/street/damage
 /** The series rules a race can switch on, in its setup's `series`, and what the race then keeps: the zone and the window for the stop. */
 export { TIMINGS, type SeriesCar, type SeriesRace, type SeriesSwitches, type Timing } from '../rules/street/series/index.ts';
 export type { ModeZone } from '../rules/street/series/attackMode.ts';
-export { batteries, needsForLap, outOf, stopOf, stopWindow, tankOf, type StopPlan } from '../rules/street/series/stops.ts';
+export { batteries, CHARGES, chargeOf, needsForLap, nextChance, outOf, secondsOf, stopOf, stopWindow, tankOf, type Charge, type StopPlan, type StopWindow } from '../rules/street/series/stops.ts';
 export { bentHubs, neutral, RAINS, type Wheel, type RainCall, type RainReport, type StreetConditions } from '../rules/street/conditions/index.ts';
 
 /**
@@ -127,7 +128,11 @@ export type StreetCommand =
   /** true: come in, for repairs or for the compulsory stop. false: stay out in spite of the damage. null: the driver decides. */
   | { type: 'box'; value: boolean | null }
   /** true: Attack Mode the next time round. false: not yet; the driver still takes it at its last chance. null: the driver decides. */
-  | { type: 'attack-mode'; value: boolean | null };
+  | { type: 'attack-mode'; value: boolean | null }
+  /** At the end of which lap to make the compulsory stop. */
+  | { type: 'stop-lap'; value: number }
+  /** Pit boost: how long to charge at the stop to come. */
+  | { type: 'charge'; value: Charge };
 
 /** What a team sets before the race: an entry's `calls`. */
 export interface StreetCalls {
@@ -137,7 +142,10 @@ export interface StreetCalls {
   aggression?: Aggression;
   /** When to take Attack Mode, and when to make the compulsory stop. Left out, the driver picks. */
   attackMode?: Timing;
-  stop?: Timing;
+  /** A lap of the window (the stop is at its end), or roughly when. */
+  stop?: number | Timing;
+  /** Pit boost: how long to charge. Left out, the driver picks. */
+  charge?: Charge;
 }
 
 /** What a race can have beside its entries: in the engine's setup, or in an `EventSetup` for the race of a weekend. Left out, all of it is off. */

@@ -3,12 +3,12 @@ import { before, test } from 'node:test';
 import { createRaceContext, initPhysics, step, Track, type Command, type Race, type RaceEvent, type RaceContext } from 'race-manager-3d-engine';
 import { repairTime, whole } from '../rules/street/damage.ts';
 import { wantsRepair } from '../rules/street/pits.ts';
-import { forecast, planLaps, PLANS, stopOf, workDone, wouldStop } from '../shared/street.ts';
+import { forecast, planLaps, PLANS, stopOf, stopWindow, workDone, wouldStop } from '../shared/street.ts';
 import { street, type StreetCar, type StreetRace } from '../rules/street/index.ts';
 import config from '../config/street.json' with { type: 'json' };
 import { BatteryUse, CarCalls, lastsLonger } from '../src/play/calls.ts';
 import { dryLap, phases, phaseWords, planBars, raceBars } from '../src/play/chart.ts';
-import { damageWords, entryCalls, modeLaps, modesAhead, newPlan, seriesFrom, seriesWords, ordinal, planWords, standsFor, tireWords } from '../src/play/choices.ts';
+import { damageWords, entryCalls, firstStops, modeLaps, modesAhead, newPlan, seriesFrom, seriesWords, ordinal, planWords, standsFor, tireWords } from '../src/play/choices.ts';
 import { LiveRace } from '../src/race/live.ts';
 import { standInSetup, standInTrack } from '../src/viewer/standIn.ts';
 import { monaco } from '../tracks/index.ts';
@@ -90,8 +90,38 @@ test('a call the rules refuse is taken back and explained', () => {
   assert.equal(calls.box, null, 'after a stop the driver decides again');
 });
 
+test('staying out with damage does not cancel a stop on a later lap', () => {
+  const calls = new CarCalls(3, () => {});
+  calls.setBox('stay', 1, false);
+  assert.equal(calls.box, 'stay');
+  calls.stopDue(9);
+  assert.equal(calls.box, null, 'the lap of the stop has come');
+  calls.setBox('stay', 10, true);
+  calls.stopDue(11);
+  assert.equal(calls.box, 'stay', 'pressed now, it means the stop');
+});
+
+test('moving the stop ends an earlier order about the pits, but not a plan to stay out with damage', () => {
+  const sent: Command[] = [];
+  const calls = new CarCalls(3, (command) => sent.push(command));
+  calls.setBox('in', 1);
+  calls.moveStop(9, 2);
+  assert.equal(calls.box, null);
+  assert.deepEqual(sent.at(-1), { car: 3, type: 'stop-lap', value: 9 });
+  calls.refused({ car: 3, type: 'stop-lap', value: 9 }, 'lap 10 to 15', 2);
+  assert.equal(calls.box, 'in');
+  const stays = new CarCalls(3, (command) => sent.push(command), true);
+  stays.moveStop(9, 2);
+  assert.equal(stays.box, 'stay');
+  assert.deepEqual(sent.slice(-2).map(({ type, value }) => [type, value]), [['stop-lap', 9], ['box', false]]);
+});
+
 test('the plan goes in with the entry, and staying out holds from the grid and after a stop', () => {
-  assert.deepEqual(entryCalls({ ...newPlan(), energy: 'late' }), { plan: 'late', aggression: 'balanced', attackMode: 'middle', stop: 'late' });
+  assert.deepEqual(entryCalls({ ...newPlan(), energy: 'late' }), { plan: 'late', aggression: 'balanced', attackMode: 'middle' });
+  assert.deepEqual(entryCalls({ ...newPlan(13), charge: 'long' }), { plan: 'even', aggression: 'balanced', attackMode: 'middle', stop: 13, charge: 'long' });
+  // To charge, a team's cars share a box.
+  const [first, second] = firstStops(stopWindow(20, 'boost'), true);
+  assert.notEqual(first, second);
   assert.equal(entryCalls({ ...newPlan(), aggression: 'hard' }).aggression, 'hard');
   const { live, calls, run, ext } = playing(7, 3, true);
   run(1);

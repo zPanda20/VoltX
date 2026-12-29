@@ -18,7 +18,7 @@ import { aggressionOf, AGGRESSIONS, callSwap, comesBy, divedOn, dives, inTruce, 
 import { driveInPit, pitLoss, stops, wantsRepair } from './pits.ts';
 import { callMode, crossing, extraPower, throughZone } from './series/attackMode.ts';
 import { series, startSeries, switchesOf, type SeriesCar, type SeriesRace } from './series/index.ts';
-import { intoPits, unserved } from './series/stops.ts';
+import { callCharge, callStopLap, intoPits, unserved } from './series/stops.ts';
 import { scrubbed, slideAlong, slides, type Sliding } from './slides.ts';
 import { attacksOn, driving, forLaps, inFinale, lifts, mapEnergy, opening, toPassing, CALLS, PLANS, rolling, secondsFor, useEnergy, type EnergyCall, type EnergyMap, type EnergyPlan } from './energy.ts';
 
@@ -151,7 +151,7 @@ const yields = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): boolean
 export const street: RulesPlugin<StreetCar, StreetRace> = {
   id: 'voltx-street',
   // Change this whenever the same race would come out differently.
-  version: '25',
+  version: '26',
   vehicle,
   surfaces: { asphalt },
   knobs,
@@ -217,7 +217,8 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
   },
   /**
    * Live calls: `energy` with save, hold or attack; `aggression` with clean, balanced or hard; `swap`: true to let
-   * the teammate past, false to call that off; or `box`: true to come in, false to stay out in spite of the damage, null to let the driver decide.
+   * the teammate past, false to call that off; `box`: true to come in, false to stay out in spite of the damage, null to let the driver decide;
+   * `attack-mode`; `stop-lap`: at the end of which lap to make the compulsory stop; `charge` with short, medium or long.
    */
   command(race, car, { type, value }) {
     if (!car) return 'say which car';
@@ -236,12 +237,16 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
     }
     if (type === 'swap') return callSwap(race, car, value);
     if (type === 'attack-mode') return callMode(car, value);
+    if (type === 'stop-lap') {
+      const taken = car.path === 'pit' ? 'it is in the pits already' : callStopLap(race, car, value);
+      if (taken === true) thinksAgain(race, car);
+      return taken;
+    }
+    if (type === 'charge') return race.state.series?.stop?.kind === 'boost' && !(car.path === 'pit' && car.ext.stop !== null) ? callCharge(car, value) : 'there is no charge to come';
     if (type === 'box') {
       if (car.path === 'pit') return 'it is in the pits already';
       car.ext.told = value === null ? null : value === false ? 'stay' : 'box';
-      // It may be past the point where it is usually asked.
-      race.planBranch(car, null);
-      delete car.branchDecided.pit;
+      thinksAgain(race, car);
       return true;
     }
     return 'no such call';
@@ -318,6 +323,12 @@ export const street: RulesPlugin<StreetCar, StreetRace> = {
 
 /** A car that is racing on the lap: only then do rolling and attacking mean anything. */
 const racing = (car: Car<StreetCar>): boolean => car.path === 'main' && !car.finished && car.state === 'drive';
+
+/** A call about the pits may come past the point where a driver is usually asked. */
+function thinksAgain(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): void {
+  race.planBranch(car, null);
+  delete car.branchDecided.pit;
+}
 
 /** The `doing` channel: one bit each for rolling into a corner, going for a pass, leaning on a car, standing in the box, diving, and told to let its teammate past. */
 const doing = (car: Car<StreetCar>): number =>

@@ -406,13 +406,20 @@ export const opening = (race: Race<StreetCar, StreetRace>): boolean => race.t < 
 export const lifts = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>, lift: number): boolean =>
   car.path === 'main' && !!zoneAt(race.state.energy!.zones, car.s, car.v, lift, race.lapLength, mostRolled(race, car));
 
+/** The same for the leader with the series rules: longer while there is no pack behind it. */
+function leaderRolls(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): number {
+  const { rolls, alone, pack, within } = config.series.leader;
+  const close = race.cars.filter((other) => other !== car && race.racing(other) && car.progress - other.progress < within).length;
+  return close < pack ? alone : rolls;
+}
+
 /**
  * The most of the road to a corner that a driver rolls for. For whoever is behind its plan, after an attack or not, it is more
  * than usual: the more there is to make up in every lap that is left, the longer.
  */
 function mostRolled(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): number {
   // Nobody wants to lead a race that these rules pull apart: with clean air ahead a driver rolls long and lets the field close up.
-  if (car.ext.series && car.ext.leading && !attacksOn(car) && car.ext.spare <= leaderKeeps(car)) return config.series.leader.rolls;
+  if (car.ext.series && car.ext.leading && !attacksOn(car) && car.ext.spare <= leaderKeeps(car)) return leaderRolls(race, car);
   // So it is for anyone who is short.
   if (attacksOn(car)) return numbers.liftShare;
   const lapsLeft = Math.max(0.5, lapsOfBattery(race, car));

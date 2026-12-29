@@ -7,7 +7,7 @@ import config from '../../config/street.json' with { type: 'json' };
 import { changeTime, punctureChance, stopUnderYellow, tiresHold, underYellow } from './conditions/index.ts';
 import { PUNCTURE, repairTime, slowed, whole } from './damage.ts';
 import { losesALap, pull, racingOn, secondsFor, workDone } from './energy.ts';
-import { compulsory, served, stands, staysOut, stopDue, swapsCar, tooEarly, untilStop, wantsStop } from './series/stops.ts';
+import { compulsory, limpsIn, served, stands, staysOut, stopDue, swapsCar, tooEarly, untilStop, wantsStop } from './series/stops.ts';
 import type { StreetCar, StreetRace } from './index.ts';
 
 const { vehicle, asphalt, pit: numbers } = config;
@@ -105,7 +105,7 @@ function waitsFor(race: R, car: C): number {
   const ahead = reaches(car) - reaches(mate);
   if (ahead <= 0) return 0;
   // On the road `stop` is still that of its last visit.
-  const inBox = mate.path === 'pit' ? (mate.ext.stop ?? stands(race, mate, work(mate))) : stopDue(mate) && mate.lap >= stop!.from ? compulsory(race, work(mate)) : work(mate);
+  const inBox = mate.path === 'pit' ? (mate.ext.stop ?? stands(race, mate, work(mate))) : stopDue(mate) && mate.lap >= stop!.from ? compulsory(race, mate, work(mate)) : work(mate);
   return Math.max(0, inBox - ahead);
 }
 
@@ -135,13 +135,13 @@ export function choice(race: R, car: C): { stay: number; stop: number } {
 /** Does it turn into the pits when it next comes to them, as things stand? For its compulsory stop, on a call, or because a repair pays. */
 export function comesIn(race: R, car: C): boolean {
   const { told } = car.ext;
-  return wantsStop(race, car, told, slowed(car), () => cheapNow(race, car)) || (told === 'box' && !tooEarly(race, car)) || (told !== 'stay' && wouldStop(race, car));
+  return wantsStop(race, car, told, (laps) => losesALap(race.state.energy!, slowed(car)) * laps, () => cheapNow(race, car)) || (told === 'box' && !tooEarly(race, car)) || (told !== 'stay' && wouldStop(race, car));
 }
 
 /** Is the compulsory stop so much cheaper now, under a yellow, that a driver makes it a lap early? */
 export function cheapNow(race: R, car: C): boolean {
   if (!underYellow(race) || !stopDue(car)) return false;
-  const { usual, now } = stopCosts(race, car, compulsory(race, work(car)));
+  const { usual, now } = stopCosts(race, car, compulsory(race, car, work(car)));
   return now < usual - numbers.early;
 }
 
@@ -156,6 +156,7 @@ export function wantsRepair(race: R, car: C): boolean {
 export function wouldStop(race: R, car: C): boolean {
   // On the last lap there is nothing to win back.
   if (car.lap >= race.setup.laps - 1) return false;
+  if (limpsIn(race, car, losesALap(race.state.energy!, slowed(car)))) return true;
   const { stay, stop } = choice(race, car);
   return stay > stop;
 }

@@ -489,7 +489,7 @@ describe('stops', () => {
     // A compulsory stop, from every place in the line: the wait is on the bill, not on the price it is compared with.
     race.state.series = { stop: { kind: 'boost', from: car.lap, to: car.lap + 1 } } as StreetRace['series'];
     // Everyone has one, or the race stumbles when another car comes to the pit entry.
-    for (const each of race.cars) each.ext.series = { stop: { at: car.lap + 1, made: null, serves: false } } as StreetCar['series'];
+    for (const each of race.cars) each.ext.series = { stop: { at: car.lap + 1, made: null, serves: false, charge: 'medium' } } as StreetCar['series'];
     let cheap = 0;
     for (const safetyCar of [false, true]) {
       call(safetyCar);
