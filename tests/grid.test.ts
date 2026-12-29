@@ -6,7 +6,7 @@ import { standsOf } from '../src/garage/stands.ts';
 import { chance } from '../src/season/careers.ts';
 import { canChange, keepGrid, pickChassis, takePlace, waiting } from '../src/season/grid.ts';
 import { question, seasonAfter, startNext, startWinter, winterOf } from '../src/season/market.ts';
-import { chassisOf, eventOf, load, newSeason, record, save, seatsOf, teamOf, teamTable, type Season } from '../src/season/season.ts';
+import { chassisOf, eventOf, isOwnMove, load, newSeason, record, save, seatsOf, teamOf, teamTable, type Season } from '../src/season/season.ts';
 
 const memory = () => {
   const kept = new Map<string, string>();
@@ -49,10 +49,13 @@ test('the browser keeps the grid, and seasons from before it could change go on'
   assert.equal(keepGrid(store, racing, before), 'gone', 'not during a season');
   assert.equal(keepGrid({ ...memory(), getItem: () => JSON.stringify(before), setItem: () => { throw new Error('full'); } }, before, changed), 'full');
 
-  const { teams: _, chassis: __, ...rest } = { ...before, rounds: madeUp(before).slice(0, 3) };
+  const { teams: _, chassis: __, movedFrom: ___, ...rest } = { ...before, rounds: madeUp(before).slice(0, 3) };
   store.setItem('voltx-season', JSON.stringify({ ...rest, format: 2 }));
   assert.deepEqual(load(store), { ...before, rounds: rest.rounds });
-  for (const broken of [{ teams: before.teams.slice(1) }, { teams: [...before.teams.slice(1), 'orsay'] }, { teams: [...before.teams.slice(0, 11), 'nobody'] }, { team: 'solitude' }, { chassis: 'brick' }, { team: null, chassis: 'delta' }]) {
+  const moves = [{ driver: 'someone', name: 'Someone', from: 'aurelle', to: null, how: 'moved' }];
+  store.setItem('voltx-season', JSON.stringify({ ...rest, moves, format: 2 }));
+  assert.equal(load(store)!.movedFrom, 'aurelle', 'the moves of an older save still know the team');
+  for (const broken of [{ teams: before.teams.slice(1) }, { teams: [...before.teams.slice(1), 'orsay'] }, { teams: [...before.teams.slice(0, 11), 'nobody'] }, { team: 'solitude' }, { chassis: 'brick' }, { team: null, chassis: 'delta' }, { movedFrom: 'nobody' }]) {
     store.setItem('voltx-season', JSON.stringify({ ...before, ...broken }));
     assert.equal(load(store), null, JSON.stringify(broken));
   }
@@ -85,6 +88,22 @@ test('ten seasons with a new maker or two each time: the market, tables and cham
     }
     assert.ok(seen.size > MAKES.length + 3);
   }
+});
+
+test("who left the player's team in the winter still counts as theirs under a new maker", () => {
+  const next = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => seasonAfter(winterOf({ ...newSeason(seed, 'vayu', {}, {}), rounds: madeUp(newSeason(seed, 'vayu', {}, {})) }))).find((s) => s.moves.some((m) => m.from === 'vayu') && s.moves.some((m) => m.to === 'vayu'))!;
+  const own = (season: Season) => season.moves.filter((m) => isOwnMove(season, m)).map((m) => m.driver);
+  const swapped = takePlace(next, 'vayu', 'solitude');
+  assert.ok(own(next).length >= 2);
+  assert.deepEqual(own(swapped), own(next));
+  assert.deepEqual(swapped.moves.map((m) => m.from), next.moves.map((m) => m.from));
+  // The old maker comes back in another team's place: who went there is not the player's.
+  const other = next.moves.find((m) => m.to !== null && m.to !== 'vayu' && m.from !== 'vayu')!.to!;
+  assert.deepEqual(own(takePlace(swapped, other, 'vayu')), own(next));
+  const store = memory();
+  save(store, swapped);
+  assert.deepEqual(load(store), swapped);
+  assert.deepEqual(next.moves.filter((m) => isOwnMove({ ...next, team: null, movedFrom: null }, m)), [], 'a spectator has none');
 });
 
 test('the winter asks the player about the drivers of the new maker', () => {

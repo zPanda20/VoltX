@@ -67,6 +67,8 @@ export interface Season {
   winter: MarketDecision[][] | null;
   /** The moves of the winter before. */
   moves: Transfer[];
+  /** The player's team in that winter: its place may have gone to another make since. null: none, or no winter yet. */
+  movedFrom: string | null;
   /** Who won the seasons before this one. */
   champions: { season: number; driver: string; name: string; team: string }[];
 }
@@ -88,6 +90,7 @@ export const newSeason = (seed: number, team: string | null, series: SeriesSwitc
   seed: seed % SEEDS,
   team,
   ...firstTeams(),
+  movedFrom: null,
   series,
   conditions,
   rounds: [],
@@ -105,6 +108,8 @@ export const seatOf = (season: Season, driver: string): Seat => seatsOf(season).
 export const teamOf = (season: Season, driver: string): string => seatOf(season, driver).team;
 /** The body a team races with this season. */
 export const chassisOf = (season: Season, team: string): Chassis => (team === season.team && season.chassis) || makeOf(team).chassis;
+/** Did a driver come to the player's team in the winter, or leave it? */
+export const isOwnMove = ({ team, movedFrom }: Season, { from, to }: Transfer): boolean => (team !== null && to === team) || (movedFrom !== null && from === movedFrom);
 export const driverIn = (season: Season, id: string): Driver => season.drivers.find((driver) => driver.id === id)!;
 
 /** The next round as an event: the same season always gives the same one. */
@@ -165,7 +170,7 @@ export type Store = Pick<Storage, 'getItem' | 'setItem'>;
 /** A season saved by an older version goes on as it was. In format 1 drivers could not move yet, so everyone gets a contract. */
 function upgraded(old: Season, format: 1 | 2): Season {
   const field = format === 1 && { ...firstField(old.seed, old.number), champions: old.champions.map((c) => ({ ...c, name: driverOf(c.driver).name })) };
-  return { ...old, ...firstTeams(), ...field, format: 3 };
+  return { ...old, ...firstTeams(), movedFrom: old.moves?.length ? old.team : null, ...field, format: 3 };
 }
 
 /** The season the browser keeps, or null: there is none, or it is not one we can read. */
@@ -196,6 +201,7 @@ export function load(store: Store): Season | null {
       season.rounds.every((r) => [...r.classified, ...r.out, r.pole].every(racing) && (r.fastest === null || racing(r.fastest))) &&
       (season.winter === null || (isOver(season) && season.winter.every(Array.isArray))) &&
       season.moves.every((m) => text(m.name) && [m.from, m.to].every((id) => id === null || make(id))) &&
+      (season.movedFrom === null || make(season.movedFrom)) &&
       season.champions.every((c) => text(c.name) && make(c.team));
     return good ? season : null;
   } catch {

@@ -4,7 +4,7 @@ import { CHASSIS_WORDS } from '../garage/stands.ts';
 import { SERIES } from '../play/choices.ts';
 import { el, esc, plate, setClass, teamBar } from '../race/graphics/dom.ts';
 import { canChange } from './grid.ts';
-import { decided, driverIn, driverTable, isOver, nextRound, pointsOf, ROUNDS, roundName, seatOf, teamOf, teamTable, type Season, type Standing, type Transfer } from './season.ts';
+import { decided, driverIn, driverTable, isOver, isOwnMove, nextRound, pointsOf, ROUNDS, roundName, seatOf, teamOf, teamTable, type Season, type Standing, type Transfer } from './season.ts';
 import './season.css';
 
 /** How to run the next round: all of it, without watching qualifying, or only its result. */
@@ -34,9 +34,9 @@ const teamCell = (id: string): string => `<td class="driver">${teamBar(makeOf(id
 
 const teamIn = (id: string | null): string => (id === null ? '<td class="team">No seat</td>' : `<td>${teamBar(makeOf(id).colors)} ${esc(makeOf(id).name)}</td>`);
 /** Who changed team in a winter. The player's team first, then those who race on. */
-export function transferTable(moves: readonly Transfer[], team: string | null): string {
-  const mine = ({ from, to }: Transfer) => team !== null && (from === team || to === team);
-  const order = [...moves].sort((a, b) => Number(mine(b)) - Number(mine(a)) || Number(b.to !== null) - Number(a.to !== null) || (a.name < b.name ? -1 : 1));
+export function transferTable(season: Season): string {
+  const mine = (move: Transfer) => isOwnMove(season, move);
+  const order = [...season.moves].sort((a, b) => Number(mine(b)) - Number(mine(a)) || Number(b.to !== null) - Number(a.to !== null) || (a.name < b.name ? -1 : 1));
   const rows = order.map((m) => `<tr${mine(m) ? ' class="mine"' : ''}><td><strong>${esc(m.name)}</strong></td>${m.how === 'new' ? '<td class="team">Newcomer</td>' : teamIn(m.from)}${m.how === 'retired' ? '<td class="team">Retires</td>' : teamIn(m.to)}</tr>`);
   return `<table class="moves"><thead><tr><th>Driver</th><th>From</th><th>To</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
 }
@@ -78,7 +78,7 @@ export function showSeason(host: HTMLElement, season: Season, on: SeasonButtons)
     return `<section class="round"><h3>${esc(roundName(ROUNDS[i]!))}<button class="back">Back to the standings</button></h3><table><thead><tr><th></th><th></th><th class="team">Team</th><th></th><th class="points">Points</th></tr></thead><tbody>${rows.join('')}</tbody></table></section>`;
   };
 
-  const transfers = `<section class="round"><h3>The winter before season ${season.number}<button class="back">Standings</button></h3>${transferTable(season.moves, season.team)}</section>`;
+  const transfers = `<section class="round"><h3>The winter before season ${season.number}<button class="back">Standings</button></h3>${transferTable(season)}</section>`;
 
   const champion = nameOf(drivers[0]!.id);
   const won = season.rounds.length === 0 ? '' : over ? '' : [decided(season, drivers, 1) ? `${champion} is already champion.` : '', decided(season, teams, 2) ? `${makeOf(teams[0]!.id).name} have already won the teams' championship.` : ''].filter(Boolean).join(' ');

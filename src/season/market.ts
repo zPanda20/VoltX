@@ -241,6 +241,7 @@ export function seasonAfter({ ...winter }: Winter): Season {
     contracts: Object.fromEntries(state.contracts.map(({ driver, until, salary }) => [driver, { until, salary }])),
     winter: null,
     moves,
+    movedFrom: season.team,
     champions: [...season.champions, { season: season.number, driver, name: nameOf(driver), team }],
   };
 }

@@ -2,7 +2,7 @@
 import { CHASSIS, type Chassis } from '../../assets/cars/cars.ts';
 import { numbersOf } from '../../data/drivers.ts';
 import { makeOf } from '../../data/makes.ts';
-import { LIVERIES } from '../../liveries/liveries.ts';
+import { liveryOf } from '../../liveries/liveries.ts';
 import { CHASSIS_WORDS } from '../garage/stands.ts';
 import { el, esc, plate, teamBar } from '../race/graphics/dom.ts';
 import { pickChassis, takePlace, waiting } from './grid.ts';
@@ -27,7 +27,7 @@ export function showGrid(host: HTMLElement, season: Season, on: GridButtons): vo
     const team = now.team;
     if (team === null) return '';
     const [own, picked] = [makeOf(team).chassis, chassisOf(now, team)];
-    const painted = picked !== own && LIVERIES.some((l) => l.team === team);
+    const painted = picked !== own && numbersOf(team).some((n) => liveryOf(team, n));
     return `<section><h3>Your chassis</h3><p>All three are equally fast, so this is about looks.${painted ? ` ${name(team)}'s painted cars are drawn for the ${own}, so on this body they wear their two colors.` : ''}</p>
       <div class="bodies">${CHASSIS.map((c) => `<button data-chassis="${c}" aria-pressed="${c === picked}"><strong>${CHASSIS_WORDS[c].name}</strong><small>${CHASSIS_WORDS[c].look}${c === own ? ` ${name(team)}'s own.` : ''}</small></button>`).join('')}</div></section>`;
   };
