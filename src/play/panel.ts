@@ -81,7 +81,7 @@ export class PitWall {
       box.querySelector<HTMLElement>('.who')!.onclick = () => follow(car);
       const buttons = [...box.querySelectorAll<HTMLButtonElement>('.energy button, .orders button, .temper button, .power button')];
       const now = () => live.simulated;
-      const actions = [...CALLS.map((call: EnergyCall) => () => calls.setEnergy(call, now())), () => calls.toggleSwap(now()), () => calls.setBox('in', now()), () => calls.setBox('stay', now()), ...AGGRESSION.map(({ value }) => () => calls.setAggression(value, now())), () => calls.toggleMode(now())];
+      const actions = [...CALLS.map((call: EnergyCall) => () => calls.setEnergy(call, now())), () => calls.toggleSwap(now()), () => calls.setBox('in', now()), () => calls.setBox('stay', now(), this.compulsory(car).due), ...AGGRESSION.map(({ value }) => () => calls.setAggression(value, now())), () => calls.toggleMode(now())];
       buttons.forEach((button, k) => {
         button.onclick = () => {
           actions[k]!();

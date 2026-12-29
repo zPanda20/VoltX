@@ -16,6 +16,8 @@ export class CarCalls {
   mode = false;
   /** The plan to stay out has made room for the compulsory stop. */
   private lifted = false;
+  /** Stay out was pressed because of damage, before the lap of the compulsory stop: it doesn't mean that one. */
+  private forDamage = false;
   /** What was sent and has not been answered yet. A call that is not refused in the next step has been taken. */
   private readonly sent = new Map<Command, { at: number; undo: () => void }>();
   private note = '';
@@ -53,7 +55,8 @@ export class CarCalls {
   }
 
   /** The same order again takes it back: then the plan holds, or the driver decides. */
-  setBox(value: 'in' | 'stay', now: number): void {
+  setBox(value: 'in' | 'stay', now: number, stopDue = true): void {
+    this.forDamage = value === 'stay' && !stopDue;
     const { box: was, staysOut } = this;
     if (value !== was) this.box = value;
     else if (value === 'in') this.box = this.staysOut ? 'stay' : null;
@@ -80,9 +83,10 @@ export class CarCalls {
     this.order('attack-mode', this.mode ? true : null, now, () => (this.mode = false));
   }
 
-  /** The compulsory stop is due by the plan. A plan to stay out with damage doesn't mean that one. */
+  /** The compulsory stop is due by the plan. A plan or an order to stay out with damage doesn't mean that one. */
   stopDue(now: number): void {
-    if (!this.staysOut || this.box !== 'stay' || this.lifted) return;
+    if (this.box !== 'stay' || !(this.forDamage || (this.staysOut && !this.lifted))) return;
+    this.forDamage = false;
     this.lifted = true;
     this.box = null;
     this.order('box', null, now, () => {});

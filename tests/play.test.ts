@@ -90,6 +90,17 @@ test('a call the rules refuse is taken back and explained', () => {
   assert.equal(calls.box, null, 'after a stop the driver decides again');
 });
 
+test('staying out with damage does not cancel a stop on a later lap', () => {
+  const calls = new CarCalls(3, () => {});
+  calls.setBox('stay', 1, false);
+  assert.equal(calls.box, 'stay');
+  calls.stopDue(9);
+  assert.equal(calls.box, null, 'the lap of the stop has come');
+  calls.setBox('stay', 10, true);
+  calls.stopDue(11);
+  assert.equal(calls.box, 'stay', 'pressed now, it means the stop');
+});
+
 test('moving the stop ends an earlier order about the pits, but not a plan to stay out with damage', () => {
   const sent: Command[] = [];
   const calls = new CarCalls(3, (command) => sent.push(command));
