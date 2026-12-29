@@ -22,7 +22,7 @@ The player's side of a race, in `src/play/`: pick a team, set the plan for its t
 - **In the picture:** the zone is painted on the road (`src/race/zone.ts`) and is a purple dot on the map. A car in Attack Mode has a purple battery in the tower. No captions for it: it happens nearly 50 times a race.
 
 ## Next
-- Luke tests races with the series rules and the conditions on. A yellow can bring a driver in for the compulsory stop a lap early: the pit wall says so and offers Stay out (`cheapNow`).
+- Luke tests races with the series rules and the conditions on. A yellow makes the compulsory stop cheap (`cheapNow`). A lap picked in the plan holds: the pit wall only says that a stop costs less now, and Charge or Swap car takes it.
 
 ## Good to know
 - With a team the picture runs 0.4 s behind the race instead of 1.5 (`DELAY_PLAYING` in `src/race/main.ts`), so that a call is seen to work at once. The director then sees less far ahead.

@@ -7,7 +7,7 @@ import config from '../../config/street.json' with { type: 'json' };
 import { changeTime, punctureChance, stopUnderYellow, tiresHold, underYellow } from './conditions/index.ts';
 import { PUNCTURE, repairTime, slowed, whole } from './damage.ts';
 import { losesALap, pull, racingOn, secondsFor, workDone } from './energy.ts';
-import { compulsory, served, stands, staysOut, stopDue, swapsCar, tooEarly, untilStop, wantsStop } from './series/stops.ts';
+import { compulsory, limpsIn, served, stands, staysOut, stopDue, swapsCar, tooEarly, untilStop, wantsStop } from './series/stops.ts';
 import type { StreetCar, StreetRace } from './index.ts';
 
 const { vehicle, asphalt, pit: numbers } = config;
@@ -156,6 +156,7 @@ export function wantsRepair(race: R, car: C): boolean {
 export function wouldStop(race: R, car: C): boolean {
   // On the last lap there is nothing to win back.
   if (car.lap >= race.setup.laps - 1) return false;
+  if (limpsIn(race, car, losesALap(race.state.energy!, slowed(car)))) return true;
   const { stay, stop } = choice(race, car);
   return stay > stop;
 }

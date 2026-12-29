@@ -4,7 +4,7 @@ import type { Chassis } from '../../assets/cars/cars.ts';
 import { makeOf, MAKES } from '../../data/makes.ts';
 import { LIVERIES } from '../../liveries/liveries.ts';
 import { el, esc, plate, teamBar } from '../race/graphics/dom.ts';
-import { batteries, chargeOf, planOf, stopWindow, type EnergyMap, type EnergyPlan, type RainCall, type SeriesSwitches, type StopPlan, type StreetConditions, type Timing } from '../../shared/street.ts';
+import { batteries, chargeOf, planOf, secondsOf, stopWindow, type EnergyMap, type EnergyPlan, type RainCall, type SeriesSwitches, type StopPlan, type StreetConditions, type Timing } from '../../shared/street.ts';
 import { planBars, planChart, strip, type Mark } from './chart.ts';
 import { AGGRESSION, chargeChoices, ENERGY_PLANS, firstStops, modeLaps, newPlan, ordinal, REPAIRS, SERIES, timingChoices, type CarPlan, type Choice } from './choices.ts';
 import './play.css';
@@ -81,10 +81,10 @@ export function askPlan(host: HTMLElement, title: string, laps: number, map: Ene
   const window = kind && stopWindow(laps, kind);
   const first = window && firstStops(window, kind === 'boost');
   const plans = cars.map((_, i) => newPlan(first && first[Math.min(i, 1)]!));
-  const stopOf = ({ stop, charge }: CarPlan): StopPlan | null => (kind && stop !== null ? { kind, at: stop, made: null, out, gain: kind === 'boost' ? chargeOf(charge).gain : 0 } : null);
+  const stopOf = ({ stop, charge }: CarPlan): StopPlan | null => (kind && stop !== null ? { kind, at: stop, made: null, out, gain: kind === 'boost' ? chargeOf(charge, stop, laps).gain : 0 } : null);
   const barsOf = (plan: CarPlan, energy: EnergyPlan = plan.energy) => planBars(planOf(map, energy, laps, stopOf(plan)).uses, batteries(stopOf(plan)));
   const marksOf = (plan: CarPlan): Mark[] => [
-    ...(plan.stop !== null ? [{ lap: plan.stop, kind: 'stop' as const, word: kind === 'boost' ? `${chargeOf(plan.charge).seconds} s` : 'Swap', title: `${kind === 'boost' ? 'Charges' : 'Changes cars'} at the end of lap ${plan.stop}` }] : []),
+    ...(plan.stop !== null ? [{ lap: plan.stop, kind: 'stop' as const, word: kind === 'boost' ? `${secondsOf(plan.charge)} s` : 'Swap', title: `${kind === 'boost' ? 'Charges' : 'Changes cars'} at the end of lap ${plan.stop}` }] : []),
     ...(series.attackMode ? modeLaps(plan.attackMode, laps, zone, plan.stop).map((lap) => ({ lap, kind: 'mode' as const, word: 'AM', title: `Attack Mode on about lap ${lap}` })) : []),
   ];
   const chartOf = (plan: CarPlan) => planChart(barsOf(plan), map.lap / map.battery, marksOf(plan), planOf(map, plan.energy, laps, stopOf(plan)).left);
@@ -92,13 +92,14 @@ export function askPlan(host: HTMLElement, title: string, laps: number, map: Ene
   const modes = timingChoices(Object.fromEntries((['early', 'middle', 'late'] as const).map((timing) => [timing, `About laps ${modeLaps(timing, laps, zone).join(' and ')}${kind ? ', but not on the lap of the stop' : ''}.`])) as Record<Timing, string>);
   /** What picking this lap means for the car. */
   const stopWords = (plan: CarPlan): string => {
-    if (kind === 'swap') return `Both batteries start full: ${(100 / plan.stop!).toFixed(1)}% for each lap before the stop, ${(100 / (laps - plan.stop!)).toFixed(1)}% after it.${laps - plan.stop! > plan.stop! ? ' The second one has to last longer, so it needs more saving.' : ''}`;
-    return plans.some((other) => other !== plan && other.stop === plan.stop) ? 'The same lap as the teammate. They share a box, so one of them comes in a lap later.' : 'New tires with it.';
+    if (kind === 'swap') return `Only on laps ${window!.from} to ${window!.to}: a battery reaches no further. Both batteries start full: ${(100 / plan.stop!).toFixed(1)}% for each lap before the stop, ${(100 / (laps - plan.stop!)).toFixed(1)}% after it.${laps - plan.stop! > plan.stop! ? ' The second one has to last longer, so it needs more saving.' : ''}`;
+    return plans.some((other) => other !== plan && other.stop === plan.stop) ? 'The same lap as the teammate. They share a box, so one of them comes in a lap later.' : 'Early, the road is clear after it. Late, the battery is emptier and takes more.';
   };
+  const chargesOf = (plan: CarPlan) => chargeChoices(plan.stop!, laps, batteries(stopOf(plan)) / laps);
   const stopPicker = (plan: CarPlan, i: number): string =>
     window === null
       ? ''
-      : `<fieldset class="stop-lap"><legend>${kind === 'boost' ? 'Charging stop' : 'Car swap'}</legend><label><span><b>End of lap <output>${plan.stop}</output></b><input type="range" name="stop-${i}" min="${window.from}" max="${window.to}" value="${plan.stop}" aria-label="Lap of the stop"><small>${stopWords(plan)}</small></span></label></fieldset>${kind === 'boost' ? group(`charge-${i}`, 'How long to charge', chargeChoices(batteries(stopOf(plan)) / laps), plan.charge) : ''}`;
+      : `<fieldset class="stop-lap"><legend>${kind === 'boost' ? 'Charging stop' : 'Car swap'}</legend><label><span><b>End of lap <output>${plan.stop}</output></b><input type="range" name="stop-${i}" min="${window.from}" max="${window.to}" value="${plan.stop}" aria-label="Lap of the stop"><small>${stopWords(plan)}</small></span></label></fieldset>${kind === 'boost' ? group(`charge-${i}`, 'How long to charge', chargesOf(plan), plan.charge) : ''}`;
   /** `under`: what stands under a choice's words. */
   const group = <T extends string>(name: string, legend: string, choices: Choice<T>[], chosen: T, under: (value: T) => string = () => '') =>
     `<fieldset><legend>${legend}</legend>${choices.map(({ value, label, hint }) => `<label><input type="radio" name="${name}" value="${value}"${value === chosen ? ' checked' : ''}><span><b>${label}</b><small>${hint}</small>${under(value)}</span></label>`).join('')}</fieldset>`;
@@ -133,6 +134,7 @@ export function askPlan(host: HTMLElement, title: string, laps: number, map: Ene
           field.querySelector('output')!.textContent = String(plans[k]!.stop);
           field.querySelector('small')!.textContent = stopWords(plans[k]!);
         });
+        if (kind === 'boost') chargesOf(plan).forEach(({ hint }, k) => (box.querySelectorAll<HTMLInputElement>(`[name="charge-${i}"]`)[k]!.parentElement!.querySelector('small')!.textContent = hint));
       };
     for (const input of box.querySelectorAll<HTMLInputElement>(`[name="charge-${i}"]`)) {
       input.onchange = () => {

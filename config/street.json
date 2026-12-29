@@ -39,8 +39,8 @@
   "series": {
     "attackMode": { "power": 50, "battery": 0.99, "leaderSpare": 0.2, "seconds": 60, "uses": 2, "fromLap": 2, "plans": { "early": [0.12, 0.38], "middle": [0.28, 0.55], "late": [0.45, 0.72] }, "spread": 0.12, "waits": 1, "gapBehind": 0.8, "slowest": 20, "offLine": 4.5, "clearOfPits": 60, "clearBefore": 85, "before": 8, "after": 16, "movesOver": 120, "decides": 200, "room": 0.5, "dropsBack": 3, "renews": 10, "wide": 1, "loses": 0.2, "dares": 0.15 },
     "leader": { "rolls": 0.6, "alone": 0.85, "pack": 10, "within": 180 },
-    "stop": { "pays": 40, "penalty": 30 },
-    "pitBoost": { "opens": 0.2, "closes": 0.85, "drivers": [0.6, 0.75], "battery": 0.9, "seconds": [8, 14, 20], "gain": [0.08, 0.12, 0.16] },
+    "stop": { "pays": 40, "limps": 3, "penalty": 30 },
+    "pitBoost": { "opens": 0.3, "closes": 0.75, "drivers": [0.6, 0.75], "battery": 0.91, "seconds": [8, 14, 20], "gain": [0.1, 0.14, 0.18], "later": 0.2, "least": 0.02 },
     "carSwap": { "opens": 0.45, "closes": 0.55, "drivers": [0.55, 0.55], "battery": 0.5, "stand": 10, "margin": 0.55, "enough": 1.1 }
   },
   "conditions": {

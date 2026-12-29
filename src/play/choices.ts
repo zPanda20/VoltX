@@ -1,6 +1,6 @@
 /** What a team decides before the race, and the words for it. No page, so the tests can read it. */
 import config from '../../config/street.json' with { type: 'json' };
-import { chargeOf, CHARGES, PARTS, type Aggression, type Charge, type EnergyCall, type EnergyPlan, type ModeZone, type Part, type Parts, type SeriesSwitches, type StopWindow, type StreetCalls, type Timing, type Wheel } from '../../shared/street.ts';
+import { CHARGES, chargeOf, PARTS, type Aggression, type Charge, type EnergyCall, type EnergyPlan, type ModeZone, type Part, type Parts, type SeriesSwitches, type StopWindow, type StreetCalls, type Timing, type Wheel } from '../../shared/street.ts';
 
 export interface CarPlan {
   energy: EnergyPlan;
@@ -93,9 +93,10 @@ export const AGGRESSION: Choice<Aggression>[] = [
 ];
 /** How many laps a charge is worth. `lap`: what one takes in the race, as a share of the battery. */
 const lapsWorth = (gain: number, lap: number): string => (Math.round((gain / lap) * 10) / 10).toFixed(1);
-export const chargeChoices = (lap: number): Choice<Charge>[] =>
+/** `stop`: at the end of which lap. `lap`: what one takes in the race, as a share of the battery. */
+export const chargeChoices = (stop: number, laps: number, lap: number): Choice<Charge>[] =>
   CHARGES.map((value) => {
-    const { seconds, gain } = chargeOf(value);
+    const { seconds, gain } = chargeOf(value, stop, laps);
     return { value, label: `${seconds} seconds`, hint: `${Math.round(gain * 100)}% of the battery, about ${lapsWorth(gain, lap)} laps.` };
   });
 export const REPAIRS: Choice<CarPlan['repairs']>[] = [

@@ -3,7 +3,7 @@ import { sampleCar, type Entry, type Race, type RaceEvent, type Standing } from 
 import config from '../../config/street.json' with { type: 'json' };
 import { makeOf } from '../../data/makes.ts';
 import type { StreetCar, StreetRace } from '../../rules/street/index.ts';
-import { batteries, CALLS, chargeOf, CHARGES, forecast, planLaps, stopOf, tankOf, workDone, cheapNow, wouldStop, type EnergyCall, type SeriesSwitches } from '../../shared/street.ts';
+import { batteries, CALLS, chargeOf, CHARGES, forecast, nextChance, planLaps, secondsOf, stopOf, tankOf, workDone, cheapNow, wouldStop, type Charge, type EnergyCall, type SeriesSwitches } from '../../shared/street.ts';
 import { esc, plate, setClass, setText, teamBar } from '../race/graphics/dom.ts';
 import type { LiveRace } from '../race/live.ts';
 import { forecastWords, weatherAt } from '../race/conditions.ts';
@@ -75,7 +75,7 @@ export class PitWall {
         <div class="orders"><button title="Swap places: let the teammate behind come past">Let past${key(3)}</button><button title="Come in for repairs. Again: take it back"><span class="stop">Box</span>${key(4)}</button><button class="stay" title="The driver wants to come in for repairs. Stay out instead. Again: the driver decides">Stay out${key(STAY)}</button></div>
         <div class="temper" role="group" aria-label="Aggression">${AGGRESSION.map(({ value, label, hint }, k) => `<button data-temper="${value}" title="${esc(hint)}">${label}${key(STAY + 1 + k)}</button>`).join('')}</div>
         ${series.attackMode ? `<div class="power"><button title="${SERIES.attackMode.hint} Press to take it the next time round, again to leave it to the plan"><span class="left">Attack Mode</span>${key(MODE)}</button></div>` : ''}
-        ${series.pitBoost || series.carSwap ? `<div class="plan-stop" hidden><button data-lap="-1" title="Stop a lap earlier" aria-label="Stop a lap earlier">−</button><b><span>Stop </span>lap <output></output></b><button data-lap="1" title="Stop a lap later" aria-label="Stop a lap later">+</button>${series.pitBoost ? CHARGES.map((charge) => `<button data-charge="${charge}" title="Charge for ${chargeOf(charge).seconds} seconds: ${Math.round(chargeOf(charge).gain * 100)}% of the battery">${chargeOf(charge).seconds} s</button>`).join('') : ''}</div>` : ''}
+        ${series.pitBoost || series.carSwap ? `<div class="plan-stop" hidden><button data-lap="-1" title="Stop a lap earlier" aria-label="Stop a lap earlier">−</button><b><span>Stop </span>lap <output></output></b><button data-lap="1" title="Stop a lap later" aria-label="Stop a lap later">+</button>${series.pitBoost ? CHARGES.map((charge) => `<button data-charge="${charge}" title="Charge for ${secondsOf(charge)} seconds">${secondsOf(charge)} s</button>`).join('') : ''}</div>` : ''}
         <p class="note" aria-live="polite"></p>`;
       host.append(box);
       box.querySelector<HTMLElement>('.who')!.onclick = () => follow(car);
@@ -93,7 +93,8 @@ export class PitWall {
         const { lap, charge } = button.dataset;
         button.onclick = () => {
           const at = (live.race as Race<StreetCar, StreetRace>).cars[car]!.ext.series?.stop?.at ?? 0;
-          live.send(charge ? { car, type: 'charge', value: charge } : { car, type: 'stop-lap', value: at + Number(lap) });
+          if (charge) live.send({ car, type: 'charge', value: charge });
+          else calls.moveStop(at + Number(lap), now());
           button.blur();
         };
       }
@@ -168,7 +169,7 @@ export class PitWall {
       setClass(part('tires'), 'short', inDanger(wear ?? 0));
 
       setText(part('damage'), over ? '' : damageWords(row.damage, flat, hubs));
-      const { due, open, last, waits } = this.compulsory(car);
+      const { cheap, due, open, last, waits } = this.compulsory(car);
       const what = this.series.carSwap ? 'Swap car' : 'Charge';
       setText(part('stop'), open && !over ? what : row.hurt && !over ? `Box ${standsFor(row.damage, flat, wear !== undefined, hubs.length)} s` : 'Box');
       if (due) calls.stopDue(now);
@@ -182,7 +183,7 @@ export class PitWall {
       const comes = this.series.carSwap ? 'Comes in to change cars' : 'Comes in to charge';
       const canWait = !last && line.lasts !== false;
       const asks = due ? wants && canWait : repairs;
-      const stopping = due && wants ? (calls.box !== 'stay' ? comes : canWait ? (line.lasts ? 'Staying out a lap longer' : 'Out if the battery lasts') : last ? 'Pits: last lap for it' : "Pits: battery won't last") : open && calls.box === 'in' && !row.inPit ? comes : '';
+      const stopping = due && wants ? (calls.box !== 'stay' ? comes : canWait ? (line.lasts ? 'Staying out a lap longer' : 'Out if the battery lasts') : last ? 'Pits: last lap for it' : "Pits: battery won't last") : open && calls.box === 'in' && !row.inPit ? comes : cheap && wants ? 'Yellow: a stop costs less now' : '';
       const pressed = [...CALLS.map((call) => calls.energy === call), calls.swapping, calls.box === 'in', calls.box === 'stay', ...AGGRESSION.map(({ value }) => calls.aggression === value), calls.mode];
       buttons.forEach((button, k) => {
         if (button.getAttribute('aria-pressed') !== String(pressed[k])) button.setAttribute('aria-pressed', String(pressed[k]));
@@ -243,7 +244,7 @@ export class PitWall {
   }
 
   /** The compulsory stop: is it to be made this lap, by the plan or because a yellow makes it cheap, can it be made this lap, and is this the last chance? */
-  private compulsory(car: number): { due: boolean; open: boolean; last: boolean; waits: string } {
+  private compulsory(car: number): { cheap: boolean; due: boolean; open: boolean; last: boolean; waits: string } {
     const race = this.live.race as Race<StreetCar, StreetRace>;
     const window = race.state.series?.stop;
     const { lap, ext } = race.cars[car]!;
@@ -251,7 +252,8 @@ export class PitWall {
     const open = !!window && !!stop && stop.made === null && lap >= window.from;
     // Called in too early, it waits for the first lap on which the stop counts. A repair that pays doesn't.
     const early = !!window && stop?.made === null && lap < window.from && !this.wantsIn(car);
-    return { due: open && (lap >= stop.at || cheapNow(race, race.cars[car]!)), open, last: !!window && lap >= window.to, waits: early ? `Comes in on lap ${window.from}` : '' };
+    const cheap = open && cheapNow(race, race.cars[car]!);
+    return { cheap: cheap && !!stop?.picked && lap < stop.at, due: open && (lap >= stop.at || (cheap && !stop.picked)), open, last: !!window && lap >= window.to, waits: early ? `Comes in on lap ${window.from}` : '' };
   }
 
   /** The lap of the stop to come and how long it charges, to change until the car comes in. */
@@ -260,7 +262,7 @@ export class PitWall {
     if (!row) return;
     const race = this.live.race as Race<StreetCar, StreetRace>;
     const window = race.state.series?.stop;
-    const { lap, path, ext } = race.cars[car]!;
+    const { path, ext } = race.cars[car]!;
     const stop = ext.series?.stop;
     row.hidden = gone || !window || !stop || stop.made !== null || path === 'pit';
     if (row.hidden) return;
@@ -268,8 +270,9 @@ export class PitWall {
     for (const button of row.querySelectorAll<HTMLButtonElement>('button')) {
       const { lap: by, charge } = button.dataset;
       if (charge) {
+        button.title = `Charge for ${secondsOf(charge as Charge)} seconds: ${Math.round(chargeOf(charge as Charge, stop!.at, race.setup.laps).gain * 100)}% of the battery`;
         if (button.getAttribute('aria-pressed') !== String(charge === stop!.charge)) button.setAttribute('aria-pressed', String(charge === stop!.charge));
-      } else button.disabled = stop!.at + Number(by) < Math.max(window!.from, lap) || stop!.at + Number(by) > window!.to;
+      } else button.disabled = stop!.at + Number(by) < Math.max(window!.from, nextChance(race, race.cars[car]!)) || stop!.at + Number(by) > window!.to;
     }
   }
 

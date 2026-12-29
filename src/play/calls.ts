@@ -64,6 +64,15 @@ export class CarCalls {
     this.order('box', this.box === null ? null : this.box === 'in', now, () => Object.assign(this, { box: was, staysOut }));
   }
 
+  /** The compulsory stop on another lap. The last call counts, so an earlier order to come in or to stay out is over; a plan to stay out with damage is not. */
+  moveStop(lap: number, now: number): void {
+    const { box } = this;
+    const plan = box === 'stay' && this.staysOut;
+    if (!plan) this.box = null;
+    this.order('stop-lap', lap, now, () => (this.box = box));
+    if (plan) this.order('box', false, now, () => {});
+  }
+
   /** Attack Mode the next time round, or leave it to the plan again. */
   toggleMode(now: number): void {
     this.mode = !this.mode;

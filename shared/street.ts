@@ -17,7 +17,7 @@ export { PARTS, type Level, type Part, type Parts } from '../rules/street/damage
 /** The series rules a race can switch on, in its setup's `series`, and what the race then keeps: the zone and the window for the stop. */
 export { TIMINGS, type SeriesCar, type SeriesRace, type SeriesSwitches, type Timing } from '../rules/street/series/index.ts';
 export type { ModeZone } from '../rules/street/series/attackMode.ts';
-export { batteries, CHARGES, chargeOf, needsForLap, outOf, stopOf, stopWindow, tankOf, type Charge, type StopPlan, type StopWindow } from '../rules/street/series/stops.ts';
+export { batteries, CHARGES, chargeOf, needsForLap, nextChance, outOf, secondsOf, stopOf, stopWindow, tankOf, type Charge, type StopPlan, type StopWindow } from '../rules/street/series/stops.ts';
 export { bentHubs, neutral, RAINS, type Wheel, type RainCall, type RainReport, type StreetConditions } from '../rules/street/conditions/index.ts';
 
 /**
