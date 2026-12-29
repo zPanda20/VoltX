@@ -3,9 +3,11 @@ import { test } from 'node:test';
 import { CHASSIS } from '../assets/cars/cars.ts';
 import { SEATS } from '../data/drivers.ts';
 import { GARAGE_ONLY, makeOf, MAKES } from '../data/makes.ts';
-import { addressOf, standAt, STANDS } from '../src/garage/stands.ts';
+import { addressOf, standAt, standsOf } from '../src/garage/stands.ts';
 
-test('the garage has every car on the grid, and the makes that never race', () => {
+const STANDS = standsOf(null);
+
+test('the garage has every car on the grid, and the makes that wait for a place', () => {
   assert.equal(STANDS.length, MAKES.length + GARAGE_ONLY.length);
   assert.deepEqual(STANDS.filter((s) => s.races).flatMap((s) => s.numbers), MAKES.flatMap(({ id }) => SEATS.filter((seat) => seat.team === id).map((seat) => seat.number)));
   assert.equal(GARAGE_ONLY.length, 6);
@@ -16,7 +18,7 @@ test('the garage has every car on the grid, and the makes that never race', () =
   }
 });
 
-test('no make and no number is there twice, and a make that never races has no seat', () => {
+test('no make and no number is there twice, and a make that waits has no seat', () => {
   const numbers = STANDS.flatMap((s) => s.numbers);
   assert.equal(new Set(numbers).size, numbers.length);
   assert.equal(new Set(STANDS.map((s) => s.make.id)).size, STANDS.length);
@@ -24,10 +26,10 @@ test('no make and no number is there twice, and a make that never races has no s
 });
 
 test('an address leads back to the same team and car', () => {
-  for (const stand of STANDS) for (const car of [null, 0, 1]) assert.deepEqual(standAt(addressOf(stand, car)), { stand, car });
-  assert.deepEqual(standAt(''), { stand: STANDS[0], car: null });
-  assert.deepEqual(standAt('#nobody/9'), { stand: STANDS[0], car: null });
+  for (const stand of STANDS) for (const car of [null, 0, 1]) assert.deepEqual(standAt(STANDS, addressOf(stand, car)), { stand, car });
+  assert.deepEqual(standAt(STANDS, ''), { stand: STANDS[0], car: null });
+  assert.deepEqual(standAt(STANDS, '#nobody/9'), { stand: STANDS[0], car: null });
   // The number of another team's car.
-  assert.equal(standAt('#ashcombe/8').car, null);
-  assert.equal(standAt('#ashcombe/').car, null);
+  assert.equal(standAt(STANDS, '#ashcombe/8').car, null);
+  assert.equal(standAt(STANDS, '#ashcombe/').car, null);
 });

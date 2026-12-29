@@ -24,7 +24,7 @@ A browser racing manager for quick, small electric single-seaters on tight stree
 | Names | Mix of real and fictional, as in RallyX. Real names and sponsors stay when it joins Motorsport World. |
 | Chassis | Spark, Lola, Dallara. Same size, similar design, clearly distinct. |
 | Powertrain makes | Renault, Audi, Jaguar, DS, Mahindra, NIO, Venturi, BMW, Dragon (real); Arclight, Norrsken, Cobre (fictional). One team each. |
-| Garage only | Porsche, Nissan, Mercedes, Maserati, BYD, Lotus. |
+| Garage only | Porsche, Nissan, Mercedes, Maserati, BYD, Lotus. In a season they can take a team's place, between seasons. The player can then also pick another chassis for their own team. |
 | Tracks | Mix of real and invented. |
 
 ## Defaults

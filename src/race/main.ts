@@ -22,8 +22,10 @@ import { MAKES } from '../../data/makes.ts';
 import { decidesAt, entryCalls, seriesFrom, seriesWords, type CarPlan } from '../play/choices.ts';
 import { PitWall } from '../play/panel.ts';
 import { askPlan, showStart, type Start } from '../play/screens.ts';
-import { addressOfRound, eventOf, isOver, isRoundAt, load, newSeason, nextRound, pointsOf, record, resultOf, ROUNDS, roundName, save, SEEDS } from '../season/season.ts';
+import { addressOfRound, chassisOf, eventOf, isOver, isRoundAt, load, newSeason, nextRound, pointsOf, record, resultOf, ROUNDS, roundName, save, SEEDS } from '../season/season.ts';
 import { keepDecisions, startNext, startWinter, winterOf, type Kept } from '../season/market.ts';
+import { canChange, keepGrid } from '../season/grid.ts';
+import { showGrid } from '../season/gridScreen.ts';
 import { showSeason } from '../season/screens.ts';
 import { showWinter } from '../season/winterScreen.ts';
 import { Captions } from './graphics/captions.ts';
@@ -116,6 +118,7 @@ function seasonScreen(): void {
       standings: () => visit({ season: 'home', standings: '1' }),
     });
   }
+  if (kept && canChange(kept) && params.has('grid')) return showGrid(document.body, kept, { save: (changed) => onward(keepGrid(store, kept, changed)), back: home });
   if (kept && !params.has('new')) {
     return showSeason(document.body, kept, {
       race: (from) => visit({ ...addressOfRound(kept), ...(from && { from }) }),
@@ -123,6 +126,7 @@ function seasonScreen(): void {
         if (kept.winter) home();
         else onward(startWinter(store, kept));
       },
+      grid: () => visit({ season: 'home', grid: '1' }),
       restart: () => visit({ season: 'home', new: '1' }),
       leave: () => visit({}),
     });
@@ -301,7 +305,7 @@ async function start(loading: HTMLElement, note: HTMLElement) {
   }
 
   // A big track's scenery may be fetched first.
-  const picture = new Picture(canvas, track, await entry.build());
+  const picture = new Picture(canvas, track, await entry.build(), season ? (id) => chassisOf(season, id) : undefined);
 
   /**
    * Show one session. Comes back with its laps when the viewer moves on, and with `quiet` if the rest of qualifying

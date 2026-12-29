@@ -5,6 +5,7 @@
  */
 import type { Entry } from 'race-manager-3d-engine';
 import file from './drivers.json' with { type: 'json' };
+import { GARAGE_ONLY } from './makes.ts';
 
 export interface Driver {
   id: string;
@@ -24,6 +25,8 @@ export interface Seat {
 
 export const DRIVERS: readonly Driver[] = file.drivers;
 export const SEATS: readonly Seat[] = file.seats;
+/** The race numbers of a make's two cars, on the grid or not. */
+export const numbersOf = (make: string): readonly number[] => GARAGE_ONLY.find(({ id }) => id === make)?.numbers ?? SEATS.filter(({ team }) => team === make).map(({ number }) => number);
 export const driverOf = (id: string): Driver => DRIVERS.find((driver) => driver.id === id)!;
 
 /** The field, for an event's `entries`. New objects every time: a plan goes into an entry's `calls`. */

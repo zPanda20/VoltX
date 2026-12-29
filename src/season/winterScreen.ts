@@ -95,7 +95,7 @@ export function showWinter(host: HTMLElement, winter: Winter, on: WinterButtons)
     ? ['Talk to your drivers', 'These contracts have ended. Make an offer, or let a driver go. Those who hope for something better say no at first, and may still be free later.']
     : asks === 'bid'
       ? [seats === 1 ? 'Find a driver for the open seat' : 'Find drivers for both seats', 'Drivers take the best offer that is good enough: they look at pay, at your place in the championship and at the make. They ask for less every round, and an empty seat goes to whoever is left.']
-      : ['Ready for the next season', 'Every seat has a driver.'];
+      : ['Ready for the next season', 'Every seat has a driver. Before the first round you can still change the makers on the grid and your chassis.'];
   const step = asks === 'bid' ? `, round ${winter.state.offSeason!.bidRound} of ${BID_ROUNDS}` : '';
 
   const done = (): string => {
@@ -104,7 +104,7 @@ export function showWinter(host: HTMLElement, winter: Winter, on: WinterButtons)
       const { until, salary } = next.contracts[id]!;
       return `<li><strong>${esc(driverIn(next, id).name)}</strong>${season.seats.includes(id) && teamOf(season, id) === team ? '' : ' <span class="chip yes">New</span>'} for ${seasonsText(until - season.number)}, ${credits(salary)} a season</li>`;
     });
-    return `<section><h3>Your drivers</h3><ul class="news">${mine.join('')}</ul></section><section><h3>Transfers</h3>${transferTable(next.moves, team)}</section>`;
+    return `<section><h3>Your drivers</h3><ul class="news">${mine.join('')}</ul></section><section><h3>Transfers</h3>${transferTable(next)}</section>`;
   };
 
   const render = () => {

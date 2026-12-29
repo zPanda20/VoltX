@@ -122,7 +122,7 @@ test('the browser keeps the season, and a result counts once', () => {
   assert.ok(record(store, begun, round()));
   assert.equal(record(store, begun, round(2)), false, 'the same round from another tab');
   assert.deepEqual(load(store)!.rounds, [round()]);
-  store.setItem('voltx-season', '{"format":3}');
+  store.setItem('voltx-season', '{"format":4}');
   assert.equal(load(store), null);
   store.setItem('voltx-season', 'nonsense');
   assert.equal(load(store), null);
@@ -140,7 +140,7 @@ test('a season saved before drivers could move goes on, with contracts for every
   const old = { format: 1, number: 3, seed: 5, team: 'aurelle', series: {}, conditions: {}, rounds: [round(), round(2)], champions: [{ season: 1, driver: ids[0], team: 'aurelle' }] };
   store.setItem('voltx-season', JSON.stringify(old));
   const kept = load(store)!;
-  assert.deepEqual([kept.format, kept.number, kept.rounds, kept.seats, kept.champions[0]!.name], [2, 3, old.rounds, ids, DRIVERS[0]!.name]);
+  assert.deepEqual([kept.format, kept.number, kept.rounds, kept.seats, kept.champions[0]!.name], [3, 3, old.rounds, ids, DRIVERS[0]!.name]);
   assert.ok(ids.every((id) => kept.contracts[id]!.until >= 3));
   assert.ok(record(store, kept, round()));
   assert.equal(load(store)!.rounds.length, 3);

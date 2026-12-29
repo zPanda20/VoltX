@@ -13,13 +13,14 @@ export interface Make {
   colors: [string, string];
 }
 
-/** A make that has cars in the garage but never races. No seats, so its race numbers are here. */
+/** A make that waits in the garage until a season gives it a place on the grid (src/season/grid.ts). No seats, so its race numbers are here. */
 export interface GarageMake extends Make {
   numbers: [number, number];
 }
 
 const named = <T extends { name: string; standIn: string }>({ name, standIn, ...make }: T) => ({ ...make, name: file.names === 'real' ? name : standIn });
-/** Those on the grid. */
+/** Those on the grid of single races, and of a season until the player changes it. */
 export const MAKES = file.makes.map(named) as Make[];
 export const GARAGE_ONLY = file.garageOnly.map(named) as GarageMake[];
-export const makeOf = (team: string): Make => [...MAKES, ...GARAGE_ONLY].find(({ id }) => id === team)!;
+export const ALL_MAKES: readonly Make[] = [...MAKES, ...GARAGE_ONLY];
+export const makeOf = (team: string): Make => ALL_MAKES.find(({ id }) => id === team)!;

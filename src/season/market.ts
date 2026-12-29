@@ -7,7 +7,7 @@
  * whenever a page needs it.
  */
 import { DEFAULT_MARKET, offerScore, startOffSeason, stepOffSeason, type MarketConfig, type MarketDecision, type MarketDriver, type MarketState, type MarketTeam, type Offer } from 'race-manager-3d-engine/market';
-import { SEATS, type Driver } from '../../data/drivers.ts';
+import type { Driver } from '../../data/drivers.ts';
 import data from '../../data/market.json' with { type: 'json' };
 import { MAKES } from '../../data/makes.ts';
 import { chance, newYear, strength, usualSalary, type NewYear } from './careers.ts';
@@ -29,7 +29,7 @@ export const BID_ROUNDS = CONFIG.bidRounds;
 const NO_OIL = ['none', 'no-one'];
 const NEVER_ENDS = 1e6;
 
-/** What a driver is like to deal with. It stays the same for good, so it is not saved. */
+/** What a driver is like to deal with. It stays the same for good, so it is not saved. A make they love may have left the grid. */
 function character(id: string): Pick<MarketDriver, 'loyalty' | 'ambition' | 'brandTies'> {
   const percent = (what: string) => Math.floor(chance(0, `${what}/${id}`) * 101);
   const make = MAKES[Math.floor(chance(0, `make/${id}`) * MAKES.length)]!.id;
@@ -68,8 +68,8 @@ function market(season: Season, drivers: readonly Driver[]): MarketState {
     const promised = season.seats.filter((id) => teamOf(season, id) === team && season.contracts[id]!.until > season.number).reduce((sum, id) => sum + season.contracts[id]!.salary, 0);
     return Math.max(0, promised + data.atLeast - budget);
   };
-  const teams = MAKES.map(
-    ({ id }): MarketTeam => ({
+  const teams = season.teams.map(
+    (id, t): MarketTeam => ({
       id,
       kind: 'factory',
       manufacturer: id,
@@ -83,7 +83,7 @@ function market(season: Season, drivers: readonly Driver[]): MarketState {
       money: extra(id) + 0.015,
       region: (data.homes as Record<string, string>)[id]!,
       boss: { patience: 50, loyalty: boss(id) },
-      seats: SEATS.flatMap((seat, i) => (seat.team === id ? [{ id: seatId(i), driver: season.seats[i]! }] : [])),
+      seats: [0, 1].map((i) => ({ id: `${id}/${i + 1}`, driver: season.seats[2 * t + i]! })),
     }),
   );
   return {
@@ -93,7 +93,7 @@ function market(season: Season, drivers: readonly Driver[]): MarketState {
     // The market makes everyone a year older, which the winter has done already.
     drivers: drivers.map((d) => ({ id: d.id, overall: strength(d) + form(d.id), age: d.age - 1, region: d.country, backing: 0, ...character(d.id) })),
     teams,
-    manufacturers: MAKES.map(({ id }) => ({ id, carLevel: 50, price: 0, support: 50, customerSlots: 0 })),
+    manufacturers: season.teams.map((id) => ({ id, carLevel: 50, price: 0, support: 50, customerSlots: 0 })),
     oilPartners: NO_OIL.map((id) => ({ id, type: 'budget', cash: 0 })),
     contracts: season.seats.map((driver) => {
       const team = teamOf(season, driver);
@@ -106,7 +106,6 @@ function market(season: Season, drivers: readonly Driver[]): MarketState {
     moves: [],
   };
 }
-const seatId = (place: number): string => `${SEATS[place]!.team}/${(place % 2) + 1}`;
 
 const ownTeam = ({ season, state }: Winter): MarketTeam => state.teams.find(({ id }) => id === season.team)!;
 export const openSeats = (winter: Winter): string[] => ownTeam(winter).seats.filter((seat) => seat.driver === null).map(({ id }) => id);
@@ -225,7 +224,7 @@ export function decisionsFor(winter: Winter, offers: ReadonlyMap<string, Terms>)
 export function seasonAfter({ ...winter }: Winter): Season {
   while (winter.state.offSeason) step(winter, []);
   const { season, state, drivers, retired, arrived } = winter;
-  const seats = SEATS.map(({ team }, i) => state.teams.find(({ id }) => id === team)!.seats[i % 2]!.driver!);
+  const seats = season.teams.flatMap((team) => state.teams.find(({ id }) => id === team)!.seats.map((seat) => seat.driver!));
   const nameOf = (id: string) => [...drivers, ...retired].find((d) => d.id === id)!.name;
   const moves = state.moves.map(({ driver, from, to, reason }): Transfer => {
     const how = reason === 'retired' ? 'retired' : arrived.includes(driver) ? 'new' : 'moved';
@@ -242,6 +241,7 @@ export function seasonAfter({ ...winter }: Winter): Season {
     contracts: Object.fromEntries(state.contracts.map(({ driver, until, salary }) => [driver, { until, salary }])),
     winter: null,
     moves,
+    movedFrom: season.team,
     champions: [...season.champions, { season: season.number, driver, name: nameOf(driver), team }],
   };
 }

@@ -74,8 +74,11 @@ export class Picture {
   private rig!: CameraRig;
   private director!: LiveDirector;
 
-  /** The track's world, without cars: `show` brings a session's. */
-  constructor(canvas: HTMLCanvasElement, id: TrackId, world: Scene) {
+  /**
+   * The track's world, without cars: `show` brings a session's.
+   * @param bodyOf a team's chassis
+   */
+  constructor(canvas: HTMLCanvasElement, id: TrackId, world: Scene, private readonly bodyOf: (team: string) => Chassis = (team) => makeOf(team).chassis) {
     this.world = world;
     const track = this.world.track;
     this.stage = createStage(canvas, track, this.world.stage);
@@ -101,7 +104,7 @@ export class Picture {
    * @param favour cars the director shows a little more often: the player's
    */
   async show(setup: RaceSetup, view: TimelineView, favour: number[] = []): Promise<void> {
-    const chassisOf = (i: number) => makeOf(setup.entries[i]!.driver.team).chassis;
+    const chassisOf = (i: number) => this.bodyOf(setup.entries[i]!.driver.team);
     for (const chassis of new Set(setup.entries.map((_, i) => chassisOf(i)))) {
       if (this.templates.has(chassis)) continue;
       this.templates.set(chassis, (await loadChassis(chassis))[1]);
@@ -110,7 +113,7 @@ export class Picture {
     const cars = await Promise.all(
       setup.entries.map(async ({ driver }, i) => {
         const car = new RaceCar(this.templates.get(chassisOf(i))!);
-        await car.applyLivery(outfit(driver.team, driver.number));
+        await car.applyLivery(outfit(driver.team, driver.number, chassisOf(i)));
         car.setNumber(driver.number);
         return car;
       }),
