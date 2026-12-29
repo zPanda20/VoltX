@@ -37,8 +37,8 @@ The energy peloton and leans on the test track. First job: find out whether lean
 | Overtakes after lap 1 | at least 60 per race |
 | Lead changes | at least 5 |
 | Cars within 5 s of the leader at half distance | at least 6 |
-| Side-to-side contacts | 10 to 40 |
-| Cars put out by contact | 2 or fewer |
+| Side-to-side contacts | 10 to 70 (Luke, 2026-12-29, for 20 laps; it was 40) |
+| Cars put out by contact | 3.5 or fewer (Luke, 2026-12-29, for 20 laps; it was 2) |
 | Winner's energy left at the flag | under 3% |
 | Cars running out of energy | 5% of the field or fewer |
 | Pole sitter wins | 35% of races or fewer |

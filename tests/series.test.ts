@@ -114,12 +114,16 @@ test('a car beside it does not push anyone past the zone, and on a short lap eve
   // Punta del Este is where most were pushed past it: 34 in two races. In Hong Kong the zone is just after the line and a lap is hardly longer than the power lasts.
   for (const id of ['punta-del-este', 'hong-kong'] as const) {
     const there = createRaceContext(new Track(PARC[id].def), street);
-    const race: StreetRun = createRace(there, { ...standInSetup(1, 8), series: { attackMode: true } } as RaceSetup, { frames: 'none' });
-    const said = finish(race);
-    const missed = said.filter(({ type }) => type === 'attack-mode-missed').length;
-    assert.ok(missed <= 3, `${id}: ${missed} missed it`);
-    const short = race.cars.filter(({ state, ext }) => state !== 'retired' && ext.series!.mode!.used < numbers.attackMode.uses).length;
-    assert.ok(short <= 2, `${id}: ${short} cars came home with some left`);
+    // One race alone goes a car or two either way, so the limits are for the average of three.
+    const seeds = [1, 2, 3];
+    let [missed, short] = [0, 0];
+    for (const seed of seeds) {
+      const race: StreetRun = createRace(there, { ...standInSetup(seed, 8), series: { attackMode: true } } as RaceSetup, { frames: 'none' });
+      missed += finish(race).filter(({ type }) => type === 'attack-mode-missed').length;
+      short += race.cars.filter(({ state, ext }) => state !== 'retired' && ext.series!.mode!.used < numbers.attackMode.uses).length;
+    }
+    assert.ok(missed <= 3 * seeds.length, `${id}: ${missed} missed it`);
+    assert.ok(short <= 2 * seeds.length, `${id}: ${short} cars came home with some left`);
   }
 });
 

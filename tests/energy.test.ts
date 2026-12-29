@@ -322,7 +322,9 @@ test('save keeps energy and stays in the tow; attack gains places fast and empti
   let [heldPasses, savedPasses, heldEarly, attackedEarly, empty] = [0, 0, 0, 0, 0];
   const saved: number[] = [];
   const spent: number[] = [];
-  for (const seed of SEEDS) {
+  // One car's place swings a lot from race to race: two more than the other tests.
+  const seeds = [...SEEDS, 25, 26];
+  for (const seed of seeds) {
     const hold = withCalls(seed, LONG, []);
     const save = withCalls(seed, LONG, [[1, 'save']]);
     const attack = withCalls(seed, LONG, [[1, 'attack']]);
@@ -341,7 +343,7 @@ test('save keeps energy and stays in the tow; attack gains places fast and empti
   assert.ok(saved.length >= 2 && spent.length >= 2, 'races to compare');
   assert.ok(sum(saved) > 0.04 && sum(spent) > 0, `more in the battery than holding: ${saved}, less when attacking: ${spent}`);
   assert.ok(attackedEarly < heldEarly, `places at half distance: attack ${attackedEarly}, hold ${heldEarly}`);
-  assert.ok(empty >= SEEDS.length / 2, `attacking all race emptied the battery in ${empty} of ${SEEDS.length} races`);
+  assert.ok(empty >= seeds.length / 2, `attacking all race emptied the battery in ${empty} of ${seeds.length} races`);
   // Saving all race costs 0.8 to 2.6 places on average (100 races a layout, docs/street-rules.md), but one car's finish swings by
   // far more than that from race to race, so a few races cannot show it. What can be shown: a saver stays in the tow.
   // The few steps a saver has are the end of a move past a car in trouble.

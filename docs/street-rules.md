@@ -18,7 +18,7 @@ How `rules/street/` races, for whoever tunes it. The numbers are in `config/stre
 - **Off the line** nobody lifts or saves for `opening` seconds, and everyone may go for a place: see Starts.
 - **Regeneration** wins back `regen` of the energy of braking, as far as the motors can take it: `regenPower` kilowatts. At Monaco that is 41% of what the motor puts in. The engine brakes at over 20 m/s² at speed, so only a change of more than 40 m/s² in one step counts as a knock and not as braking.
 - **The tow** makes the air thinner behind another car, within `towReach` metres or `towFor` seconds, whichever is longer, and `towWide` metres to the side. Right behind a car the air takes `towSaving` less. That gives speed, because the motor has less to push against, and it saves energy at the same speed. The engine's own `slipstream` stays 0: it raises the speed a car aims for but not its pull, so it does nothing below top speed. With the real motor a tow is worth less pull than before, so `dragArea` 1.1 and `towSaving` 0.7 are on the strong side: with 0.85 and 0.6 a race at Monaco had 3 to 4 lead changes, with these 8 to 9.
-- **Plans:** even, early (spends first) and late (saves first). `planLean` says how far they differ halfway, as a share of what the track makes a car save. A late planner saves only `lateLean` (half) of that: the field is so close at the flag that saving as much as an early planner spends won 49% of 240 races of 20 laps, and over Luke's limit of 50% at Marrakesh and Seoul. A smaller `planLean` for both did not help. All of them keep something for the finale. Flat out a lap costs more than an average one, by as much as the track makes the cars save; a lap of the finale is planned at `keep` of the way from an average lap to that. More than a car can burn must not be kept: once the plan did, and the winner came home with 3.5%. A driver passes when it is not too far behind the car in front in what it has over its own plan (`passSpare`), so early planners race at the front and late ones sit in the pack.
+- **Plans:** even, early (spends first) and late (saves first). `planLean` says how far they differ halfway, as a share of what the track makes a car save. A late planner saves only `lateLean` (a quarter) of that: the field is so close at the flag that saving pays. With half of it, and contact as rough as it is since version 25, late won 54% of 48 races of 20 laps at Monaco, over Luke's limit of 50%; with a quarter 40%. A smaller `planLean` for both did not help. All of them keep something for the finale. Flat out a lap costs more than an average one, by as much as the track makes the cars save; a lap of the finale is planned at `keep` of the way from an average lap to that. More than a car can burn must not be kept: once the plan did, and the winner came home with 3.5%. A driver passes when it is not too far behind the car in front in what it has over its own plan (`passSpare`), so early planners race at the front and late ones sit in the pack.
 - **Form on the day:** each car takes up to `form` more or less from the battery than an average one (0.05 since the real motor; see below), drawn for the race and not known from the grid. Its driver plans with it. A car that is easy on the battery has energy to spare all race long, passes more than it is passed, and can come through from the back. Without it places changed hands all the time but nobody climbed far: 4 winners in 320 came from the back half of the grid. With `form` 0.1 it is 1 in 15 over 1,700 races. Luke first chose about 1 in 10, then said 1 in 15 is fine for now. It is no help for whoever is behind: a thirsty car at the back stays there. What braking wins back is scaled like what the car uses, so `form` 0.05 is 5% a lap and the driver, who lifts for it, knows all of it; scaled one way only it was 8% once braking won back 40%. Since the real motor (2026-12-27) `form` is 0.05, not 0.1 (Luke's choice on a card, with the test for cars that gain from the back marked as not met): in a train every car rolls when the one ahead rolls, so a driver's own lift saves only about 14% in the pack against 30% alone, and with 0.1 the thirstiest cars could not save enough and 8 to 9% of the field ran dry on the last lap. Wins from the back half were already rare at full power; they have not been measured again.
 - **Empty:** the car crawls at 8 m/s and anyone may pass it.
 
@@ -48,19 +48,34 @@ What the calls are worth over eight laps, on rules version 15: 40 races for each
 | Attack all race | 22.1 | 21.6 | 21.5 | 21.1 |
 
 
-**Over 20 laps** (version 24, Monaco, 24 races from seed 8001, 72 cars a row, give or take 0.8):
+**Over 20 laps** (version 25, Monaco, 24 races from seed 8001, 72 cars a row, give or take 0.8):
 
 | Calls | Place | Ran dry |
 |---|---|---|
-| Hold | 11.8 | 0 |
-| Save all race | 10.8 | 0 |
-| Attack three laps, then save | 10.8 | 2 of 72 |
-| Save 16 laps, then attack | 8.8 | 5 of 72 |
-| Attack all race | 20.1 | 71 of 72, at 14.3 laps |
+| Hold | 11.6 | 0 |
+| Save all race | 9.8 | 0 |
+| Attack three laps, then save | 10.8 | 1 of 72 |
+| Save 16 laps, then attack | 8.7 | 6 of 72 |
+| Attack all race | 20.2 | 71 of 72, at 14.4 laps |
 
-With tire wear and yellows every target is met too (32 races each at Monaco and Bern). **Not yet met:** with Attack Mode 48 side-to-side contacts a race at Monaco, and with pit boost 44.5 (24 races each; Luke's limit is 40). For each lap that is fewer than over 8 laps.
+Saving all race gains nearly two places: a car that never fights breaks less.
 
-Saving all race once gained 3 to 4 places: a car that never fights breaks less, and over 20 laps the others broke twice as much as over 8. That is why `dive.hits` is 0.4 (it was 0.8) and `damage.bends` 6 (it was 5). `lean.perSecond` is 0.25 (it was 0.5), or the side-to-side contacts go over Luke's 40 a race. The notes below are from eight laps.
+**Contact is as rough as over eight laps (Luke, 2026-12-29: "As rough as today").** Version 24 had it milder, to stay under 40 side-to-side contacts in a longer race: `lean.perSecond` 0.25, `dive.hits` 0.4, `damage.bends` 6. Since version 25 they are 0.5, 0.8 and 5 again, and Luke's limits are 70 side-to-side contacts and 3.5 cars put out (they were 40 and 2). Measured then, races of 20 laps:
+
+| | Races | Side-to-side contacts | Cars put out |
+|---|---|---|---|
+| Tempelhof | 48 | 26.4 | 0.33 |
+| Seoul | 48 | 30.2 | 0.96 |
+| Monaco | 48 | 36.6 | 0.62 |
+| Bern | 48 | 38.9 | 1.17 |
+| Marrakesh | 48 | 48.0 | 1.38 |
+| Monaco, Attack Mode | 24 | 58.9 | 2.08 |
+| Monaco, car swap | 24 | 61.5 | 1.62 |
+| Monaco, pit boost and tire wear | 24 | 61.7 | 1.71 |
+| Marrakesh, Attack Mode | 24 | 62.1 | 2.33 |
+| Marrakesh, car swap | 24 | 64.4 | 3.00 |
+
+The notes below are from eight laps.
 
 - **Both of Luke's strategies are possible:** attack early and save hard late, or save early and attack hard late. At Monaco and Tempelhof they end between 0.4 places behind and 1.1 ahead of holding. Most of those differences are within what chance does; saving first at Monaco is the clearest gain.
 - **At Bern both still cost places:** 1.8 to 2.3 for attacking first, 1.4 for saving first.
