@@ -13,5 +13,13 @@
     { "id": "arclight", "name": "Arclight", "standIn": "Arclight", "chassis": "arrow", "colors": ["#6a2c91", "#e9e14a"] },
     { "id": "wyvern", "name": "Dragon", "standIn": "Wyvern", "chassis": "bruiser", "colors": ["#131416", "#f06a2a"] },
     { "id": "cobre", "name": "Cobre", "standIn": "Cobre", "chassis": "delta", "colors": ["#b5623a", "#f0dcc0"] }
+  ],
+  "garageOnly": [
+    { "id": "solitude", "name": "Porsche", "standIn": "Solitude", "chassis": "arrow", "colors": ["#f4f4f1", "#1f2328"], "numbers": [5, 15] },
+    { "id": "hayabane", "name": "Nissan", "standIn": "Hayabane", "chassis": "bruiser", "colors": ["#c3162b", "#1f2328"], "numbers": [11, 12] },
+    { "id": "neckar", "name": "Mercedes", "standIn": "Neckar", "chassis": "delta", "colors": ["#b9bec4", "#14a098"], "numbers": [16, 21] },
+    { "id": "valdoro", "name": "Maserati", "standIn": "Valdoro", "chassis": "arrow", "colors": ["#1c3f94", "#f2d21f"], "numbers": [22, 25] },
+    { "id": "haiyan", "name": "BYD", "standIn": "Haiyan", "chassis": "delta", "colors": ["#1f2328", "#d8232a"], "numbers": [26, 29] },
+    { "id": "thornby", "name": "Lotus", "standIn": "Thornby", "chassis": "bruiser", "colors": ["#0b4d2c", "#f2d21f"], "numbers": [30, 31] }
   ]
 }

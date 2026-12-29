@@ -1,0 +1,55 @@
+/* The garage. Colours and type are the broadcast's (src/race/race.css). */
+body.garage { display: grid; grid-template-columns: 270px minmax(0, 1fr); }
+#list { display: flex; flex-direction: column; min-height: 0; background: rgb(9, 13, 22); border-top: 3px solid var(--volt); }
+#list header { padding: 12px 16px 8px; }
+#list header a { color: var(--volt); text-decoration: none; }
+#list header a:hover { text-decoration: underline; }
+#list h1 { margin: 8px 0 0; font-size: 1.5rem; }
+#list h2 { margin: 12px 16px 5px; color: var(--dim); font-size: 0.9rem; font-weight: 500; }
+#list .scroll { min-height: 0; overflow: auto; padding-bottom: 14px; }
+#list ul { margin: 0; padding: 0; list-style: none; }
+#list li a { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 16px; border-bottom: 1px solid var(--line); color: #fff; text-decoration: none; }
+#list li a:hover { background: rgba(255, 255, 255, 0.06); }
+#list li a.open { background: rgba(31, 217, 255, 0.16); }
+#list li span:not(.plate) { display: flex; gap: 4px; margin-left: auto; }
+
+#room { position: relative; min-width: 0; min-height: 0; }
+#room canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+#room canvas:active { cursor: grabbing; }
+#about { position: absolute; left: 16px; top: 14px; max-width: min(430px, calc(100% - 32px)); box-sizing: border-box; padding: 11px 16px 13px 23px; background: var(--panel); }
+#about > .bar { position: absolute; left: 0; top: 0; width: 7px; height: 100%; }
+#about h2 { margin: 0; font-size: 1.4rem; }
+#about p { margin: 4px 0 10px; color: var(--dim); line-height: 1.4; }
+#about div, #views { display: flex; gap: 5px; }
+#about a, #views button { display: grid; place-items: center; min-height: 36px; padding: 0 13px; border: 0; background: var(--panel-2); color: #fff; text-decoration: none; cursor: pointer; }
+:is(#about a, #views button):hover { filter: brightness(1.25); }
+#about a.open { background: var(--volt); color: #06121a; font-weight: 600; }
+#views { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); }
+#problem { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; padding: 12px 18px; background: var(--panel); color: var(--bad); }
+.garage :is(a, button):focus-visible { outline: 2px solid var(--volt); outline-offset: -2px; }
+
+/* Upright on a phone: the teams are a strip under the picture. */
+@media (max-width: 700px) and (min-height: 501px) {
+  body.garage { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
+  #room { order: -1; }
+  #list header { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: baseline; padding: 9px 14px 6px; }
+  #list h1 { margin: 0; font-size: 1.15rem; }
+  #list .scroll { display: flex; align-items: center; overflow: auto hidden; padding: 0 14px max(12px, env(safe-area-inset-bottom)); }
+  #list h2 { flex: none; margin: 0 9px 0 0; font-size: 0.82rem; }
+  #list ul { display: flex; gap: 5px; margin-right: 14px; }
+  #list li a { padding: 0 11px; border: 0; background: var(--panel-2); white-space: nowrap; }
+  #list li span:not(.plate) { display: none; }
+  #about { left: 10px; top: 10px; max-width: calc(100% - 20px); }
+  #about p { font-size: 0.88rem; }
+}
+/* On its side. */
+@media (max-height: 500px) {
+  body.garage { grid-template-columns: 210px minmax(0, 1fr); }
+  #list header { padding: 7px 14px 3px; }
+  #list h1 { margin: 2px 0 0; font-size: 1.1rem; }
+  #about { left: 8px; top: 8px; padding: 6px 10px 8px 17px; }
+  #about h2 { font-size: 1.1rem; }
+  #about p { display: none; }
+  #about div { margin-top: 5px; }
+  #views { bottom: 8px; }
+}

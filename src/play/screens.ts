@@ -43,7 +43,7 @@ export function showStart(host: HTMLElement, entries: readonly Entry[], tracks: 
     });
     return `<button data-team="${esc(make.id)}">${teamBar(make.colors)}<strong>${esc(make.name)}</strong><small>${SHAPES[make.chassis]}</small>${drivers.join('')}</button>`;
   });
-  box.innerHTML = `<div class="sheet"><header><span>VoltX</span><h2>${newSeason ? 'A new season' : 'Watch a race or run a team'}</h2><p>${newSeason ? `${newSeason.rounds} rounds. These rules count for all of them. ${esc(newSeason.replaces)}` : season ? 'Race a whole season, or a single race with the settings below.' : 'These settings count for both.'}</p></header>
+  box.innerHTML = `<div class="sheet"><header>${newSeason ? '' : '<a class="garage" href="garage.html">Garage</a>'}<span>VoltX</span><h2>${newSeason ? 'A new season' : 'Watch a race or run a team'}</h2><p>${newSeason ? `${newSeason.rounds} rounds. These rules count for all of them. ${esc(newSeason.replaces)}` : season ? 'Race a whole season, or a single race with the settings below.' : 'These settings count for both.'}</p></header>
     ${season ? `<button class="season"><strong>${esc(season.label)}</strong><small>${esc(season.hint)}</small></button>` : ''}
     <div class="options"${newSeason ? ' hidden' : ''}><label>Track <select id="start-track"></select></label><label><input type="checkbox" id="start-qualifying" checked> Show qualifying first</label></div>
     <div class="options"><label title="${SERIES.attackMode.hint}"><input type="checkbox" id="start-mode"${series.attackMode ? ' checked' : ''}> Attack Mode</label>
