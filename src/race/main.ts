@@ -22,8 +22,10 @@ import { MAKES } from '../../data/makes.ts';
 import { decidesAt, entryCalls, seriesFrom, seriesWords, type CarPlan } from '../play/choices.ts';
 import { PitWall } from '../play/panel.ts';
 import { askPlan, showStart, type Start } from '../play/screens.ts';
-import { addressOfRound, eventOf, goOn, isOver, isRoundAt, load, newSeason, nextRound, pointsOf, record, resultOf, ROUNDS, roundName, save, SEEDS } from '../season/season.ts';
+import { addressOfRound, eventOf, isOver, isRoundAt, load, newSeason, nextRound, pointsOf, record, resultOf, ROUNDS, roundName, save, SEEDS } from '../season/season.ts';
+import { keepDecisions, startNext, startWinter, winterOf, type Kept } from '../season/market.ts';
 import { showSeason } from '../season/screens.ts';
+import { showWinter } from '../season/winterScreen.ts';
 import { Captions } from './graphics/captions.ts';
 import { el, setClass, setText } from './graphics/dom.ts';
 import { Lights } from './graphics/lights.ts';
@@ -96,13 +98,30 @@ const series = season ? season.series : seriesFrom(params.get('rules'));
 
 /** The season's screen, or the choices for a new one. */
 function seasonScreen(): void {
+  // If another tab has gone on already, nothing is saved and the screen shows that season.
+  const home = () => visit({ season: 'home' });
+  const onward = (result: Kept) => {
+    if (result === 'saved' || result === 'gone') return home();
+    const header = document.querySelector('#season header')!;
+    const words = header.querySelector('.alert') ?? el(header, 'p');
+    words.setAttribute('role', 'alert');
+    words.className = 'alert problem';
+    setText(words, result === 'full' ? 'This browser did not save that, so nothing has changed. Allow the page to save in the browser\'s settings, or free some space, and try again.' : 'The market did not take these offers. Change one and try again.');
+  };
+  if (kept?.winter && !params.has('new') && !params.has('standings')) {
+    const winter = winterOf(kept);
+    return showWinter(document.body, winter, {
+      decide: (decisions) => onward(keepDecisions(store, winter, decisions)),
+      next: () => onward(startNext(store, winter)),
+      standings: () => visit({ season: 'home', standings: '1' }),
+    });
+  }
   if (kept && !params.has('new')) {
     return showSeason(document.body, kept, {
       race: (from) => visit({ ...addressOfRound(kept), ...(from && { from }) }),
       next: () => {
-        // If another tab has gone on already, the screen shows that season.
-        goOn(store, kept);
-        visit({ season: 'home' });
+        if (kept.winter) home();
+        else onward(startWinter(store, kept));
       },
       restart: () => visit({ season: 'home', new: '1' }),
       leave: () => visit({}),
@@ -137,7 +156,7 @@ async function start(loading: HTMLElement, note: HTMLElement) {
       conditions: conditionsIn(params),
       season: {
         label: kept ? `Go on with season ${kept.number}` : 'Start a season',
-        hint: kept ? (isOver(kept) ? 'It is over: see the final standings.' : `Round ${kept.rounds.length + 1} of ${ROUNDS.length} is next: ${roundName(nextRound(kept)!)}.`) : `${ROUNDS.length} rounds on ${ROUNDS.length / 2} circuits, with points for drivers and teams.`,
+        hint: kept ? (kept.winter ? 'The off-season is on: contracts and drivers.' : isOver(kept) ? 'It is over: see the final standings.' : `Round ${kept.rounds.length + 1} of ${ROUNDS.length} is next: ${roundName(nextRound(kept)!)}.`) : `${ROUNDS.length} rounds on ${ROUNDS.length / 2} circuits, with points for drivers and teams.`,
         open: () => visit({ season: 'home' }),
       },
     });

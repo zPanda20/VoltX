@@ -23,7 +23,17 @@
     {"id": "kenji-moriwaka", "name": "Kenji Moriwaka", "code": "MOR", "country": "JPN", "age": 30, "ratings": {"pace": 84, "racecraft": 75, "aggression": 68, "consistency": 80, "starts": 75}},
     {"id": "dane-hollister", "name": "Dane Hollister", "code": "HOL", "country": "USA", "age": 28, "ratings": {"pace": 79, "racecraft": 75, "aggression": 84, "consistency": 70, "starts": 75}},
     {"id": "joaquin-errazola", "name": "Joaquín Errázola", "code": "ERR", "country": "CHI", "age": 25, "ratings": {"pace": 80, "racecraft": 75, "aggression": 68, "consistency": 75, "starts": 75}},
-    {"id": "valentina-ospina", "name": "Valentina Ospina", "code": "OSP", "country": "ARG", "age": 22, "ratings": {"pace": 78, "racecraft": 75, "aggression": 76, "consistency": 70, "starts": 75}}
+    {"id": "valentina-ospina", "name": "Valentina Ospina", "code": "OSP", "country": "ARG", "age": 22, "ratings": {"pace": 78, "racecraft": 75, "aggression": 76, "consistency": 70, "starts": 75}},
+    {"id": "nadia-hollenkamp", "name": "Nadia Hollenkamp", "code": "HLK", "country": "NED", "age": 23, "ratings": {"pace": 80, "racecraft": 75, "aggression": 76, "consistency": 75, "starts": 75}},
+    {"id": "rafael-monteclaro", "name": "Rafael Monteclaro", "code": "MTC", "country": "BRA", "age": 31, "ratings": {"pace": 81, "racecraft": 75, "aggression": 68, "consistency": 75, "starts": 75}},
+    {"id": "piet-swanevelder", "name": "Piet Swanevelder", "code": "SWA", "country": "RSA", "age": 28, "ratings": {"pace": 79, "racecraft": 75, "aggression": 60, "consistency": 80, "starts": 75}},
+    {"id": "yuna-tanabashi", "name": "Yuna Tanabashi", "code": "TAN", "country": "JPN", "age": 21, "ratings": {"pace": 78, "racecraft": 75, "aggression": 84, "consistency": 70, "starts": 75}},
+    {"id": "hugo-lavergnat", "name": "Hugo Lavergnat", "code": "LAV", "country": "FRA", "age": 20, "ratings": {"pace": 78, "racecraft": 75, "aggression": 76, "consistency": 70, "starts": 75}},
+    {"id": "imogen-thackwray", "name": "Imogen Thackwray", "code": "THA", "country": "GBR", "age": 22, "ratings": {"pace": 79, "racecraft": 75, "aggression": 68, "consistency": 75, "starts": 75}},
+    {"id": "matteo-giallombra", "name": "Matteo Giallombra", "code": "GIA", "country": "ITA", "age": 34, "ratings": {"pace": 81, "racecraft": 75, "aggression": 60, "consistency": 80, "starts": 75}},
+    {"id": "kai-oberlechner", "name": "Kai Oberlechner", "code": "OBE", "country": "SUI", "age": 26, "ratings": {"pace": 79, "racecraft": 75, "aggression": 84, "consistency": 70, "starts": 75}},
+    {"id": "hwangbo-minseo", "name": "Hwangbo Minseo", "code": "HWA", "country": "KOR", "age": 24, "ratings": {"pace": 80, "racecraft": 75, "aggression": 68, "consistency": 80, "starts": 75}},
+    {"id": "tobias-kjellmose", "name": "Tobias Kjellmose", "code": "KJE", "country": "DEN", "age": 32, "ratings": {"pace": 80, "racecraft": 75, "aggression": 60, "consistency": 80, "starts": 75}}
   ],
   "seats": [
     {"team": "aurelle", "number": 8, "driver": "theo-marchetal"},
