@@ -29,6 +29,7 @@ function bay(): THREE.Group {
 export class Room {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
+  private readonly haze = new THREE.Fog(BACKDROP);
   private readonly camera = new THREE.PerspectiveCamera(30, 1, 0.1, 120);
   private readonly controls: OrbitControls;
   private readonly bays = [bay(), bay()];
@@ -48,7 +49,7 @@ export class Room {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.scene.background = new THREE.Color(BACKDROP);
-    this.scene.fog = new THREE.Fog(BACKDROP, 16, 42);
+    this.scene.fog = this.haze;
     this.scene.add(new THREE.HemisphereLight('#eef4ff', '#6d727a', 1.9));
     const lamp = new THREE.DirectionalLight('#fff6e6', 2.4);
     lamp.position.set(5, 9, 6);
@@ -75,6 +76,9 @@ export class Room {
       this.controls.update();
       if (!this.dirty) return;
       this.dirty = false;
+      // The haze starts behind the cars, however far back the camera stands.
+      const away = this.camera.position.distanceTo(this.controls.target);
+      Object.assign(this.haze, { near: away + 5, far: away + 32 });
       this.renderer.render(this.scene, this.camera);
     };
     requestAnimationFrame(frame);

@@ -69,6 +69,12 @@ function describe(stand: Stand, car: number | null): void {
   document.title = `${make.name}, VoltX garage`;
 }
 
+/** The address of what is open, also when the page's own has none. */
+const addressNow = (): string => {
+  const { stand, car } = standAt(location.hash);
+  return addressOf(stand, car);
+};
+
 /** Counts what was asked for, so that a slow answer can't replace a newer choice. */
 let asked = 0;
 let ready = false;
@@ -90,11 +96,13 @@ async function show(): Promise<void> {
   setText(problem, 'The cars could not be loaded. Check the connection and pick the team again.');
 }
 addEventListener('hashchange', () => void show());
-// A click on the team that is already open changes no address, but may be another try after a problem.
-list.addEventListener('click', (click) => {
-  const picked = (click.target as Element).closest<HTMLAnchorElement>('[data-stand]');
-  if (picked && picked.hash === location.hash && !problem.hidden) void show();
-});
+// A click on what is already open changes no address, but may be another try after a problem.
+for (const links of [list, about]) {
+  links.addEventListener('click', (click) => {
+    const picked = (click.target as Element).closest<HTMLAnchorElement>('a[href^="#"]');
+    if (picked && !problem.hidden && picked.getAttribute('href') === addressNow()) void show();
+  });
+}
 void show();
 
 // For checks and screenshots.
