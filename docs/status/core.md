@@ -17,17 +17,19 @@
 - Qualifying: groups, then a shootout, as sessions the broadcast view can show (`rules/street/qualifying.ts`, exported through `shared/street.ts`). The cars begin each session in the pit lane, line up at the pit exit and are sent out one after the other (Luke's ask, 2026-12-27). The plain viewer runs it without a picture and races on its grid; `?grid=drawn` gives the old stand-in grid.
 - Slides (Luke, 2026-12-27, `rules/street/slides.ts`, rules version 13): the angle of a lean matches the hit, a hard one kicks the tail out at once and is sometimes lost into a spin or the wall. A driver's mistake is a caught slide or a run out to the wall, at corners and in qualifying too. Pulling out to pass takes about 0.75 s, or is a quick flick. No engine change.
 
-- Real Formula E pace and battery (Luke, 2026-12-27; `docs/street-rules.md`, Energy): a motor in kilowatts, 350 in qualifying and 300 in the race, air drag, regeneration up to 600 kW, and a battery that is the real one's share for the race distance. A clean qualifying lap at Monaco is about 1:29.5. Luke chose how much the race saves: clean race laps about 4 s off flat out, 120 to 160 s over 30 laps. `npm run drama` has a row for it and takes `--set block.name=value`. Open: at 30 laps on Monaco about 10% of the cars ran dry (19 of 192 in the reviewer's 8 races), because `reserve`, `finale` and `keepFor` don't grow with the race; look at it before longer races can be picked.
+- Real Formula E pace and battery (Luke, 2026-12-27; `docs/street-rules.md`, Energy): a motor in kilowatts, 350 in qualifying and 300 in the race, air drag, regeneration up to 600 kW, and a battery that is the real one's share for the race distance. A clean qualifying lap at Monaco is about 1:29.5. Luke chose how much the race saves: clean race laps about 4 s off flat out, 120 to 160 s over 30 laps. `npm run drama` has a row for it and takes `--set block.name=value`. Cars ran dry in longer races; solved with the 20-lap races, below.
 
 - Milestone 3, the calls and orders (rules version 15, `docs/street-rules.md`): the attack call costs less, and a driver pays for an attack once told to hold or save, so attacking first no longer runs a car dry; attacking all race empties the battery at 6.1 to 6.5 laps. New: a team's aggression (`calls.aggression`), and the commands `dive` and `swap`; `box` takes null to give the decision back. A race without calls is the same race as on version 14. `npx tsx scripts/calls.ts` measures what calls are worth.
 - Rules version 16 (Luke, 2026-12-28): drivers dive on their own, by their aggression; the commands `dive` and `lean` are gone, and `aggression` works during the race.
+
+- Races of 20 laps (Luke, 2026-12-28, rules version 24): what counts near the flag is laps' worth (`forLaps` in `energy.ts`), less damage and fewer leans for each lap, and the plan chart tells smaller differences apart. `npm run drama -- --quick` leaves out the reruns without the push; `scripts/calls.ts` takes `--laps` and `--set`.
 
 ## Next
 - A car that breaks something in the last laps only loses speed.
 - Open for the calls: at Bern both strategies (attack first, or save first) still end one to two places behind holding (`docs/street-rules.md`, Calls from the team). The plan screen and the buttons are the Play lane's.
 
 ## Good to know
-- Races are eight laps (Luke, 2026-12-26), set in `config/street.json` (`race.laps`): 12.6 minutes at Monaco. The cars drive at full power and save by lifting and coasting.
+- Races are 20 laps (Luke, 2026-12-28), set in `config/street.json` (`race.laps`): about 32 minutes at Monaco, 24 at Bern, 22 at Tempelhof. `?laps=8` gives a shorter one. The cars drive at full power and save by lifting and coasting.
 - `index.html` is the broadcast view; the plain viewer is `viewer.html`.
 - The numbers are tuned on Monaco. At Bern and Tempelhof they pass too.
 - The lift is counted from the speed: from the last moment on power to where braking starts, at corners that take 28 m/s or more. `npm run drama` prints it for all corners too.

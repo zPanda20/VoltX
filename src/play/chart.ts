@@ -2,12 +2,14 @@
  * The battery over the race, a bar for each lap: what the plan makes of it, and during the race what the car has really
  * used. The bars and their words are worked out apart from the page, so the tests can read them.
  */
-import type { EnergyCall, Forecast } from '../../shared/street.ts';
+import { forLaps, type EnergyCall, type Forecast } from '../../shared/street.ts';
 
 /** What a lap is for: spending more than an even share of the battery, about that, or less. */
 export type LapKind = 'attack' | 'even' | 'save' | 'empty';
 /** This far off an even share a lap still counts as even. */
 const EVEN = 0.05;
+/** In a longer race the plans are spread over more laps and each lap differs less, so there less is enough to tell what a lap is planned for. */
+const evenFor = (laps: number): number => EVEN * forLaps(laps);
 export const KIND_WORDS: Record<LapKind, string> = { attack: 'Attack', even: 'Even', save: 'Save', empty: 'Empty' };
 
 export interface LapBar {
@@ -19,7 +21,7 @@ export interface LapBar {
 }
 
 /** `even`: what an even share of the battery is. With a compulsory stop there is more than one battery to share out. */
-const kindOf = (use: number, even: number): LapKind => (use > even * (1 + EVEN) ? 'attack' : use < even * (1 - EVEN) ? 'save' : 'even');
+const kindOf = (use: number, even: number, within = EVEN): LapKind => (use > even * (1 + within) ? 'attack' : use < even * (1 - within) ? 'save' : 'even');
 
 /** Running dry this close to the flag (laps) is within what a forecast can miss by. */
 const CLOSE = 0.15;
@@ -27,7 +29,7 @@ const CLOSE = 0.15;
 export const dryLap = ({ laps, dry }: Forecast): number | null => (dry !== null && dry < laps.length - CLOSE ? Math.floor(dry) + 1 : null);
 
 /** @param plan what the plan gives each lap (`planLaps`) */
-export const planBars = (plan: readonly number[], batteries = 1): LapBar[] => plan.map((use) => ({ use, kind: kindOf(use, batteries / plan.length), done: false }));
+export const planBars = (plan: readonly number[], batteries = 1): LapBar[] => plan.map((use) => ({ use, kind: kindOf(use, batteries / plan.length, evenFor(plan.length)), done: false }));
 
 /**
  * The race so far, and what the present call makes of the rest.
@@ -39,7 +41,9 @@ export function raceBars(plan: readonly number[], ahead: Forecast, call: EnergyC
     if (lap < driven.length) {
       // One that was not seen shows its plan.
       const use = driven[lap] ?? planned.use;
-      return { use, kind: kindOf(use, batteries / plan.length), done: true };
+      const even = batteries / plan.length;
+      // No lap comes out exactly as planned: close to it, it was the lap it was meant to be.
+      return { use, kind: Math.abs(use - planned.use) <= even * EVEN ? planned.kind : kindOf(use, even), done: true };
     }
     // To come: a lap is for what the call says, and where that has ended for what the plan says.
     const kind = lap + 1 >= dry ? 'empty' : ahead.called[lap] && call !== 'hold' ? call : planned.kind;
@@ -70,10 +74,13 @@ export const phaseWords = (list: readonly Phase[]): string =>
 
 const percent = (part: number): string => `${(part * 100).toFixed(1)}%`;
 
+/** A stretch shorter than this share of the race is too narrow for its word. */
+const WORD_FITS = 0.12;
+
 /** The whole race as one line in the colours of its laps. `words`: with what each stretch is for. */
 export const strip = (bars: readonly LapBar[], words = false): string =>
   `<span class="strip"${words ? '' : ' aria-hidden="true"'}>${phases(bars)
-    .map(({ kind, from, to }) => `<i class="${kind}" style="flex-grow:${to - from + 1}">${words ? KIND_WORDS[kind] : ''}</i>`)
+    .map(({ kind, from, to }) => `<i class="${kind}" style="flex-grow:${to - from + 1}">${words && (to - from + 1) / bars.length >= WORD_FITS ? KIND_WORDS[kind] : ''}</i>`)
     .join('')}</span>`;
 
 /** Something other than the battery that happens on a lap, from 1. */

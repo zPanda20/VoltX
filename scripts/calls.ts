@@ -23,6 +23,13 @@ const option = (name: string, usual: string): string => {
   const at = process.argv.indexOf(name);
   return at < 0 ? usual : process.argv[at + 1]!;
 };
+// Try other numbers without editing the file, as in drama.ts: --set dive.hits=0.4
+for (const pair of option('--set', '').split(',').filter(Boolean)) {
+  const [key, value] = pair.split('=');
+  const names = key!.split('.');
+  const block = names.slice(0, -1).reduce((at, name) => at[name] as Record<string, unknown>, config as Record<string, unknown>);
+  block[names.at(-1)!] = Number(value);
+}
 const track = option('--track', 'monaco');
 if (!Object.hasOwn(TRACKS, track)) throw new Error(`no track ${track}: pick one of ${Object.keys(TRACKS).join(', ')}`);
 const races = Number(option('--races', '40'));
@@ -30,7 +37,7 @@ const from = Number(option('--from', '1'));
 /** Places on the grid, from 0. All of them follow the recipe in the same race. */
 const cars = option('--cars', '4,10,16').split(',').map(Number);
 const recipes = option('--recipes', 'hold attack,save@3 attack,save@4 attack,hold@4 save,attack@6 save attack').split(' ');
-const { laps } = config.race;
+const laps = Number(option('--laps', String(config.race.laps)));
 
 interface Job {
   recipe: string;
@@ -49,8 +56,8 @@ function follow(ctx: RaceContext, { recipe, seed }: Job): Followed[] {
   const race: Race<StreetCar, StreetRace> = createRace(ctx, standInSetup(seed, laps), { frames: 'none' });
   const script = recipe.split(',').map((part) => part.split('@')).map(([call, lap]) => ({ call: call!, lap: Number(lap ?? 1) }));
   const followed = cars.map((idx) => ({ idx, todo: [...script], seen: { place: 0, places: [], left: 0, emptyAt: null } as Followed }));
-  // Twenty minutes is far longer than it takes.
-  while (!race.finished && race.tick < 60 * 60 * 20) {
+  // Three minutes a lap is far longer than it takes.
+  while (!race.finished && race.tick < 60 * 180 * (laps + 2)) {
     const due = race.t < race.startTime ? [] : followed.filter(({ idx, todo }) => todo[0] && race.cars[idx]!.progress >= (todo[0].lap - 1) * race.lapLength);
     step(race, due.map(({ idx, todo }) => ({ car: idx, type: 'energy', value: todo.shift()!.call })));
     for (const { idx, seen } of followed) {

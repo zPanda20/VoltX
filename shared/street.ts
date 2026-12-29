@@ -166,7 +166,7 @@ export interface StreetResult {
  * whether its driver wants to come in for repairs or new tires (`wouldStop`), or for its compulsory stop a lap early under a yellow (`cheapNow`). They only read a race.
  */
 export { forecast, planLaps, planOf, type BatteryNow, type Forecast } from '../rules/street/forecast.ts';
-export { workDone, type EnergyMap } from '../rules/street/energy.ts';
+export { forLaps, workDone, type EnergyMap } from '../rules/street/energy.ts';
 export { cheapNow, wouldStop } from '../rules/street/pits.ts';
 
 /**

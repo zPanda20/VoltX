@@ -3,6 +3,7 @@
  *
  *   npm run drama                  200 races on Monaco
  *   npm run drama -- --races 24    a quick look
+ *   npm run drama -- --quick       without the races that show what a lean is worth without its push
  *   npm run drama -- --laps 4      a shorter race
  *   npm run drama -- --track tempelhof-clockwise
  *   npm run drama -- --from 1001   other seeds than 1 to 200
@@ -28,9 +29,11 @@ import { PARC } from '../tracks/parc.ts';
 
 const TRACKS = { monaco, bern, tempelhof, 'tempelhof-clockwise': tempelhofClockwise, ...Object.fromEntries(Object.entries(PARC).map(([id, { def }]) => [id, def])) };
 
-/** Luke chose 8 laps (2026-12-26): about 13.6 minutes at Monaco. */
+/** Luke chose 20 laps (2026-12-28): about 32 minutes at Monaco. */
 const LAPS = option<number>('--laps', config.race.laps);
 const TICKS = 60;
+/** Seconds after which a race is given up (s): three minutes a lap is far longer than it takes. */
+const LONGEST = 180 * (LAPS + 2);
 const LOOK = 6;
 /** Braking that starts this close to where a car on its own would brake is for the corner (m). Further back it is for a queue. */
 const NEAR = 50;
@@ -234,8 +237,7 @@ function measure(ctx: RaceContext, seed: number): RaceNumbers {
   const waters: number[] = [];
   let [yellows, slow] = [0, 0];
   const flats = { punctures: 0, flatWorn: 0, flatHub: 0, hubs: 0 };
-  // Four minutes a lap are far longer than it takes.
-  while (!race.finished && race.tick < TICKS * 60 * 4 * LAPS) {
+  while (!race.finished && race.tick < TICKS * LONGEST) {
     for (const car of race.cars) {
       if (car.lapTimes.length === timed[car.idx]) continue;
       timed[car.idx] = car.lapTimes.length;
@@ -485,7 +487,7 @@ function report(races: RaceNumbers[], compared: RaceNumbers[], flats: number[]) 
           ['Cars home without their stop', '', mean(races.map((r) => r.unserved)).toFixed(2), null],
         ] as [string, string, string, null][])
       : []),
-    ['Race time', '8 to 10 min', `${avg('minutes').toFixed(1)} min`, null],
+    ['Race time', '', `${avg('minutes').toFixed(1)} min`, null],
     ...(conditions.yellows ? ([['Full course yellows', '', `${avg('yellows').toFixed(2)}, ${avg('slow').toFixed(0)} s a race; ${share(races.map((r) => r.yellows > 0)).toFixed(0)}% of races have one`, null]] as [string, string, string, null][]) : []),
     ...(conditions.rain ? ([['Water on the road, 0 to 1', '', avg('water').toFixed(2), null]] as [string, string, string, null][]) : []),
     ...(conditions.wear ? ([["Tire wear at the flag: the winner's, and the most in the field", '', `${avg('worn').toFixed(2)}, ${avg('mostWorn').toFixed(2)}`, null], ['Punctures, and of those on a bent hub, on worn tires, from bad luck or a hit', '', `${avg('punctures').toFixed(2)}: ${avg('flatHub').toFixed(2)}, ${avg('flatWorn').toFixed(2)}, ${(avg('punctures') - avg('flatHub') - avg('flatWorn')).toFixed(2)}; ${share(races.map((r) => r.punctures > 0)).toFixed(0)}% of races have one`, null], ['Wheel hubs bent', '', avg('hubs').toFixed(2), null]] as [string, string, string, null][]) : []),
@@ -511,7 +513,7 @@ if (process.send) {
   const from = option<number>('--from', 1);
   const compared: RaceNumbers[] = [];
   const jobs: Job[] = Array.from({ length: total }, (_, i) => ({ seed: from + i, push: true }));
-  jobs.push(...jobs.filter((_, i) => i % COMPARE === 0).map(({ seed }) => ({ seed, push: false })));
+  if (!process.argv.includes('--quick')) jobs.push(...jobs.filter((_, i) => i % COMPARE === 0).map(({ seed }) => ({ seed, push: false })));
   let next = 0;
   await Promise.all(
     Array.from({ length: Math.min(jobs.length, availableParallelism()) }, () =>

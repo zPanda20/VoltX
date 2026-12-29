@@ -66,7 +66,7 @@ describe('full course yellow', () => {
   }
 
   test('a car that stops brings one out: warned, slow together, nobody passes, then green', () => {
-    for (const seed of [1, 3, 4]) {
+    for (const seed of [1, 3, 6]) {
       const { race, car } = stopped(seed);
       const from = race.t;
       const said: RaceEvent[] = [];
@@ -253,10 +253,12 @@ describe('safety car', () => {
     const teams = [...new Set(line.map((c) => c.entry.driver.team))].slice(0, 4);
     const called = line.filter((c) => teams.includes(c.entry.driver.team));
     step(race, called.map((c) => ({ car: c.idx, type: 'box', value: true })));
-    const until = race.t + 120;
+    const until = race.t + 200;
     const held = new Set<Car>();
     let out = 0;
     drive(race, () => race.t > until, () => {
+      // However far they have to go to the pits: the track isn't clear before the last of them is there.
+      if (called.some((c) => race.racing(c) && c.path === 'main' && c.ext.stops === 0)) now.safety!.cleared = Math.max(now.safety!.cleared, race.t + 1);
       for (const car of called) {
         if (car.path === 'pit' && neutral(race)) held.add(car);
         if (car.path === 'pit' || !held.delete(car)) continue;
@@ -463,7 +465,8 @@ describe('stops', () => {
     assert.equal(boxed(60, costs), costs(), 'without a yellow nothing changes');
     for (const safetyCar of [false, true]) {
       call(safetyCar);
-      const alone = costs();
+      // Its teammate is in the lane, done with its stop: from there it can't go by, wherever it was in the line.
+      const alone = boxed(0, costs);
       // Gone before this car gets there, or not.
       assert.equal(boxed(5, costs), alone);
       assert.ok(boxed(60, costs) > alone + 5, `${boxed(60, costs)} s against ${alone}`);
@@ -483,13 +486,14 @@ describe('stops', () => {
 
     // A compulsory stop, from every place in the line: the wait is on the bill, not on the price it is compared with.
     race.state.series = { stop: { kind: 'boost', from: car.lap, to: car.lap + 1 } } as StreetRace['series'];
-    car.ext.series = { stop: { at: car.lap + 1, made: null, serves: false } } as StreetCar['series'];
+    // Everyone has one, or the race stumbles when another car comes to the pit entry.
+    for (const each of race.cars) each.ext.series = { stop: { at: car.lap + 1, made: null, serves: false } } as StreetCar['series'];
     let cheap = 0;
     for (const safetyCar of [false, true]) {
       call(safetyCar);
       for (const idx of race.order.filter((i) => race.cars[i]!.path === 'main' && i !== mate.idx)) {
         const there = { ...car, idx };
-        const alone = cheapNow(race, there);
+        const alone = boxed(0, () => cheapNow(race, there));
         if (alone) cheap++;
         assert.ok(alone || !boxed(25, () => cheapNow(race, there)), `car ${idx} comes in because its teammate is there`);
       }

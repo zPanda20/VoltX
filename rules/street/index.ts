@@ -20,7 +20,7 @@ import { callMode, crossing, extraPower, throughZone } from './series/attackMode
 import { series, startSeries, switchesOf, type SeriesCar, type SeriesRace } from './series/index.ts';
 import { intoPits, unserved } from './series/stops.ts';
 import { scrubbed, slideAlong, slides, type Sliding } from './slides.ts';
-import { attacksOn, driving, inFinale, lifts, mapEnergy, opening, toPassing, CALLS, PLANS, rolling, secondsFor, useEnergy, type EnergyCall, type EnergyMap, type EnergyPlan } from './energy.ts';
+import { attacksOn, driving, forLaps, inFinale, lifts, mapEnergy, opening, toPassing, CALLS, PLANS, rolling, secondsFor, useEnergy, type EnergyCall, type EnergyMap, type EnergyPlan } from './energy.ts';
 
 const { vehicle, asphalt, knobs, paceSpread } = config;
 
@@ -101,7 +101,7 @@ export interface StreetRace {
 }
 
 /** What a driver must have over its plan to go for a pass: little in the finale, when everyone races with what is left. */
-const needs = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): number => (!inFinale(race, car) ? config.energy.passSpare : car.ext.owes ? config.energy.owesSpare : config.energy.finaleSpare);
+const needs = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): number => (!inFinale(race, car) ? config.energy.passSpare : forLaps(race.setup.laps) * (car.ext.owes ? config.energy.owesSpare : config.energy.finaleSpare));
 
 /**
  * Is it out to attack whatever the plan says? Until the finale: from there only the energy that is left counts. In Attack Mode
@@ -126,7 +126,7 @@ const attacks = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): boolea
  * other rolls, down to `passLift`. With nothing in hand it passes with the tow alone. In the finale it may end `finaleUnder` short.
  */
 const spends = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): number =>
-  told(race, car) || car.ext.dive || comesBy(race, car) ? config.energy.passLift : Math.max(config.energy.passLift, Math.min(1, 1 - (car.ext.spare + (inFinale(race, car) ? config.energy.finaleUnder : 0)) / config.energy.spendAll));
+  told(race, car) || car.ext.dive || comesBy(race, car) ? config.energy.passLift : Math.max(config.energy.passLift, Math.min(1, 1 - (car.ext.spare + (inFinale(race, car) ? config.energy.finaleUnder * forLaps(race.setup.laps) : 0)) / config.energy.spendAll));
 
 /**
  * Does it let a car that has pulled out beside it go? Fighting for a place costs both of them energy, so when the other
@@ -151,7 +151,7 @@ const yields = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): boolean
 export const street: RulesPlugin<StreetCar, StreetRace> = {
   id: 'voltx-street',
   // Change this whenever the same race would come out differently.
-  version: '23',
+  version: '24',
   vehicle,
   surfaces: { asphalt },
   knobs,

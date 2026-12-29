@@ -225,10 +225,13 @@ function mapOfTown() {
 
 test('the chart shows each plan for what it is', () => {
   const map = mapOfTown();
-  const words = (plan: 'even' | 'early' | 'late') => phaseWords(phases(planBars(planLaps(map, plan, 8))));
-  assert.equal(words('early'), 'Attack laps 1 to 2, even laps 3 to 4, save laps 5 to 7, attack lap 8');
-  assert.equal(words('late'), 'Save laps 1 to 3, even laps 4 to 5, attack laps 6 to 8');
+  const words = (plan: 'even' | 'early' | 'late', laps = 8) => phaseWords(phases(planBars(planLaps(map, plan, laps))));
+  assert.equal(words('early'), 'Attack lap 1, even laps 2 to 4, save laps 5 to 7, attack lap 8');
+  assert.equal(words('late'), 'Save laps 1 to 3, even laps 4 to 6, attack laps 7 to 8');
   assert.equal(words('even'), 'Even laps 1 to 7, attack lap 8');
+  assert.equal(words('early', 20), 'Attack laps 1 to 4, even laps 5 to 10, save laps 11 to 18, even lap 19, attack lap 20');
+  assert.equal(words('late', 20), 'Save laps 1 to 7, even laps 8 to 18, attack laps 19 to 20');
+  assert.equal(words('even', 20), 'Even laps 1 to 18, attack laps 19 to 20');
   for (const plan of PLANS) {
     const { laps, dry } = forecast(map, plan, 8, 'hold', grid);
     const used = laps.reduce((a, b) => a + b);
@@ -239,6 +242,16 @@ test('the chart shows each plan for what it is', () => {
   assert.match(race('attack'), /^Attack lap 1, even lap 2, attack laps 3 to \d, empty /);
   assert.match(race('save'), /^Attack lap 1, even lap 2, save laps 3 to \d, /);
   assert.equal(race('hold'), 'Attack lap 1, even laps 2 to 7, attack lap 8');
+  // Laps driven as planned keep the plan's colours, also in a long race where the plan differs little from lap to lap.
+  for (const laps of [8, 20]) {
+    for (const plan of PLANS) {
+      const planned = planLaps(map, plan, laps);
+      const driven = raceBars(planned, forecast(map, plan, laps, 'hold', grid), 'hold', planned.map((use, i) => use + ((i % 2 ? 0.02 : -0.02) / laps)));
+      assert.equal(phaseWords(phases(driven)), words(plan, laps));
+    }
+    const off = raceBars(planLaps(map, 'even', laps), forecast(map, 'even', laps, 'hold', grid), 'hold', [1.2 / laps, 0.8 / laps]);
+    assert.deepEqual(off.slice(0, 2).map(({ kind }) => kind), ['attack', 'save']);
+  }
   assert.equal(dryLap({ laps: [0.5, 0.5], dry: 1.9, called: [] }), null, 'close enough to the flag');
 });
 

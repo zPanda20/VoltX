@@ -29,7 +29,7 @@ A browser racing manager for quick, small electric single-seaters on tight stree
 
 ## Defaults
 
-- Races of 8 to 10 minutes. Qualifying: groups, then a shootout.
+- Races of 20 laps (Luke): 22 to 32 minutes, by track. Qualifying: groups, then a shootout.
 - Points: 25-18-15-12-10-8-6-4-2-1, plus 3 for pole and 1 for fastest lap (top 10 only).
 - Laptop browser first, phone later. GitHub Pages build. No server.
 - Fictional drivers. Real oil brands.

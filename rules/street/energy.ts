@@ -15,17 +15,24 @@ const { vehicle, energy: numbers } = config;
 const G = 9.81;
 const SLICES = 60;
 
+/**
+ * What a driver has in hand is a share of the whole race's battery, but what it can still spend or save near the flag is laps' worth.
+ * So the numbers that say how far it may be over or under the plan there are for a race of `tunedFor` laps, and shrink by this for a longer one.
+ */
+export const forLaps = (laps: number): number => Math.min(1, numbers.tunedFor / laps);
+
 /** How a driver spreads the energy over the race. */
 export const PLANS = ['even', 'early', 'late'] as const;
 export type EnergyPlan = (typeof PLANS)[number];
-const LEAN: Record<EnergyPlan, number> = { even: 0, early: 1, late: -1 };
+/** Which way a plan leans, and how far. Saving first pays at the flag, where the field is close, so a saver saves less than an early attacker spends. */
+const LEAN: Record<EnergyPlan, number> = { even: 0, early: 1, late: -numbers.lateLean };
 
 /** A team's live call. Hold is the plan; save keeps more in the battery than the plan wants, attack spends it. */
 export const CALLS = ['save', 'hold', 'attack'] as const;
 export type EnergyCall = (typeof CALLS)[number];
 const KEEPS: Record<EnergyCall, number> = { save: 1, hold: 0, attack: -1 };
 /** Battery a call wants above the plan, as a share of what the race makes everyone save: below the plan for attack. */
-export const callKeeps = (call: EnergyCall): number => KEEPS[call] * numbers.callKeeps;
+export const callKeeps = (call: EnergyCall, laps: number): number => KEEPS[call] * numbers.callKeeps * forLaps(laps);
 
 /** A place where cars brake hard: from where flat out, to the slowest point, and the speed there. */
 export interface Zone {
@@ -268,11 +275,12 @@ export function liftFor({ shares }: EnergyMap, share: number): number {
  * flat out costs `flat` times an average one; a lap of the finale is planned at `keep` of the way from an average lap to that. The plans differ in how they get to the finale.
  */
 export function planned(plan: EnergyPlan, done: number, laps: number, { flat, saving, finale = numbers.finale }: EnergyMap): number {
+  const reserve = numbers.reserve * forLaps(laps);
   const start = finale === 0 ? 1 : Math.max(0.1, 1 - finale / laps);
-  const keep = finale === 0 ? numbers.reserve : Math.min(0.9, (1 + numbers.keep * (flat - 1)) * (1 - start));
-  if (done >= start && start < 1) return numbers.reserve + ((keep - numbers.reserve) * (1 - done)) / (1 - start);
+  const keep = finale === 0 ? reserve : Math.min(0.9, (1 + numbers.keep * (flat - 1)) * (1 - start));
+  if (done >= start && start < 1) return reserve + ((keep - reserve) * (1 - done)) / (1 - start);
   const part = done / start;
-  return 1 - (1 - keep) * part - LEAN[plan] * numbers.planLean * saving * 4 * part * (1 - part);
+  return 1 - (1 - keep) * part - LEAN[plan] * numbers.planLean * forLaps(laps) * saving * 4 * part * (1 - part);
 }
 
 /** Laps driven, counted in the work they took: a climb early in the lap is work done. */
@@ -309,13 +317,13 @@ export function useEnergy(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>
   const ahead = Math.max(0.03, Math.min(1, laps - work));
   e.spare = (left - planned(e.plan, Math.min(1, work / laps), laps, tank)) / tank.saving;
   // In the finale only a car with something in hand goes on attacking. Once that is gone it needs a little more before it goes again.
-  e.onAttack = e.call === 'attack' && (!inFinale(race, car) || e.spare > (e.onAttack ? 0 : numbers.attackAgain));
+  e.onAttack = e.call === 'attack' && (!inFinale(race, car) || e.spare > (e.onAttack ? 0 : numbers.attackAgain * forLaps(race.setup.laps)));
   e.attacked = Math.max(0, e.attacked + ((e.onAttack ? 1 : -1) * car.v * TICK) / race.lapLength);
   // Whoever has attacked has to make up for it before anything else.
   if (e.spare >= 0) e.owes = false;
   else if (e.call === 'attack') e.owes = true;
   // A call moves what the driver lifts for, less and less over the last `keepFor` laps and a lap: nothing is worth saving past the flag.
-  const kept = (e.owes ? 0 : callKeeps(e.call)) * tank.saving * Math.max(0, Math.min(1, (laps - work - ahead) / numbers.keepFor));
+  const kept = (e.owes ? 0 : callKeeps(e.call, race.setup.laps)) * tank.saving * Math.max(0, Math.min(1, (laps - work - ahead) / numbers.keepFor));
   const share = ((left - kept - planned(e.plan, Math.min(1, (work + ahead) / laps), laps, tank)) * tank.battery) / (ahead * tank.lap);
   // A driver knows how thirsty the car is today.
   const lift = liftFor(map, (share * mood(race, car, race.setup.laps - done, e.spare)) / e.uses);
@@ -399,16 +407,16 @@ export const lifts = (race: Race<StreetCar, StreetRace>, car: Car<StreetCar>, li
   car.path === 'main' && !!zoneAt(race.state.energy!.zones, car.s, car.v, lift, race.lapLength, mostRolled(race, car));
 
 /**
- * The most of the road to a corner that a driver rolls for. With an attack to pay for it is more than usual: the more there
- * is to make up in every lap that is left, the longer.
+ * The most of the road to a corner that a driver rolls for. For whoever is behind its plan, after an attack or not, it is more
+ * than usual: the more there is to make up in every lap that is left, the longer.
  */
 function mostRolled(race: Race<StreetCar, StreetRace>, car: Car<StreetCar>): number {
   // Nobody wants to lead a race that these rules pull apart: with clean air ahead a driver rolls long and lets the field close up.
   if (car.ext.series && car.ext.leading && !attacksOn(car) && car.ext.spare <= leaderKeeps(car)) return config.series.leader.rolls;
-  // So it is when a long stretch before or after a compulsory stop leaves it short.
-  if (!(car.ext.owes || car.ext.series?.stop) || attacksOn(car)) return numbers.liftShare;
+  // So it is for anyone who is short.
+  if (attacksOn(car)) return numbers.liftShare;
   const lapsLeft = Math.max(0.5, lapsOfBattery(race, car));
-  return Math.min(numbers.owesMost, numbers.liftShare + (numbers.owesLift * Math.max(0, -car.ext.spare)) / lapsLeft);
+  return Math.min(numbers.owesMost, numbers.liftShare + (numbers.owesLift * Math.max(0, -car.ext.spare)) / forLaps(race.setup.laps) / lapsLeft);
 }
 
 /** How far it is to the next braking zone worth a pass (m). */
