@@ -47,9 +47,14 @@ export interface Zone {
   room: number;
 }
 
-/** Within this many metres two braking zones are for the same corner. */
+/** Within this many metres two braking zones can be for the same corner. */
 const SAME = 40;
-export const sameCorner = (a: Pick<Zone, 'brake' | 'end'>, b: Pick<Zone, 'brake' | 'end'>): boolean => Math.abs(a.end - b.end) < SAME && Math.abs(a.brake - b.brake) < SAME;
+/** The zone among these for the same corner as this one, on a wetter or drier road. Corners can be close together, so it is the nearest. */
+export function sameCorner(zones: Zone[], { brake, end }: Pick<Zone, 'brake' | 'end'>): Zone | undefined {
+  const off = (zone: Zone): number => Math.abs(zone.brake - brake) + Math.abs(zone.end - end);
+  const near = zones.filter((zone) => Math.abs(zone.brake - brake) < SAME && Math.abs(zone.end - end) < SAME);
+  return near.sort((a, b) => off(a) - off(b))[0];
+}
 
 /** What driving this track costs, for one set of lifts. */
 export interface EnergyMap {
@@ -190,7 +195,7 @@ export function mapEnergy(line: RacingLine, laps: number, dry?: Zone[]): EnergyM
     while (braking[end % count] && end < i + count) end++;
     const speed = speeds[end % count]!;
     const at = { brake: i * h, end: (end % count) * h };
-    const worth = dry?.find((zone) => sameCorner(zone, at))?.worth ?? Math.max(0, Math.min(1, (speeds[i]! - numbers.liftFrom) / (numbers.liftFull - numbers.liftFrom)));
+    const worth = (dry && sameCorner(dry, at))?.worth ?? Math.max(0, Math.min(1, (speeds[i]! - numbers.liftFrom) / (numbers.liftFull - numbers.liftFrom)));
     if (speeds[i]! - speed > numbers.zoneDrop) zones.push({ ...at, speed, drop: speeds[i]! - speed, worth, room: 0 });
   }
   const length = line.path.length;

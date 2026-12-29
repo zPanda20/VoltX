@@ -6,13 +6,13 @@ import { drawn, forecastRain, neutral, punctureChance, tiresHold, type RainRepor
 import { drawRain, gripIn } from '../rules/street/conditions/rain.ts';
 import { riskPuncture } from '../rules/street/conditions/punctures.ts';
 import { breakPart, repairTime, whole } from '../rules/street/damage.ts';
-import { sameCorner } from '../rules/street/energy.ts';
+import type { Zone } from '../rules/street/energy.ts';
 import { cheapNow, choice, wouldStop } from '../rules/street/pits.ts';
 import { street, type StreetCar, type StreetRace } from '../rules/street/index.ts';
 import { nextSession, type QualifyingLap } from '../rules/street/qualifying.ts';
 import { addressOf, conditionsIn, flagAt, flagWords, forecastWords, weatherAt, weatherWords } from '../src/race/conditions.ts';
 import { standInSetup } from '../src/viewer/standIn.ts';
-import { monaco, tempelhof } from '../tracks/index.ts';
+import { monaco, tempelhof, tempelhofClockwise } from '../tracks/index.ts';
 
 type StreetRun = Race<StreetCar, StreetRace>;
 let ctx: RaceContext;
@@ -325,24 +325,30 @@ describe('rain', () => {
     assert.ok(gripIn(0) === 1 && gripIn(1) < gripIn(0.5));
   });
 
-  test('a wet road changes no corner into one that is not worth rolling into, and leaves as little energy as a dry one', () => {
-    const on = (conditions?: StreetConditions) => {
-      const race = start(1, 20, conditions);
-      drive(race, (r) => r.t > 1);
-      const { energy } = race.state;
-      race.dispose();
-      return energy!;
-    };
-    const [dry, wet] = [on(), on({ rain: 'wet' })];
-    const pairs = wet.zones.flatMap((zone) => dry.zones.filter((z) => sameCorner(z, zone)).map((z) => [zone, z] as const));
-    assert.ok(pairs.length > dry.zones.length / 2);
-    for (const [zone, before] of pairs) {
-      assert.ok(zone.speed < before.speed);
-      assert.ok(Math.abs(zone.worth - before.worth) < 1e-9, `${zone.worth} at ${zone.brake} m, ${before.worth} on a dry road`);
+  test('on a wet road every corner is as good to roll into as on a dry one, and the battery as short', () => {
+    // Clockwise, Tempelhof has two corners so close together that each could be taken for the other.
+    for (const on of [ctx, createRaceContext(new Track(tempelhofClockwise), street)]) {
+      const energy = (conditions?: StreetConditions) => {
+        const race = start(1, 20, conditions, on);
+        drive(race, (r) => r.t > 1);
+        const map = race.state.energy!;
+        race.dispose();
+        return map;
+      };
+      const [dry, wet] = [energy(), energy({ rain: 'wet' })];
+      let known = 0;
+      for (const zone of wet.zones) {
+        const off = (z: Zone) => Math.abs(z.brake - zone.brake) + Math.abs(z.end - zone.end);
+        const before = dry.zones.reduce((best, z) => (off(z) < off(best) ? z : best));
+        if (off(before) > 40) continue;
+        known++;
+        assert.ok(Math.abs(zone.worth - before.worth) < 1e-9, `${zone.worth} at ${zone.brake} m, ${before.worth} on a dry road`);
+      }
+      assert.ok(known > dry.zones.length * 0.7, `${known} of ${dry.zones.length} corners`);
+      assert.ok(wet.battery < dry.battery && Math.abs(wet.flat / dry.flat - 1) < 0.1, `${wet.flat} and ${dry.flat} batteries flat out`);
+      // Whoever falls short makes up for it sooner, but only in a race that is wet all the way.
+      assert.ok(wet.owes! > 1 && dry.owes === undefined && energy({ rain: 'showers' }).owes === undefined);
     }
-    assert.ok(wet.battery < dry.battery && Math.abs(wet.flat / dry.flat - 1) < 0.1, `${wet.flat} and ${dry.flat} batteries flat out`);
-    // Whoever falls short makes up for it sooner, but only in a race that is wet all the way.
-    assert.ok(wet.owes! > 1 && dry.owes === undefined && on({ rain: 'showers' }).owes === undefined);
   });
 
   test('the forecast is right about now and less sure of later', () => {

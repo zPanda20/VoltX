@@ -195,7 +195,7 @@ function mixed(a: EnergyMap, b: EnergyMap, share: number): EnergyMap {
 /** The braking zones of the nearer map, each moved towards the same one of the other: on a wetter road cars brake earlier. */
 const mixedZones = (near: EnergyMap, far: EnergyMap, share: number): Zone[] =>
   near.zones.map((zone) => {
-    const other = far.zones.find((z) => sameCorner(z, zone));
+    const other = sameCorner(far.zones, zone);
     if (!other) return zone;
     const both = (key: keyof Zone): number => mix(zone[key], other[key], share);
     return { brake: both('brake'), end: both('end'), speed: both('speed'), drop: both('drop'), worth: both('worth'), room: both('room') };
