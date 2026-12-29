@@ -6,7 +6,7 @@ import { MAKES } from '../data/makes.ts';
 import { LIVERIES } from '../liveries/liveries.ts';
 import { street } from '../rules/street/index.ts';
 import { TRACKS } from '../shared/tracks.ts';
-import { addressOfRound, decided, driverTable, eventOf, goOn, isOver, isRoundAt, load, newSeason, nextRound, pointsOf, record, resultOf, ROUNDS, save, seasonAfter, SEEDS, teamTable, type RoundResult, type Season } from '../src/season/season.ts';
+import { addressOfRound, decided, driverTable, eventOf, isOver, isRoundAt, load, newSeason, nextRound, pointsOf, record, resultOf, ROUNDS, save, SEEDS, teamTable, type RoundResult, type Season } from '../src/season/season.ts';
 import { standInSetup, standInTrack } from '../src/viewer/standIn.ts';
 
 const ids = SEATS.map(({ driver }) => driver);
@@ -23,8 +23,10 @@ const memory = () => {
 
 test('24 drivers, one for each seat, two seats a team, and no number, code or name twice', () => {
   assert.deepEqual(SEATS.map((seat) => seat.team), MAKES.flatMap(({ id }) => [id, id]));
-  assert.deepEqual([...ids].sort(), DRIVERS.map(({ id }) => id).sort());
-  for (const list of [ids, SEATS.map((s) => s.number), DRIVERS.map((d) => d.code), DRIVERS.map((d) => d.name)]) assert.equal(new Set<unknown>(list).size, 24);
+  assert.ok(ids.every((id) => DRIVERS.some((d) => d.id === id)));
+  for (const list of [ids, SEATS.map((s) => s.number), DRIVERS.map((d) => d.id), DRIVERS.map((d) => d.code), DRIVERS.map((d) => d.name)]) assert.equal(new Set<unknown>(list).size, list.length);
+  assert.equal(ids.length, 24);
+  assert.equal(DRIVERS.length, 34, 'ten wait for a seat');
   for (const { code, country } of DRIVERS) assert.match(code + country, /^[A-Z]{6}$/);
   for (const { team, number, seat } of LIVERIES) assert.equal(SEATS.filter((s) => s.team === team)[seat - 1]!.number, number, `${team} ${seat}`);
 });
@@ -120,12 +122,12 @@ test('the browser keeps the season, and a result counts once', () => {
   assert.ok(record(store, begun, round()));
   assert.equal(record(store, begun, round(2)), false, 'the same round from another tab');
   assert.deepEqual(load(store)!.rounds, [round()]);
-  store.setItem('voltx-season', '{"format":2}');
+  store.setItem('voltx-season', '{"format":3}');
   assert.equal(load(store), null);
   store.setItem('voltx-season', 'nonsense');
   assert.equal(load(store), null);
   const { series: _, ...without } = begun;
-  for (const broken of [without, { ...begun, conditions: null }, { ...begun, champions: undefined }, { ...begun, rounds: [round(0, { fastest: 'nobody' })] }]) {
+  for (const broken of [without, { ...begun, conditions: null }, { ...begun, champions: undefined }, { ...begun, seats: ids.slice(1) }, { ...begun, seats: [...ids.slice(1), ids[1]] }, { ...begun, contracts: {} }, { ...begun, winter: [] }, { ...begun, drivers: DRIVERS.slice(1) }, { ...begun, rounds: [round(0, { fastest: 'nobody' })] }]) {
     store.setItem('voltx-season', JSON.stringify(broken));
     assert.equal(load(store), null);
   }
@@ -133,23 +135,17 @@ test('the browser keeps the season, and a result counts once', () => {
   assert.equal(save(full, begun), false);
 });
 
-test('after a season comes the next, with its champions kept', () => {
-  const over = season(...Array.from({ length: 12 }, () => round()));
-  const next = seasonAfter(over);
-  assert.deepEqual([next.number, next.rounds.length, next.team], [2, 0, 'aurelle']);
-  assert.deepEqual(next.champions, [{ season: 1, driver: ids[0], team: 'aurelle' }]);
-  assert.notEqual(eventOf(next).seed, eventOf({ ...over, rounds: [] }).seed);
-});
-
-test('an old screen of a finished season cannot wipe the one that came after it', () => {
+test('a season saved before drivers could move goes on, with contracts for everyone', () => {
   const store = memory();
-  const over = season(...Array.from({ length: 12 }, () => round()));
-  save(store, over);
-  assert.ok(goOn(store, over));
-  assert.ok(record(store, load(store)!, round()));
-  assert.equal(goOn(store, over), false);
-  assert.deepEqual([load(store)!.number, load(store)!.rounds.length], [2, 1]);
-  assert.equal(goOn(store, load(store)!), false, 'a season that is not over');
+  const old = { format: 1, number: 3, seed: 5, team: 'aurelle', series: {}, conditions: {}, rounds: [round(), round(2)], champions: [{ season: 1, driver: ids[0], team: 'aurelle' }] };
+  store.setItem('voltx-season', JSON.stringify(old));
+  const kept = load(store)!;
+  assert.deepEqual([kept.format, kept.number, kept.rounds, kept.seats, kept.champions[0]!.name], [2, 3, old.rounds, ids, DRIVERS[0]!.name]);
+  assert.ok(ids.every((id) => kept.contracts[id]!.until >= 3));
+  assert.ok(record(store, kept, round()));
+  assert.equal(load(store)!.rounds.length, 3);
+  store.setItem('voltx-season', JSON.stringify({ ...old, champions: [{ season: 1, driver: 'nobody', team: 'aurelle' }] }));
+  assert.equal(load(store), null);
 });
 
 test("a race's address is good for its own round only", () => {

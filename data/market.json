@@ -1,0 +1,35 @@
+{
+  "salary": { "min": 1, "max": 30 },
+  "budget": { "first": 24, "last": 13 },
+  "atLeast": 6,
+  "maxSeasons": 2,
+  "bidRounds": 4,
+  "restless": 0.25,
+  "form": 1.5,
+  "homes": {
+    "aurelle": "FRA", "ashcombe": "GBR", "eisenwald": "GER", "orsay": "FRA", "vayu": "IND", "isarwerk": "GER",
+    "larvotto": "MON", "yunfeng": "CHN", "norrsken": "SWE", "arclight": "MEX", "wyvern": "USA", "cobre": "CHI"
+  },
+  "careers": {
+    "pace": { "min": 77, "max": 86 },
+    "grows": { "until": 26, "chance": 0.5 },
+    "fades": { "from": 33, "chance": 0.5 },
+    "retires": { "35": 0.15, "36": 0.3, "37": 0.5, "38": 0.75, "39": 1 },
+    "givesUp": { "from": 28, "chance": 0.35 },
+    "newcomer": { "age": [19, 23], "pace": [77, 81], "temper": [[60, 75], [60, 80], [68, 75], [76, 70], [76, 75], [84, 70]] }
+  },
+  "newcomers": [
+    { "country": "FRA", "first": ["Clément", "Maëlle", "Bruno"], "last": ["Garrivault", "Pontrieux", "Tessandier", "Beaucarne"] },
+    { "country": "GBR", "first": ["Rhys", "Freya", "Alistair"], "last": ["Penhallick", "Dunscombe", "Fothergale", "Ravensby"] },
+    { "country": "GER", "first": ["Moritz", "Greta", "Tillmann"], "last": ["Eschweger", "Krummholz", "Dornbracher", "Winterstein"] },
+    { "country": "ITA", "first": ["Dario", "Chiara", "Tommaso"], "last": ["Vallescura", "Bertocelli", "Montanelle", "Pescarotti"] },
+    { "country": "ESP", "first": ["Iker", "Lucía", "Álvaro"], "last": ["Zubialde", "Fontarrosa", "Villamediana", "Escudell"] },
+    { "country": "BRA", "first": ["Caio", "Larissa", "Thiago"], "last": ["Guaraciaba", "Itaborai", "Nogueral", "Pirandela"] },
+    { "country": "USA", "first": ["Cooper", "Harper", "Wyatt"], "last": ["Tillery", "Ashgrove", "Delacroy", "Yarborne"] },
+    { "country": "JPN", "first": ["Haruto", "Sakura", "Ren"], "last": ["Kuroiwa", "Fujimaki", "Asakawa", "Uchibori"] },
+    { "country": "CHN", "familyFirst": true, "first": ["Yichen", "Meilin", "Junjie"], "last": ["Ouyang", "Zhuge", "Situ", "Murong"] },
+    { "country": "IND", "first": ["Kabir", "Ananya", "Rohan"], "last": ["Jayakrishna", "Bhattarai", "Chandekar", "Somanathan"] },
+    { "country": "SWE", "first": ["Axel", "Tuva", "Viggo"], "last": ["Ekstrand", "Hagelund", "Sundelius", "Björkvall"] },
+    { "country": "AUS", "first": ["Lachlan", "Matilda", "Jarrah"], "last": ["Wollaston", "Kirribee", "Trembath", "Coolidge"] }
+  ]
+}
