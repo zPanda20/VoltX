@@ -79,7 +79,8 @@ function market(season: Season, drivers: readonly Driver[]): MarketState {
       oil: { partner: NO_OIL[0]!, until: NEVER_ENDS },
       tyre: 'control',
       // Nothing is left over from the year before: a team's money for drivers comes from its place in the championship.
-      money: extra(id),
+      // The hair makes up for left(), which stays below what the market counts.
+      money: extra(id) + 0.015,
       region: (data.homes as Record<string, string>)[id]!,
       boss: { patience: 50, loyalty: boss(id) },
       seats: SEATS.flatMap((seat, i) => (seat.team === id ? [{ id: seatId(i), driver: season.seats[i]! }] : [])),
@@ -184,7 +185,8 @@ export const usual = (winter: Winter, driver: string): number => usualSalary(win
 export function left(winter: Winter, offers: readonly { salary: number }[] = []): number {
   const { money, seats } = ownTeam(winter);
   const salaries = winter.state.contracts.filter((c) => seats.some((seat) => seat.driver === c.driver));
-  return Math.floor(10 * (money - [...salaries, ...offers].reduce((sum, { salary }) => sum + salary, 0)) + 1e-6) / 10;
+  // Half a cent less than there is: sums of tenths are never exact, and the market refuses an offer that is over by nothing.
+  return Math.floor(10 * (money - 0.005 - [...salaries, ...offers].reduce((sum, { salary }) => sum + salary, 0))) / 10;
 }
 
 /**
@@ -244,9 +246,14 @@ export function seasonAfter({ ...winter }: Winter): Season {
   };
 }
 
-const keep = (store: Store, season: Season, next: Season): boolean => isOver(season) && isCurrent(store, season) && save(store, next);
+/** `gone`: the season kept is no longer this one, as another tab went on. `full`: the browser would not save. `refused`: the market won't have it. */
+export type Kept = 'saved' | 'gone' | 'full' | 'refused';
+const keep = (store: Store, season: Season, next: Season): Kept => (!isOver(season) || !isCurrent(store, season) ? 'gone' : save(store, next) ? 'saved' : 'full');
 /** Into the winter. Without a team of one's own there is nothing to decide, and the next season begins. */
-export const startWinter = (store: Store, season: Season): boolean => keep(store, season, season.team === null ? seasonAfter(winterOf(season)) : { ...season, winter: [] });
-/** The player's next decisions. Each of these does nothing when the season kept is no longer this one. */
-export const keepDecisions = (store: Store, winter: Winter, decisions: MarketDecision[]): boolean => keep(store, winter.season, { ...winter.season, winter: [...winter.steps, decisions] });
-export const startNext = (store: Store, winter: Winter): boolean => keep(store, winter.season, seasonAfter(winter));
+export const startWinter = (store: Store, season: Season): Kept => (season.winter ? 'gone' : keep(store, season, season.team === null ? seasonAfter(winterOf(season)) : { ...season, winter: [] }));
+/** The player's next decisions. A refused one is not saved, or the winter would start again. */
+export function keepDecisions(store: Store, winter: Winter, decisions: MarketDecision[]): Kept {
+  const next = { ...winter.season, winter: [...winter.steps, decisions] };
+  return winterOf(next).steps.length === next.winter.length ? keep(store, winter.season, next) : 'refused';
+}
+export const startNext = (store: Store, winter: Winter): Kept => keep(store, winter.season, seasonAfter(winter));

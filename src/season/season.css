@@ -36,7 +36,7 @@
 }
 @media (max-height: 500px) {
   #season header { padding: 8px 20px 4px; }
-  #season header p { display: none; }
+  #season header p:not(.money, .problem) { display: none; }
   #season footer { padding: 7px 20px; }
   #season footer button { min-height: 34px; padding: 0 9px; font-size: 0.86rem; }
 }
@@ -53,7 +53,7 @@
 #season.winter .sheet { width: min(960px, 96vw); }
 #season.winter .scroll { grid-template-columns: minmax(0, 1fr); padding-bottom: 14px; }
 #season .money strong { color: #fff; }
-#season .money .problem { color: var(--bad); }
+#season header .problem { color: var(--bad); }
 #season .news { margin: 0; padding: 0; list-style: none; }
 #season .news li { padding: 6px 10px; border-left: 3px solid var(--dim); background: var(--panel-2); }
 #season .news li + li { margin-top: 3px; }

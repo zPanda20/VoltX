@@ -134,32 +134,72 @@ test('decisions the market no longer takes start the winter again, and do not br
   assert.equal(question(winter), 'retain');
 });
 
+test('a team can spend all it has, to the last tenth', () => {
+  let both = 0;
+  for (let i = 0; i < 40; i++) {
+    const done = over(1 + i * 11, null);
+    // The last team has 26 credits, and both seats open: 22.8 and 3.2 are exactly that, but not in a computer's sums.
+    const team = teamTable(done).at(-1)!.id;
+    const own = seatsOf(done).filter((seat) => seat.team === team).map((seat) => seat.driver);
+    const contracts = { ...done.contracts, ...Object.fromEntries(own.map((id) => [id, { until: 1, salary: 5 }])) };
+    const winter = winterOf({ ...done, team, contracts, winter: [] });
+    if (question(winter) !== 'retain' || ending(winter).length < 2) continue;
+    both++;
+    assert.equal(left(winter), 26);
+    for (const first of [22.8, 0.1, 7.7, 1 + i / 10]) {
+      const second = left(winter, [{ salary: first }]);
+      assert.equal(second, Math.round(260 - 10 * first) / 10);
+      const offers = new Map(ending(winter).map(({ driver }, k) => [driver, { salary: [first, second][k]!, seasons: 1 }]));
+      assert.equal(left(winter, [...offers.values()]), 0);
+      const store = memory();
+      save(store, winter.season);
+      assert.equal(keepDecisions(store, winter, decisionsFor(winter, offers)), 'saved');
+      assert.equal(winterOf(load(store)!).steps.length, 1);
+    }
+  }
+  assert.ok(both > 10);
+});
+
+test('a refused decision is not saved, and a browser that cannot save says so', () => {
+  const store = memory();
+  const season: Season = { ...over(5, 'aurelle'), winter: [] };
+  save(store, season);
+  const winter = winterOf(season);
+  const { driver } = ending(winter)[0]!;
+  assert.equal(keepDecisions(store, winter, decisionsFor(winter, new Map([[driver, { salary: 1000, seasons: 1 }]]))), 'refused');
+  assert.deepEqual(load(store), season);
+  const full = { getItem: store.getItem, setItem: () => { throw new Error('full'); } };
+  assert.equal(keepDecisions(full, winter, decisionsFor(winter, new Map())), 'full');
+  assert.equal(startNext(full, winter), 'full');
+  assert.equal(startWinter({ ...full, getItem: () => JSON.stringify({ ...season, winter: null }) }, { ...season, winter: null }), 'full');
+});
+
 test('an old page cannot decide twice, or wipe the season that came after', () => {
   const store = memory();
   const done = over(5, 'aurelle');
   save(store, done);
-  assert.ok(startWinter(store, done));
-  assert.equal(startWinter(store, done), false);
+  assert.equal(startWinter(store, done), 'saved');
+  assert.equal(startWinter(store, done), 'gone');
   const kept = load(store)!;
   assert.deepEqual(kept.winter, []);
   assert.equal(record(store, kept, done.rounds[0]!), false, 'no race in the winter');
   const winter = winterOf(kept);
-  assert.ok(keepDecisions(store, winter, decisionsFor(winter, new Map())));
-  assert.equal(keepDecisions(store, winter, decisionsFor(winter, new Map())), false);
-  assert.equal(startNext(store, winter), false, 'a page from before the decision');
-  assert.ok(startNext(store, winterOf(load(store)!)));
+  assert.equal(keepDecisions(store, winter, decisionsFor(winter, new Map())), 'saved');
+  assert.equal(keepDecisions(store, winter, decisionsFor(winter, new Map())), 'gone');
+  assert.equal(startNext(store, winter), 'gone', 'a page from before the decision');
+  assert.equal(startNext(store, winterOf(load(store)!)), 'saved');
   const next = load(store)!;
   assert.ok(record(store, next, madeUp(next)[0]!));
-  assert.equal(startNext(store, winter), false);
+  assert.equal(startNext(store, winter), 'gone');
   assert.deepEqual([load(store)!.number, load(store)!.rounds.length], [2, 1]);
-  assert.equal(startWinter(store, load(store)!), false, 'a season that is not over');
+  assert.equal(startWinter(store, load(store)!), 'gone', 'a season that is not over');
 });
 
 test('a spectator goes straight to the next season', () => {
   const store = memory();
   const done = over(5, null);
   save(store, done);
-  assert.ok(startWinter(store, done));
+  assert.equal(startWinter(store, done), 'saved');
   assert.deepEqual([load(store)!.number, load(store)!.winter], [2, null]);
 });
 
