@@ -1,0 +1,50 @@
+/* The season's screen. The sheet, header and footer are the start screen's (src/play/play.css). */
+#season .sheet { width: min(1180px, 96vw); }
+#season .scroll { display: grid; grid-template-columns: minmax(250px, 1fr) 2.6fr; gap: 14px 22px; align-items: start; }
+#season .tables { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px 22px; align-items: start; min-width: 0; }
+#season .round { grid-column: 1 / -1; }
+#season h3 { display: flex; align-items: center; justify-content: space-between; min-height: 30px; margin: 0; font-size: 1.05rem; }
+#season h3 button { height: 28px; padding: 0 12px; border: 0; background: var(--panel-2); color: #fff; font-size: 0.84rem; cursor: pointer; }
+#season ol { margin: 0; padding: 0; list-style: none; }
+#season li button { display: grid; grid-template-columns: 24px 1fr; gap: 1px 8px; width: 100%; min-height: 42px; padding: 4px 8px; border: 0; border-bottom: 1px solid var(--line); background: none; color: #fff; text-align: left; align-content: center; cursor: pointer; }
+#season li button:disabled { color: var(--dim); cursor: default; filter: none; }
+#season li b { grid-row: span 2; align-self: center; text-align: right; color: var(--dim); }
+#season li small { display: flex; align-items: center; gap: 6px; color: var(--dim); font-size: 0.82rem; }
+#season li small:empty { display: none; }
+#season li .bar { height: 11px; }
+#season li.next button { background: rgba(31, 217, 255, 0.14); color: #fff; }
+#season li.next small { color: var(--volt); }
+#season li .open { background: var(--panel-2); }
+#season table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+#season th { padding: 3px 7px; color: var(--dim); font-weight: 500; font-size: 0.74rem; text-align: left; }
+#season td { padding: 3px 7px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+#season .pos { width: 28px; text-align: center; font-weight: 700; }
+#season .driver > * { vertical-align: middle; }
+#season .driver > :not(:last-child) { margin-right: 7px; }
+#season :is(.wins, .points) { text-align: right; }
+#season :is(.team, .extra, .wins) { color: var(--dim); }
+#season td.points { font-weight: 700; }
+#season tr.mine .pos { background: var(--mine); color: #0b0f16; }
+#season tr.out td { color: #76828f; }
+#season footer { flex-wrap: wrap; gap: 8px; }
+#season footer i { flex: 1; }
+
+@media (max-width: 900px) {
+  /* The standings first: a tap on a round shows its result in their place. */
+  #season .scroll { grid-template-columns: minmax(0, 1fr); }
+  #season .tables { order: -1; }
+}
+@media (max-height: 500px) {
+  #season header { padding: 8px 20px 4px; }
+  #season header p { display: none; }
+  #season footer { padding: 7px 20px; }
+  #season footer button { min-height: 34px; padding: 0 9px; font-size: 0.86rem; }
+}
+@media (max-width: 700px) {
+  #season .tables { grid-template-columns: minmax(0, 1fr); }
+  #season footer i { display: none; }
+  #season footer button { flex: 1 1 40%; padding: 0 8px; }
+  #season footer .primary { flex-basis: 100%; }
+  #season .team { display: none; }
+  #season :is(th, td) { padding: 3px 4px; }
+}

@@ -1,0 +1,13 @@
+{
+  "circuits": [
+    { "name": "Hong Kong", "tracks": ["hong-kong", "hong-kong"] },
+    { "name": "Marrakesh", "tracks": ["marrakesh", "marrakesh"] },
+    { "name": "Monaco", "tracks": ["monaco", "monaco"] },
+    { "name": "Bern", "tracks": ["bern", "bern"] },
+    { "name": "Berlin", "tracks": ["tempelhof", "tempelhof-clockwise"] },
+    { "name": "Seoul", "tracks": ["seoul", "seoul"] }
+  ],
+  "points": [25, 18, 15, 12, 10, 8, 6, 4, 2, 1],
+  "pole": 3,
+  "fastestLap": 1
+}

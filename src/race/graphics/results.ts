@@ -12,7 +12,8 @@ export interface ResultButtons {
 
 const HURT = ['', 'Bent', 'Broken'];
 
-export function showResults(box: HTMLElement, title: string, subtitle: string, entries: readonly Entry[], results: readonly CarResult[], buttons: ResultButtons): void {
+/** `points`: what each car scores, in a season. */
+export function showResults(box: HTMLElement, title: string, subtitle: string, entries: readonly Entry[], results: readonly CarResult[], buttons: ResultButtons, points?: readonly number[]): void {
   const rows = resultRows(results)
     .map((row) => {
       const { driver } = entries[row.car]!;
@@ -28,10 +29,11 @@ export function showResults(box: HTMLElement, title: string, subtitle: string, e
         <td class="energy">${row.out ? '' : `${row.energy}%`}</td>
         <td class="stops">${row.stops || ''}</td>
         <td class="hurt h${row.hurt}">${HURT[row.hurt]}</td>
+        ${points ? `<td class="points">${points[row.car] || ''}</td>` : ''}
       </tr>`;
     })
     .join('');
-  sheet(box, title, subtitle, '<th></th><th>Driver</th><th class="team">Team</th><th class="time">Time</th><th>Grid</th><th class="best">Best lap</th><th class="energy">Battery</th><th class="stops">Stops</th><th class="hurt">Damage</th>', rows, buttons);
+  sheet(box, title, subtitle, `<th></th><th>Driver</th><th class="team">Team</th><th class="time">Time</th><th>Grid</th><th class="best">Best lap</th><th class="energy">Battery</th><th class="stops">Stops</th><th class="hurt">Damage</th>${points ? '<th class="points">Points</th>' : ''}`, rows, buttons);
 }
 
 /**
