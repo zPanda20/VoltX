@@ -60,7 +60,7 @@ What the calls are worth over eight laps, on rules version 15: 40 races for each
 
 Saving all race gains nearly two places: a car that never fights breaks less.
 
-**Contact is as rough as over eight laps (Luke, 2026-12-29: "As rough as today").** Version 24 had it milder, to stay under 40 side-to-side contacts in a longer race: `lean.perSecond` 0.25, `dive.hits` 0.4, `damage.bends` 6. Since version 25 they are 0.5, 0.8 and 5 again. Measured then, races of 20 laps:
+**Contact is as rough as over eight laps (Luke, 2026-12-29: "As rough as today").** Version 24 had it milder, to stay under 40 side-to-side contacts in a longer race: `lean.perSecond` 0.25, `dive.hits` 0.4, `damage.bends` 6. Since version 25 they are 0.5, 0.8 and 5 again, and Luke's limits are 70 side-to-side contacts and 3.5 cars put out (they were 40 and 2). Measured then, races of 20 laps:
 
 | | Races | Side-to-side contacts | Cars put out |
 |---|---|---|---|
