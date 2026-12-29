@@ -95,3 +95,34 @@
   #season .talks { grid-template-columns: minmax(0, 1fr); }
   #season .moves .team { display: table-cell; }
 }
+
+/* The makers on the grid, and the player's chassis. */
+#season.grid .sheet { width: min(960px, 96vw); }
+#season.grid .scroll { grid-template-columns: minmax(0, 1fr); padding-bottom: 14px; }
+#season.grid section > p, #season .makers p { margin: 2px 0 8px; color: var(--dim); font-size: 0.88rem; line-height: 1.35; }
+#season.grid .scroll button { min-height: 46px; border: 0; background: var(--panel-2); color: #fff; text-align: left; cursor: pointer; }
+#season .bodies { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+#season .bodies button { display: flex; flex-direction: column; gap: 3px; padding: 9px 12px; }
+#season .bodies small { color: var(--dim); line-height: 1.3; }
+#season .bodies button[aria-pressed='true'] { background: #fff; color: #0b0f16; }
+#season .bodies button[aria-pressed='true'] small { color: #39424e; }
+/* The makers to choose from open under their row, and the row beside it moves up. */
+#season .places { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: dense; gap: 5px; margin: 0; padding: 0; list-style: none; }
+#season .places button { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; width: 100%; height: 100%; padding: 6px 10px; }
+#season .places .plates { display: flex; gap: 4px; margin-left: auto; }
+#season .places small { flex-basis: 100%; color: var(--dim); }
+#season .places .mine > button { box-shadow: inset 4px 0 var(--mine); }
+#season .places button[aria-expanded='true'] { background: #fff; color: #0b0f16; }
+#season .places button[aria-expanded='true'] small { color: #39424e; }
+#season .places .makers { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; padding: 8px 10px 10px; border: 1px solid #fff; }
+#season .makers p { grid-column: 1 / -1; margin: 0; }
+#season.grid footer button:disabled { opacity: 0.4; cursor: default; }
+@media (max-width: 700px) {
+  #season .bodies, #season .places { grid-template-columns: minmax(0, 1fr); }
+  #season .places .makers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #season .places .chip { padding: 2px 5px; font-size: 0.74rem; }
+}
+#season .makers { scroll-margin-bottom: 6px; }
+@media (max-width: 700px) {
+  #season.grid footer button { flex: 1 1 0; }
+}

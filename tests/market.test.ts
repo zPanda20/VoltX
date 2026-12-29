@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import type { MarketDecision } from 'race-manager-3d-engine/market';
 import market from '../data/market.json' with { type: 'json' };
 import { field, SEATS } from '../data/drivers.ts';
-import { MAKES } from '../data/makes.ts';
+import { ALL_MAKES, MAKES } from '../data/makes.ts';
 import { later, madeUp } from '../scripts/market.ts';
 import { chance } from '../src/season/careers.ts';
 import { decisionsFor, ending, freeAgents, interest, keepDecisions, left, openSeats, question, seasonAfter, startNext, startWinter, UNSURE, usual, winterOf, type Terms } from '../src/season/market.ts';
@@ -37,7 +37,7 @@ function sound(season: Season): void {
 }
 
 test('every team has a home, and at the start one contract that ends and one that runs on', () => {
-  assert.deepEqual(Object.keys(market.homes).sort(), MAKES.map(({ id }) => id).sort());
+  assert.deepEqual(Object.keys(market.homes).sort(), ALL_MAKES.map(({ id }) => id).sort());
   const season = newSeason(5, null, {}, {});
   sound(season);
   for (const { id } of MAKES) assert.deepEqual(seatsOf(season).filter((s) => s.team === id).map((s) => season.contracts[s.driver]!.until).sort(), [1, 2]);

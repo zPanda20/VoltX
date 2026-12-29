@@ -1,6 +1,6 @@
 /**
- * The garage: every car of the game in 3D, those on the grid and those of the makes that never race.
- * garage.html#ashcombe is a team, #ashcombe/51 one car. ?from=season goes back to the season.
+ * The garage: every car of the game in 3D, those on the grid and those of the makes that wait in the garage.
+ * garage.html#ashcombe is a team, #ashcombe/51 one car. ?from=season shows the season's grid, and goes back to it.
  */
 import '../race/race.css';
 import './garage.css';
@@ -10,17 +10,22 @@ import { liveryOf } from '../../liveries/liveries.ts';
 import { outfit } from '../../liveries/outfit.ts';
 import { loadChassis } from '../../shared/cars.ts';
 import { el, esc, plate, setClass, setText, teamBar } from '../race/graphics/dom.ts';
+import { load, type Season } from '../season/season.ts';
 import { Room, VIEWS, type View } from './room.ts';
-import { addressOf, CHASSIS_WORDS, standAt, STANDS, type Stand } from './stands.ts';
+import { addressOf, CHASSIS_WORDS, standAt, standsOf, type Stand } from './stands.ts';
 
 const body = document.body;
 body.classList.add('race', 'garage');
-const back = new URLSearchParams(location.search).get('from') === 'season' ? { href: './?season=home', words: 'Back to the season' } : { href: './', words: 'Back to racing' };
+const fromSeason = new URLSearchParams(location.search).get('from') === 'season';
+const back = fromSeason ? { href: './?season=home', words: 'Back to the season' } : { href: './', words: 'Back to racing' };
 
-const colorsOf = ({ make }: Stand, number: number) => liveryOf(make.id, number)?.colors ?? make.colors;
+const season: Season | null = fromSeason ? load({ getItem: (key) => localStorage.getItem(key), setItem: () => {} }) : null;
+const STANDS = standsOf(season);
+
+const colorsOf = ({ make, chassis }: Stand, number: number) => (chassis === make.chassis && liveryOf(make.id, number)?.colors) || make.colors;
 const link = (stand: Stand) => `<li><a href="${esc(addressOf(stand, null))}" data-stand="${esc(stand.make.id)}">${teamBar(stand.make.colors)}<strong>${esc(stand.make.name)}</strong><span>${stand.numbers.map((n) => plate(n, colorsOf(stand, n))).join('')}</span></a></li>`;
 const list = el(body, 'nav', 'list', `<header><a href="${back.href}">${back.words}</a><h1>Garage</h1></header>
-  <div class="scroll"><h2>On the grid</h2><ul>${STANDS.filter((s) => s.races).map(link).join('')}</ul><h2>Garage only</h2><ul>${STANDS.filter((s) => !s.races).map(link).join('')}</ul></div>`);
+  <div class="scroll"><h2>On the grid</h2><ul>${STANDS.filter((s) => s.races).map(link).join('')}</ul><h2>In the garage</h2><ul>${STANDS.filter((s) => !s.races).map(link).join('')}</ul></div>`);
 const main = el(body, 'main', 'room');
 const canvas = el(main, 'canvas');
 canvas.setAttribute('aria-label', 'The cars. Drag to turn, scroll or pinch to come closer');
@@ -45,18 +50,18 @@ function templateOf(chassis: Chassis): Promise<CarTemplate> {
   return template;
 }
 
-async function build({ make }: Stand, number: number): Promise<RaceCar> {
-  const car = new RaceCar(await templateOf(make.chassis));
-  await car.applyLivery(outfit(make.id, number));
+async function build({ make, chassis }: Stand, number: number): Promise<RaceCar> {
+  const car = new RaceCar(await templateOf(chassis));
+  await car.applyLivery(outfit(make.id, number, chassis));
   car.setNumber(number);
   return car;
 }
 
 function describe(stand: Stand, car: number | null): void {
-  const { make, numbers, races } = stand;
-  const { name, look } = CHASSIS_WORDS[make.chassis];
+  const { make, numbers, races, chassis } = stand;
+  const { name, look } = CHASSIS_WORDS[chassis];
   const choices = [[null, 'Both cars'], ...numbers.map((n, i) => [i, `Car ${n}`] as const)] as const;
-  about.innerHTML = `${teamBar(make.colors)}<h2>${esc(make.name)}</h2><p>${races ? 'On the grid' : 'Garage only: it does not race'}. ${name}. ${look}</p>
+  about.innerHTML = `${teamBar(make.colors)}<h2>${esc(make.name)}</h2><p>${races ? 'On the grid' : 'In the garage: it can take a place on the grid before a season'}. ${name}. ${look}</p>
     <div>${choices.map(([i, words]) => `<a href="${esc(addressOf(stand, i))}"${i === car ? ' class="open" aria-current="true"' : ''}>${words}</a>`).join('')}</div>`;
   for (const item of list.querySelectorAll<HTMLElement>('[data-stand]')) {
     const open = item.dataset.stand === make.id;
@@ -71,7 +76,7 @@ function describe(stand: Stand, car: number | null): void {
 
 /** The address of what is open, also when the page's own has none. */
 const addressNow = (): string => {
-  const { stand, car } = standAt(location.hash);
+  const { stand, car } = standAt(STANDS, location.hash);
   return addressOf(stand, car);
 };
 
@@ -81,7 +86,7 @@ let ready = false;
 async function show(): Promise<void> {
   const mine = ++asked;
   ready = false;
-  const { stand, car } = standAt(location.hash);
+  const { stand, car } = standAt(STANDS, location.hash);
   describe(stand, car);
   problem.hidden = true;
   const built = await Promise.allSettled(stand.numbers.filter((_, i) => car === null || i === car).map((number) => build(stand, number)));

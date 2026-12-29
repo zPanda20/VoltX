@@ -1,9 +1,10 @@
 /** A season: twelve rounds on six circuits, points, and the two championships. No page here, so the tests can read it. */
 import type { CarResult } from 'race-manager-3d-engine';
 import type { MarketDecision } from 'race-manager-3d-engine/market';
+import { CHASSIS, type Chassis } from '../../assets/cars/cars.ts';
 import race from '../../config/street.json' with { type: 'json' };
-import { driverOf, DRIVERS, field, SEATS, type Driver, type Seat } from '../../data/drivers.ts';
-import { MAKES } from '../../data/makes.ts';
+import { driverOf, DRIVERS, field, numbersOf, SEATS, type Driver, type Seat } from '../../data/drivers.ts';
+import { ALL_MAKES, makeOf, MAKES } from '../../data/makes.ts';
 import data from '../../data/season.json' with { type: 'json' };
 import type { EventSetup, SeriesSwitches, StreetConditions } from '../../shared/street.ts';
 import { firstContracts, type Contract } from './careers.ts';
@@ -42,19 +43,23 @@ export interface Transfer {
 
 /** Plain JSON, as the browser keeps it. */
 export interface Season {
-  format: 2;
+  format: 3;
   /** 1 is the first. */
   number: number;
   seed: number;
   /** The player's team, or null to watch. */
   team: string | null;
+  /** The makes on the grid, two seats each. A make takes over a place with its drivers and their contracts (grid.ts). */
+  teams: string[];
+  /** The chassis the player picked for their team, or null: the make's own. */
+  chassis: Chassis | null;
   /** The rules, the same in every round. */
   series: SeriesSwitches;
   conditions: StreetConditions;
   rounds: RoundResult[];
   /** Everyone who can race this season, with a seat or without. */
   drivers: Driver[];
-  /** Who drives, by id, in the order of data/drivers.ts's SEATS. */
+  /** Who drives, by id: two for each of `teams`. */
   seats: string[];
   /** For everyone with a seat. */
   contracts: Record<string, Contract>;
@@ -69,6 +74,8 @@ export interface Season {
 /** Largest seed a season may begin with: a round's has to stay under 2^27, as the engine's are made of sixteen times that. */
 export const SEEDS = 2 ** 22;
 
+/** The grid that single races have, too. */
+const firstTeams = (): Pick<Season, 'teams' | 'chassis'> => ({ teams: MAKES.map(({ id }) => id), chassis: null });
 /** The drivers and seats of data/drivers.json, with contracts that run from this season on. */
 function firstField(seed: number, number: number): Pick<Season, 'drivers' | 'seats' | 'contracts' | 'winter' | 'moves'> {
   const seats = SEATS.map(({ driver }) => driver);
@@ -76,10 +83,11 @@ function firstField(seed: number, number: number): Pick<Season, 'drivers' | 'sea
 }
 
 export const newSeason = (seed: number, team: string | null, series: SeriesSwitches, conditions: StreetConditions): Season => ({
-  format: 2,
+  format: 3,
   number: 1,
   seed: seed % SEEDS,
   team,
+  ...firstTeams(),
   series,
   conditions,
   rounds: [],
@@ -92,9 +100,11 @@ export const isOver = ({ rounds }: Season): boolean => rounds.length >= ROUNDS.l
 export const nextRound = (season: Season): Round | null => ROUNDS[season.rounds.length] ?? null;
 
 /** The seats as they are this season. */
-export const seatsOf = ({ seats }: Pick<Season, 'seats'>): Seat[] => SEATS.map((seat, i) => ({ ...seat, driver: seats[i]! }));
+export const seatsOf = ({ seats, teams }: Season): Seat[] => teams.flatMap((team, t) => numbersOf(team).map((number, i) => ({ team, number, driver: seats[2 * t + i]! })));
 export const seatOf = (season: Season, driver: string): Seat => seatsOf(season).find((seat) => seat.driver === driver)!;
 export const teamOf = (season: Season, driver: string): string => seatOf(season, driver).team;
+/** The body a team races with this season. */
+export const chassisOf = (season: Season, team: string): Chassis => (team === season.team && season.chassis) || makeOf(team).chassis;
 export const driverIn = (season: Season, id: string): Driver => season.drivers.find((driver) => driver.id === id)!;
 
 /** The next round as an event: the same season always gives the same one. */
@@ -140,7 +150,7 @@ function table(season: Season, ids: readonly string[], ownerOf: (driver: string)
 export const driverTable = (season: Season): Standing[] => table(season, season.seats, (driver) => driver);
 export function teamTable(season: Season): Standing[] {
   const teams = new Map(seatsOf(season).map(({ driver, team }) => [driver, team]));
-  return table(season, MAKES.map(({ id }) => id), (driver) => teams.get(driver)!);
+  return table(season, season.teams, (driver) => teams.get(driver)!);
 }
 
 /** Has the leader of a table won it, whatever happens in the rounds left? `cars`: how many of its cars score. */
@@ -152,9 +162,10 @@ export function decided(season: Season, [first, second]: readonly Standing[], ca
 const KEY = 'voltx-season';
 export type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
-/** A season saved before drivers could move. It goes on as it was, and everyone gets a contract. */
-function upgraded(old: Omit<Season, 'format'>): Season {
-  return { ...old, format: 2, ...firstField(old.seed, old.number), champions: old.champions.map((c) => ({ ...c, name: driverOf(c.driver).name })) };
+/** A season saved by an older version goes on as it was. In format 1 drivers could not move yet, so everyone gets a contract. */
+function upgraded(old: Season, format: 1 | 2): Season {
+  const field = format === 1 && { ...firstField(old.seed, old.number), champions: old.champions.map((c) => ({ ...c, name: driverOf(c.driver).name })) };
+  return { ...old, ...firstTeams(), ...field, format: 3 };
 }
 
 /** The season the browser keeps, or null: there is none, or it is not one we can read. */
@@ -162,15 +173,19 @@ export function load(store: Store): Season | null {
   try {
     const kept = JSON.parse(store.getItem(KEY) ?? 'null') as (Omit<Season, 'format'> & { format: number }) | null;
     if (!kept || !Number.isInteger(kept.number) || !Number.isInteger(kept.seed)) return null;
-    const season = kept.format === 1 ? upgraded(kept) : (kept as Season);
-    const team = (id: string) => MAKES.some((make) => make.id === id);
+    const season = kept.format === 1 || kept.format === 2 ? upgraded(kept as unknown as Season, kept.format) : (kept as Season);
+    const make = (id: string) => ALL_MAKES.some((m) => m.id === id);
     const object = (value: unknown) => typeof value === 'object' && value !== null;
     const text = (...values: unknown[]) => values.every((value) => typeof value === 'string');
     const drivers = new Set(season.drivers.map(({ id }) => id));
     const racing = (id: string) => season.seats.includes(id);
     const good =
-      season.format === 2 &&
-      (season.team === null || team(season.team)) &&
+      season.format === 3 &&
+      season.teams.length === MAKES.length &&
+      new Set(season.teams).size === MAKES.length &&
+      season.teams.every(make) &&
+      (season.team === null ? season.chassis === null : season.teams.includes(season.team)) &&
+      (season.chassis === null || CHASSIS.includes(season.chassis)) &&
       object(season.series) &&
       object(season.conditions) &&
       season.drivers.every((d) => text(d.id, d.name, d.code, d.country) && [d.age, ...Object.keys(DRIVERS[0]!.ratings).map((name) => d.ratings[name as keyof Driver['ratings']])].every(Number.isFinite)) &&
@@ -180,8 +195,8 @@ export function load(store: Store): Season | null {
       season.seats.every((id) => drivers.has(id) && season.contracts[id]!.until >= season.number && Number.isFinite(season.contracts[id]!.salary)) &&
       season.rounds.every((r) => [...r.classified, ...r.out, r.pole].every(racing) && (r.fastest === null || racing(r.fastest))) &&
       (season.winter === null || (isOver(season) && season.winter.every(Array.isArray))) &&
-      season.moves.every((m) => text(m.name) && [m.from, m.to].every((id) => id === null || team(id))) &&
-      season.champions.every((c) => text(c.name) && team(c.team));
+      season.moves.every((m) => text(m.name) && [m.from, m.to].every((id) => id === null || make(id))) &&
+      season.champions.every((c) => text(c.name) && make(c.team));
     return good ? season : null;
   } catch {
     return null;
@@ -198,10 +213,11 @@ export function save(store: Store, season: Season): boolean {
   }
 }
 
-/** Is this still the season the browser keeps, as far along? Another tab may have gone on with it, or begun a new one. */
+/** Is this still the season the browser keeps, as far along? Another tab may have gone on with it, changed its grid, or begun a new one. */
 export function isCurrent(store: Store, season: Season): boolean {
   const kept = load(store);
-  return kept !== null && kept.seed === season.seed && kept.number === season.number && kept.rounds.length === season.rounds.length && kept.winter?.length === season.winter?.length;
+  const mark = ({ seed, number, rounds, winter, teams, chassis }: Season) => JSON.stringify([seed, number, rounds.length, winter?.length, teams, chassis]);
+  return kept !== null && mark(kept) === mark(season);
 }
 
 /**

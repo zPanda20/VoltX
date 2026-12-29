@@ -8,7 +8,8 @@
   "form": 1.5,
   "homes": {
     "aurelle": "FRA", "ashcombe": "GBR", "eisenwald": "GER", "orsay": "FRA", "vayu": "IND", "isarwerk": "GER",
-    "larvotto": "MON", "yunfeng": "CHN", "norrsken": "SWE", "arclight": "MEX", "wyvern": "USA", "cobre": "CHI"
+    "larvotto": "MON", "yunfeng": "CHN", "norrsken": "SWE", "arclight": "MEX", "wyvern": "USA", "cobre": "CHI",
+    "solitude": "GER", "hayabane": "JPN", "neckar": "GER", "valdoro": "ITA", "haiyan": "CHN", "thornby": "GBR"
   },
   "careers": {
     "pace": { "min": 77, "max": 86 },

@@ -1,7 +1,9 @@
 /** The season's own screen: the calendar, both championships, and the way to the next round. */
 import { makeOf } from '../../data/makes.ts';
+import { CHASSIS_WORDS } from '../garage/stands.ts';
 import { SERIES } from '../play/choices.ts';
 import { el, esc, plate, setClass, teamBar } from '../race/graphics/dom.ts';
+import { canChange } from './grid.ts';
 import { decided, driverIn, driverTable, isOver, nextRound, pointsOf, ROUNDS, roundName, seatOf, teamOf, teamTable, type Season, type Standing, type Transfer } from './season.ts';
 import './season.css';
 
@@ -12,6 +14,8 @@ export interface SeasonButtons {
   race(from: RoundFrom): void;
   /** The season is over: on to the winter, or straight to the next season when there is no team to decide for. */
   next(): void;
+  /** Change the makers on the grid, and the player's chassis: before the first round only. */
+  grid(): void;
   /** Begin again, with another team or other rules. */
   restart(): void;
   /** Single races. */
@@ -84,7 +88,7 @@ export function showSeason(host: HTMLElement, season: Season, on: SeasonButtons)
   const same = new Set(mine.map(({ until }) => until)).size === 1;
   const contracts = over ? '' : same ? `Both your drivers are signed ${mine[0]!.until}.` : mine.map(({ name, until }) => `${name} is signed ${until}.`).join(' ');
   const facts = [
-    season.team === null ? 'You are watching.' : `You run ${makeOf(season.team).name}${season.rounds.length ? `, P${place(teams, season.team)} of the ${teams.length} teams` : ''}.`,
+    season.team === null ? 'You are watching.' : `You run ${makeOf(season.team).name}${season.rounds.length ? `, P${place(teams, season.team)} of the ${teams.length} teams` : ''}${season.chassis ? `, on the ${CHASSIS_WORDS[season.chassis].name}` : ''}.`,
     contracts,
     over ? `${makeOf(teams[0]!.id).name} win the teams' championship.` : won,
     before ? `Last season's champion: ${before.name}.` : '',
@@ -93,7 +97,7 @@ export function showSeason(host: HTMLElement, season: Season, on: SeasonButtons)
 
   box.innerHTML = `<div class="sheet"><header><span>Season ${season.number}, ${over ? 'final standings' : `round ${season.rounds.length + 1} of ${ROUNDS.length}`}</span><h2>${over ? `${esc(champion)} is champion` : `Next: ${esc(roundName(next!))}`}</h2><p>${esc(facts)}</p></header>
     <div class="scroll"><section class="calendar"><h3>Calendar${season.moves.length ? '<button data-moves>Transfers</button>' : ''}</h3><ol>${calendar}</ol></section><div class="tables">${standings}</div></div>
-    <footer><button data-do="leave">Single races</button><button data-do="restart">New season</button><a href="garage.html?from=season">Garage</a><i></i>${
+    <footer><button data-do="leave">Single races</button><button data-do="restart">New season</button><a href="garage.html?from=season">Garage</a>${canChange(season) ? `<button data-do="grid">${season.team === null ? 'Makers' : 'Makers and chassis'}</button>` : ''}<i></i>${
       over
         ? `<button class="primary" data-do="next">${season.team === null ? `Start season ${season.number + 1}` : season.winter ? 'Back to the off-season' : 'On to the off-season'}</button>`
         : '<button data-do="result" title="The round is run without a picture. Your drivers make their own plans">Only the result</button><button data-do="race" title="Qualifying is run without a picture">Straight to the race</button><button class="primary" data-do="all">Start with qualifying</button>'
@@ -114,7 +118,7 @@ export function showSeason(host: HTMLElement, season: Season, on: SeasonButtons)
   if (moves) moves.onclick = () => open('moves');
   // Before the first round there are no points to look at yet.
   if (moves && season.rounds.length === 0) open('moves');
-  const press: Record<string, () => void> = { all: () => on.race(''), race: () => on.race('race'), result: () => on.race('result'), next: on.next, restart: on.restart, leave: on.leave };
+  const press: Record<string, () => void> = { all: () => on.race(''), race: () => on.race('race'), result: () => on.race('result'), next: on.next, grid: on.grid, restart: on.restart, leave: on.leave };
   for (const button of box.querySelectorAll<HTMLElement>('footer button')) button.onclick = press[button.dataset.do!]!;
   box.querySelector<HTMLElement>('.primary')!.focus();
 }
