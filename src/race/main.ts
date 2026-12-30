@@ -10,9 +10,11 @@
  * its next round: track, team and rules are then the season's (src/season/).
  * ?team=ashcombe runs that team (src/play/), ?team=none only watches. Without it the first screen asks.
  * Space pauses, 1, 2 and 4 set the speed, Escape gives the picture back to the director.
+ *
+ * Another game can show an event of its own with this page: see `Hosted` in hosted.ts.
  */
 import './race.css';
-import { createRace, createRaceContext, initPhysics, leaderLap, raceResults, standingsAt, step, TICK, Track, type CarResult, type Race, type RaceContext, type RaceEvent } from 'race-manager-3d-engine';
+import { createRace, createRaceContext, initPhysics, leaderLap, raceChecksum, raceRecord, raceResults, standingsAt, step, TICK, Track, type CarResult, type Race, type RaceContext, type RaceEvent } from 'race-manager-3d-engine';
 import config from '../../config/street.json' with { type: 'json' };
 import { street, type StreetCar, type StreetRace } from '../../rules/street/index.ts';
 import { gridOf, lapsOf, nextSession, outOf, qualifying, type EnergyMap, type EventSetup, type QualifyingLap, type Session, type StreetSetup } from '../../shared/street.ts';
@@ -35,6 +37,7 @@ import { NameCard } from './graphics/nameCard.ts';
 import { showResults, showTimedResults, type ResultButtons } from './graphics/results.ts';
 import { Tower } from './graphics/tower.ts';
 import { TrackMap } from './graphics/trackMap.ts';
+import { hosted } from './hosted.ts';
 import { LiveRace } from './live.ts';
 import { Picture } from './picture.ts';
 import { holdCoast, timedRows, towerRows } from './rows.ts';
@@ -91,12 +94,13 @@ const store: Pick<Storage, 'getItem' | 'setItem'> = {
   getItem: (key) => localStorage.getItem(key),
   setItem: (key, value) => localStorage.setItem(key, value),
 };
-const kept = load(store);
+// A host keeps its own seasons: this browser's VoltX season is not looked at.
+const kept = hosted ? null : load(store);
 /** The season this page races a round of, or null for a single race. */
 const season = kept && isRoundAt(kept, params) ? kept : null;
 /** The team the viewer runs, or null for watching only. */
-const team = season ? season.team : (MAKES.find(({ id }) => id === params.get('team'))?.id ?? null);
-const series = season ? season.series : seriesFrom(params.get('rules'));
+const team = hosted ? hosted.team : season ? season.team : (MAKES.find(({ id }) => id === params.get('team'))?.id ?? null);
+const series = hosted ? hosted.series : season ? season.series : seriesFrom(params.get('rules'));
 
 /** The season's screen, or the choices for a new one. */
 function seasonScreen(): void {
@@ -146,13 +150,13 @@ function begin({ team, series, conditions }: Start): void {
 }
 
 async function start(loading: HTMLElement, note: HTMLElement) {
-  if (params.has('season') && !season) {
+  if (params.has('season') && !season && !hosted) {
     loading.hidden = true;
     return seasonScreen();
   }
   const round = season && nextRound(season)!;
-  const track = trackId(round ? round.track : params.get('track'));
-  if (!season && team === null && params.get('team') !== 'none') {
+  const track = hosted ? hosted.track : trackId(round ? round.track : params.get('track'));
+  if (!hosted && !season && team === null && params.get('team') !== 'none') {
     loading.hidden = true;
     const onStart = (chosen: Start) => goTo({ team: chosen.team ?? 'none', track: chosen.track, rules: seriesWords(chosen.series), from: chosen.qualifying ? '' : 'race', ...addressOf(chosen.conditions) });
     return showStart(document.body, field(), TRACKS, track, onStart, {
@@ -167,7 +171,7 @@ async function start(loading: HTMLElement, note: HTMLElement) {
   }
   const entry = { ...TRACKS[track], name: TRACK_NAMES[track] ?? TRACKS[track].label };
   const laps = wholeNumber('laps', config.race.laps, 1, 50);
-  const event: EventSetup = season ? eventOf(season, laps) : { seed: wholeNumber('seed', 7, 0, 2 ** 27), laps, entries: field(), conditions: conditionsIn(params) };
+  const event: EventSetup = hosted ? hosted.event : season ? eventOf(season, laps) : { seed: wholeNumber('seed', 7, 0, 2 ** 27), laps, entries: field(), conditions: conditionsIn(params) };
   setText(note, `Loading ${entry.name}`);
 
   const body = document.body;
@@ -213,8 +217,13 @@ async function start(loading: HTMLElement, note: HTMLElement) {
   menu.append(...Object.entries(TRACKS).map(([id, { label }]) => new Option(label, id, id === track, id === track)));
   menu.onchange = () => goTo({ track: menu.value });
   // In a season the calendar picks the track.
-  menu.hidden = season !== null;
+  menu.hidden = season !== null || hosted !== null;
   $('menu').onclick = () => (season ? visit({ season: 'home' }) : goTo({ team: '', from: '' }));
+  if (hosted) {
+    setText($('menu'), 'Leave');
+    $('menu').title = `Back to ${hosted.name}. The race is then run without a picture`;
+    $('menu').onclick = () => hosted!.done(null);
+  }
   if (season) {
     setText($('menu'), 'Season');
     $('menu').title = 'Back to the season. This round then starts again from the beginning';
@@ -376,8 +385,10 @@ async function start(loading: HTMLElement, note: HTMLElement) {
         if (!timed) {
           const winner = entries[view.results[0]!.car]!.driver.name;
           const scored = season && recordRound(session, view.results);
-          const where = season ? `Round ${season.rounds.length + 1} of ${ROUNDS.length}, ${roundName(round!)}` : session.label;
-          const buttons: ResultButtons = season
+          const where = hosted?.title ? hosted.title : season ? `Round ${season.rounds.length + 1} of ${ROUNDS.length}, ${roundName(round!)}` : session.label;
+          const buttons: ResultButtons = hosted
+            ? { [`Back to ${hosted.name}`]: () => hosted!.done({ qualifying: done, grid: session.entries, calls: setup.entries.map((entry) => entry.calls), results: view.results, commands: raceRecord(live.race).commands, ticks: live.race.tick, checksum: raceChecksum(live.race) }) }
+            : season
             ? { 'Season standings': () => visit({ season: 'home' }) }
             : {
                 // The next one starts with its qualifying again.
@@ -562,7 +573,7 @@ async function start(loading: HTMLElement, note: HTMLElement) {
 
   // The event: qualifying session after session, then the race.
   const done: QualifyingLap[][] = [];
-  let quiet = params.get('from') === 'race';
+  let quiet = hosted ? !hosted.qualifying : params.get('from') === 'race';
   for (;;) {
     const session = nextSession(event, done);
     if (!session) break;
@@ -578,7 +589,7 @@ async function start(loading: HTMLElement, note: HTMLElement) {
       await nextFrame();
       const { map, out, zone } = energyMap(session);
       loading.hidden = true;
-      plans = await askPlan(body, round ? `Round ${season!.rounds.length + 1}: ${roundName(round)}` : `Race at ${entry.name}`, event.laps, map, mine.map((car) => ({ car, entry: session.setup.entries[car]! })), series, out, zone);
+      plans = await askPlan(body, hosted?.title ? hosted.title : round ? `Round ${season!.rounds.length + 1}: ${roundName(round)}` : `Race at ${entry.name}`, event.laps, map, mine.map((car) => ({ car, entry: session.setup.entries[car]! })), series, out, zone);
       plans.forEach((plan, i) => (session.setup.entries[mine[i]!]!.calls = { ...entryCalls(plan) }));
     }
     const played = await play(session, done, plans);
